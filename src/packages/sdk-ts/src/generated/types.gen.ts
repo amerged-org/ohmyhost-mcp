@@ -1403,7 +1403,7 @@ export type DeploymentDiagnostic = {
    */
   excerpt_truncated?: boolean;
   /**
-   * The HTTP status the health check was answered with; present only on HEALTH_CHECK_FAILED. The probe is a cookieless GET of route that follows no redirect, so a 3xx is unhealthy too.
+   * The HTTP status returned on HEALTH_CHECK_FAILED (100-599; cookieless GET without redirects, so 3xx is unhealthy too) or on RUNTIME_FAILED / RUNTIME_EXCEPTION (500-599 from the shared customer gateway).
    */
   status_code?: number;
   occurred_at: string;

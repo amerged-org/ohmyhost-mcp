@@ -812,6 +812,7 @@ export type ProductCliCommand =
       readonly projectId: string;
       readonly deploymentId: string;
       readonly cursor?: string;
+      readonly follow?: boolean;
       readonly credentialStore: "native";
     }
   | {
@@ -993,6 +994,35 @@ export type ProductCliCommand =
       readonly hostname: string;
       readonly idempotencyKey: string;
       readonly yes: true;
+      readonly credentialStore: "native";
+    }
+  | {
+      readonly kind: "dev-edge";
+      readonly directory: string;
+      readonly port: number;
+      readonly entry?: string;
+      readonly environment?: "dev" | "prod";
+      readonly credentialStore: "native";
+    }
+  | {
+      readonly kind: "dev-cron-trigger";
+      readonly directory: string;
+      readonly cron?: string;
+      readonly all: boolean;
+      readonly url?: string;
+      readonly entry?: string;
+      readonly environment?: "dev" | "prod";
+      readonly credentialStore: "native";
+    }
+  | {
+      readonly kind: "dev-webhook-replay";
+      readonly directory: string;
+      readonly webhookKind: "database" | "mail";
+      readonly url: string;
+      readonly eventType?: string;
+      readonly secretEnv?: string;
+      readonly payloadFile?: string;
+      readonly stdin: boolean;
       readonly credentialStore: "native";
     };
 
@@ -1374,6 +1404,9 @@ export type RecognizedCommandLabel =
   | "mail domain set"
   | "mail domain status"
   | "mail domain delete"
+  | "dev edge"
+  | "dev cron trigger"
+  | "dev webhook replay"
   | SharedMailCommandLabel;
 
 export type SharedMailCommandLabel =
@@ -1632,6 +1665,11 @@ export const recognizedCommandLabel = (argv: readonly string[]): RecognizedComma
       if (values[1] === "status") return "mail domain status";
       if (values[1] === "delete") return "mail domain delete";
     }
+    if (value === "dev") {
+      if (values[0] === "cron" && values[1] === "trigger") return "dev cron trigger";
+      if (values[0] === "webhook" && values[1] === "replay") return "dev webhook replay";
+      return "dev edge";
+    }
     return "unknown";
   }
   return "unknown";
@@ -1666,6 +1704,85 @@ export const parseProductCliCommand = (argv: readonly string[]): ProductCliComma
   const follow = removeFlag(values, "--follow");
   const stdin = removeFlag(values, "--stdin");
   const first = values.shift();
+  if (first === "dev") {
+    if (dryRun || revoke || yes || wait || follow) throw new InvalidCommandError();
+    if (values[0] === "cron" && values[1] === "trigger") {
+      if (stdin) throw new InvalidCommandError();
+      const rest = values.slice(2);
+      const all = removeFlag(rest, "--all");
+      const opts = parseOptionalOptions(rest, [
+        "--directory",
+        "--cron",
+        "--url",
+        "--entry",
+        "--environment",
+      ] as const);
+      const env = opts["--environment"];
+      if (env !== undefined && env !== "dev" && env !== "prod") throw new InvalidCommandError();
+      if ((all && opts["--cron"] !== undefined) || (!all && opts["--cron"] === undefined)) {
+        throw new InvalidCommandError();
+      }
+      return {
+        kind: "dev-cron-trigger",
+        directory: opts["--directory"] ?? ".",
+        all,
+        ...(opts["--cron"] === undefined ? {} : { cron: opts["--cron"] }),
+        ...(opts["--url"] === undefined ? {} : { url: opts["--url"] }),
+        ...(opts["--entry"] === undefined ? {} : { entry: opts["--entry"] }),
+        ...(env === undefined ? {} : { environment: env }),
+        credentialStore,
+      };
+    }
+    if (values[0] === "webhook" && values[1] === "replay") {
+      const rest = values.slice(2);
+      const opts = parseOptionalOptions(rest, [
+        "--directory",
+        "--kind",
+        "--url",
+        "--event",
+        "--secret-env",
+        "--payload-file",
+      ] as const);
+      const url = opts["--url"];
+      if (!url) throw new InvalidCommandError();
+      const rawKind = opts["--kind"] ?? "database";
+      if (rawKind !== "database" && rawKind !== "mail") throw new InvalidCommandError();
+      if (stdin && opts["--secret-env"] !== undefined) throw new InvalidCommandError();
+      return {
+        kind: "dev-webhook-replay",
+        directory: opts["--directory"] ?? ".",
+        webhookKind: rawKind,
+        url,
+        ...(opts["--event"] === undefined ? {} : { eventType: opts["--event"] }),
+        ...(opts["--secret-env"] === undefined ? {} : { secretEnv: opts["--secret-env"] }),
+        ...(opts["--payload-file"] === undefined ? {} : { payloadFile: opts["--payload-file"] }),
+        stdin,
+        credentialStore,
+      };
+    }
+    if (stdin) throw new InvalidCommandError();
+    const edge = removeFlag(values, "--edge");
+    if (!edge) throw new InvalidCommandError();
+    const opts = parseOptionalOptions(values, [
+      "--directory",
+      "--port",
+      "--entry",
+      "--environment",
+    ] as const);
+    const rawPort = opts["--port"];
+    const port = rawPort === undefined ? 8787 : Number(rawPort);
+    if (!Number.isSafeInteger(port) || port < 0 || port > 65535) throw new InvalidCommandError();
+    const env = opts["--environment"];
+    if (env !== undefined && env !== "dev" && env !== "prod") throw new InvalidCommandError();
+    return {
+      kind: "dev-edge",
+      directory: opts["--directory"] ?? ".",
+      port,
+      ...(opts["--entry"] === undefined ? {} : { entry: opts["--entry"] }),
+      ...(env === undefined ? {} : { environment: env }),
+      credentialStore,
+    };
+  }
   if (first === "job") {
     if (dryRun || revoke || yes || wait || follow || stdin) throw new InvalidCommandError();
     const action = values.shift();
@@ -3766,8 +3883,7 @@ export const parseProductCliCommand = (argv: readonly string[]): ProductCliComma
   }
   if (first === "deployment" && values[0] === "logs") {
     values.shift();
-    // The command reads one page of diagnostics; it never streams, so --follow is refused.
-    if (follow || yes || wait || stdin) throw new InvalidCommandError();
+    if (yes || wait || stdin) throw new InvalidCommandError();
     const options = parseOptionalOptions(values, ["--project", "--deployment", "--cursor"]);
     const projectId = options["--project"];
     const deploymentId = options["--deployment"];
@@ -3777,7 +3893,8 @@ export const parseProductCliCommand = (argv: readonly string[]): ProductCliComma
       deploymentId === undefined ||
       !ORGANIZATION_ULID.test(projectId) ||
       !ORGANIZATION_ULID.test(deploymentId) ||
-      (cursor !== undefined && !/^[A-Za-z0-9_-]+$/u.test(cursor))
+      (cursor !== undefined && !/^[A-Za-z0-9_-]+$/u.test(cursor)) ||
+      (follow && cursor !== undefined)
     )
       throw new InvalidCommandError();
     return {
@@ -3785,6 +3902,7 @@ export const parseProductCliCommand = (argv: readonly string[]): ProductCliComma
       projectId,
       deploymentId,
       ...(cursor === undefined ? {} : { cursor }),
+      ...(follow ? { follow: true } : {}),
       credentialStore,
     };
   }

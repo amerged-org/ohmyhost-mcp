@@ -19,6 +19,9 @@ import {
   type LocalSourceMetadataDirectory,
 } from "./source-publication-store.js";
 import { readProjectLinks } from "./project-link-store.js";
+import { DevLocalError, startLocalEdgeServer } from "./dev-edge.js";
+import { runDevCronTrigger } from "./dev-cron.js";
+import { runDevWebhookReplay } from "./dev-webhook.js";
 import { DIRECT_OWNERSHIP, LoginGoneError, renewLogin } from "./credential-refresh.js";
 import { LoginOwnershipTimeoutError } from "./login-ownership.js";
 import { FileCredentialStoreRefusedError } from "./file-credential-store.js";
@@ -286,6 +289,9 @@ export interface ProductCliDependencies {
   readonly profileBinding?: string;
   /** Read-only `GET /v1/me`, which verifies a fresh login before anything is stored. */
   readonly currentIdentity?: (accessToken: () => Promise<string>) => Promise<unknown>;
+  /** Optional polling delay and sleep hook for `--follow` log tailing. */
+  readonly pollIntervalMilliseconds?: number;
+  readonly sleep?: (milliseconds: number, signal: AbortSignal) => Promise<void>;
   readonly deviceFlow: WorkosDeviceFlowClient;
   readonly deviceAuthorizationPresenter: DeviceAuthorizationPresenter;
   /** The optional parent signal bounds only the requests of that API; by default the process signal does. */
@@ -582,7 +588,7 @@ const HELP_USAGE = Object.freeze({
     "ohmyhost deployment list --project ULID [--cursor CURSOR] [--limit 1-100] --json (newest first; a returned deployment ULID is a rollback target)",
   "deployment get": "ohmyhost deployment get --project ULID --deployment ULID --json",
   "deployment logs":
-    "ohmyhost deployment logs --project ULID --deployment ULID [--cursor CURSOR] --json (one page of diagnostics, newest first; a next_cursor in the answer reads the older page)",
+    "ohmyhost deployment logs --project ULID --deployment ULID [--cursor CURSOR | --follow] --json (diagnostics newest first; --follow polls for new runtime diagnostics until interrupted)",
   "rollback plan": "ohmyhost rollback plan --project ULID --deployment DEPLOYMENT_ULID --json",
   rollback:
     "ohmyhost rollback --project ULID --deployment DEPLOYMENT_ULID --if-match ETAG --confirmation-token TOKEN --idempotency-key KEY --yes --json",
@@ -658,6 +664,12 @@ const HELP_USAGE = Object.freeze({
   "mail domain status": "ohmyhost mail domain status --project ULID --environment ULID --json",
   "mail domain delete":
     "ohmyhost mail domain delete --project ULID --environment ULID --idempotency-key KEY --yes --json",
+  "dev edge":
+    "ohmyhost dev --edge [--directory PATH] [--entry PATH] [--port 8787] [--environment dev|prod] --json (runs local Worker bundle against the W57 Cloud Runtime Bridge with runtime.egress.allow enforced)",
+  "dev cron trigger":
+    "ohmyhost dev cron trigger (--cron EXPR | --all) [--url http://127.0.0.1:8787 | --entry PATH] [--directory PATH] [--environment dev|prod] --json",
+  "dev webhook replay":
+    "ohmyhost dev webhook replay --url http://127.0.0.1:PORT/PATH [--kind database|mail] [--event TYPE] [--secret-env VAR | --stdin] [--payload-file PATH] --json",
 } satisfies Readonly<Record<CustomerCommandLabel, string>>);
 
 const HELP_COMMANDS = Object.freeze(
@@ -911,6 +923,70 @@ export class ProductCli {
       if (command.kind === "help" || command.kind === "version")
         return cliMetadataResult(command.kind, command.kind === "help" ? command.topic : undefined);
       if (command.kind === "init") throw new ProviderCapabilityBlockedError();
+      if (command.kind === "dev-edge") {
+        const dir = resolve(this.dependencies.sourceDirectory ?? process.cwd(), command.directory);
+        const running = await startLocalEdgeServer({
+          directory: dir,
+          port: command.port,
+          ...(command.entry === undefined ? {} : { entry: command.entry }),
+          ...(command.environment === undefined ? {} : { environment: command.environment }),
+          signal,
+        });
+        this.dependencies.operationEventSink?.write(
+          `${JSON.stringify({
+            event: "dev_edge_listening",
+            url: running.url,
+            allowed_origins: running.allowedOrigins,
+          })}\n`,
+        );
+        await new Promise<void>((resolveWait) => {
+          if (signal.aborted) {
+            resolveWait();
+            return;
+          }
+          signal.addEventListener("abort", () => resolveWait(), { once: true });
+        });
+        await running.close();
+        return success(name, {
+          status: "stopped",
+          url: running.url,
+          allowed_origins: running.allowedOrigins,
+        });
+      }
+      if (command.kind === "dev-cron-trigger") {
+        const dir = resolve(this.dependencies.sourceDirectory ?? process.cwd(), command.directory);
+        const results = await runDevCronTrigger({
+          directory: dir,
+          all: command.all,
+          ...(command.cron === undefined ? {} : { cron: command.cron }),
+          ...(command.url === undefined ? {} : { url: command.url }),
+          ...(command.entry === undefined ? {} : { entry: command.entry }),
+          ...(command.environment === undefined ? {} : { environment: command.environment }),
+        });
+        return success(name, {
+          status: results.every((r) => r.status === "succeeded") ? "succeeded" : "failed",
+          runs: results,
+        });
+      }
+      if (command.kind === "dev-webhook-replay") {
+        const dir = resolve(this.dependencies.sourceDirectory ?? process.cwd(), command.directory);
+        const secretValue = command.stdin
+          ? await this.dependencies.readSecretValue(signal)
+          : undefined;
+        const result = await runDevWebhookReplay({
+          directory: dir,
+          kind: command.webhookKind,
+          url: command.url,
+          ...(command.eventType === undefined ? {} : { eventType: command.eventType }),
+          ...(command.secretEnv === undefined ? {} : { secretEnv: command.secretEnv }),
+          ...(secretValue === undefined ? {} : { secretValue }),
+          ...(command.payloadFile === undefined ? {} : { payloadFile: command.payloadFile }),
+        });
+        return success(name, {
+          status: result.ok ? "succeeded" : "failed",
+          replay: result,
+        });
+      }
       if (command.kind === "source-inspect")
         return success(name, {
           status: "inspected",
@@ -3265,20 +3341,68 @@ export class ProductCli {
     signal: AbortSignal,
   ): Promise<CliResult> {
     const api = await this.authenticatedApi(command.credentialStore, signal);
-    // The diagnostics are one bounded page; a plain read answers a missing deployment at once,
-    // where its event stream retried a 404 without end.
-    const page = await api.getDeploymentLogs({
-      projectId: command.projectId,
-      deploymentId: command.deploymentId,
-      limit: 100,
-      ...(command.cursor === undefined ? {} : { cursor: command.cursor }),
-    });
-    for (const item of page.items)
-      this.dependencies.operationEventSink?.write(`${JSON.stringify(item)}\n`);
+    if (!command.follow) {
+      // The diagnostics are one bounded page; a plain read answers a missing deployment at once,
+      // where its event stream retried a 404 without end.
+      const page = await api.getDeploymentLogs({
+        projectId: command.projectId,
+        deploymentId: command.deploymentId,
+        limit: 100,
+        ...(command.cursor === undefined ? {} : { cursor: command.cursor }),
+      });
+      for (const item of page.items)
+        this.dependencies.operationEventSink?.write(`${JSON.stringify(item)}\n`);
+      return success("deployment logs", {
+        status: "completed",
+        event_count: page.items.length,
+        ...(page.next_cursor === undefined ? {} : { next_cursor: page.next_cursor }),
+      });
+    }
+    const seen = new Set<string>();
+    let total = 0;
+    const pollIntervalMs = this.dependencies.pollIntervalMilliseconds ?? 2_000;
+    const sleep =
+      this.dependencies.sleep ??
+      ((ms: number, abort: AbortSignal) =>
+        new Promise<void>((resolve) => {
+          if (abort.aborted) {
+            resolve();
+            return;
+          }
+          const timer = setTimeout(() => {
+            abort.removeEventListener("abort", onAbort);
+            resolve();
+          }, ms);
+          const onAbort = () => {
+            clearTimeout(timer);
+            resolve();
+          };
+          abort.addEventListener("abort", onAbort, { once: true });
+        }));
+    while (!signal.aborted) {
+      const page = await api.getDeploymentLogs({
+        projectId: command.projectId,
+        deploymentId: command.deploymentId,
+        limit: 100,
+      });
+      // Emit chronologically within each batch so live log output reads naturally top-to-bottom.
+      const fresh = [...page.items].reverse().filter((item) => {
+        const id = typeof item["id"] === "string" ? item["id"] : JSON.stringify(item);
+        if (seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      });
+      for (const item of fresh) {
+        this.dependencies.operationEventSink?.write(`${JSON.stringify(item)}\n`);
+        total += 1;
+      }
+      if (signal.aborted) break;
+      await sleep(pollIntervalMs, signal);
+    }
     return success("deployment logs", {
       status: "completed",
-      event_count: page.items.length,
-      ...(page.next_cursor === undefined ? {} : { next_cursor: page.next_cursor }),
+      event_count: total,
+      followed: true,
     });
   }
 
@@ -3783,6 +3907,7 @@ const classifyFailure = (
       error.message,
       error.operation,
     );
+  if (error instanceof DevLocalError) return failure(command, 2, error.code, false, error.message);
   if (error instanceof SourceWorkspaceError)
     return failure(command, 2, error.code, error.code === "source_snapshot_changed", error.message);
   if (signal.aborted || isCancellation(error)) {
@@ -4338,6 +4463,9 @@ const parsedCommandName = (command: ProductCliCommand): CommandLabel => {
   if (command.kind === "native-auth") return "auth";
   if (command.kind === "shared-mail" || command.kind === "managed-mail") return command.label;
   if (command.kind === "profile-list") return "profile list";
+  if (command.kind === "dev-edge") return "dev edge";
+  if (command.kind === "dev-cron-trigger") return "dev cron trigger";
+  if (command.kind === "dev-webhook-replay") return "dev webhook replay";
   return command.kind;
 };
 

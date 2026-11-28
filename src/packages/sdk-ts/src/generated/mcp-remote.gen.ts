@@ -81,9 +81,9 @@ import {
   writeProjectDatabase,
 } from "./sdk.gen.js";
 export const remoteMcpContractSha256 =
-  "a143ba4c91f5a70227c350472125818c4b202e8c3fb08684caf5ee9f8f08347f";
+  "d692ed63c42e371a22c95e811e709a8a278a91c50696489a7dc7e0f82f9577fe";
 export const remoteMcpContractVersion = "0.0.0";
-export const remoteMcpReleaseVersion = "0.1.86";
+export const remoteMcpReleaseVersion = "0.1.87";
 export interface RemoteMcpOperation {
   operationId: string;
   method: string;
@@ -17594,7 +17594,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
                 minimum: 100,
                 maximum: 599,
                 description:
-                  "The HTTP status the health check was answered with; present only on HEALTH_CHECK_FAILED. The probe is a cookieless GET of route that follows no redirect, so a 3xx is unhealthy too.",
+                  "The HTTP status returned on HEALTH_CHECK_FAILED (100-599; cookieless GET without redirects, so 3xx is unhealthy too) or on RUNTIME_FAILED / RUNTIME_EXCEPTION (500-599 from the shared customer gateway).",
               },
               occurred_at: { type: "string", format: "date-time" },
             },

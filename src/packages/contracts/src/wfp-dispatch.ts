@@ -51,6 +51,76 @@ export function isRuntimeLimitDiagnosticRoute(
   return RUNTIME_LIMIT_DIAGNOSTIC_ROUTES.some((literal) => literal === route);
 }
 
+const DIAGNOSTIC_ROUTE_MAX_SEGMENTS = 16;
+const DIAGNOSTIC_ROUTE_MAX_LENGTH = 256;
+const SAFE_STATIC_ROUTE_SEGMENT = /^[A-Za-z][A-Za-z0-9_-]{0,31}$/u;
+const UUID_SEGMENT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+const ULID_SEGMENT = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/u;
+const PREFIXED_ID_SEGMENT = /^[a-z]{1,8}_[A-Za-z0-9]{8,}$/u;
+const LONG_HEX_OR_DIGITS = /^(?:\d+|[0-9a-f]{16,})$/iu;
+const NORMALIZED_RUNTIME_ROUTE =
+  /^\/(?:(?:[A-Za-z][A-Za-z0-9_-]{0,31}|:id)(?:\/(?:[A-Za-z][A-Za-z0-9_-]{0,31}|:id)){0,15})?$/u;
+const DIAGNOSTIC_REQUEST_ID = /^[A-Za-z0-9._:-]{1,128}$/u;
+const DIAGNOSTIC_EXCEPTION_CLASS = /^[A-Za-z][A-Za-z0-9_.]{0,127}$/u;
+
+/**
+ * Redacts dynamic IDs, emails, tokens and query strings from a request path while retaining static
+ * route structure (e.g. `/api/uploads/reservations/:id/complete`). Never returns query strings or PII.
+ */
+export function normalizeRuntimeDiagnosticRoute(pathname: string): string {
+  const withoutQuery = pathname.split(/[?#]/u, 1)[0] ?? "";
+  if (withoutQuery.length === 0 || withoutQuery === "/") return "/";
+  const rawSegments = withoutQuery.split("/").filter((segment) => segment.length > 0);
+  if (rawSegments.length === 0) return "/";
+  const normalized: string[] = [];
+  for (const segment of rawSegments.slice(0, DIAGNOSTIC_ROUTE_MAX_SEGMENTS)) {
+    const isDynamic =
+      UUID_SEGMENT.test(segment) ||
+      ULID_SEGMENT.test(segment) ||
+      PREFIXED_ID_SEGMENT.test(segment) ||
+      LONG_HEX_OR_DIGITS.test(segment) ||
+      !SAFE_STATIC_ROUTE_SEGMENT.test(segment) ||
+      (segment.length > 16 && /\d/u.test(segment) && /[A-Za-z]/u.test(segment));
+    const safe = isDynamic ? ":id" : segment;
+    const candidate = `/${[...normalized, safe].join("/")}`;
+    if (candidate.length > DIAGNOSTIC_ROUTE_MAX_LENGTH) break;
+    normalized.push(safe);
+  }
+  return normalized.length === 0 ? "/" : `/${normalized.join("/")}`;
+}
+
+export function isNormalizedRuntimeDiagnosticRoute(route: unknown): route is string {
+  return (
+    typeof route === "string" &&
+    route.length >= 1 &&
+    route.length <= DIAGNOSTIC_ROUTE_MAX_LENGTH &&
+    NORMALIZED_RUNTIME_ROUTE.test(route)
+  );
+}
+
+export function normalizeDiagnosticRequestId(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  return DIAGNOSTIC_REQUEST_ID.test(trimmed) ? trimmed : undefined;
+}
+
+export function normalizeDiagnosticExceptionClass(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  return DIAGNOSTIC_EXCEPTION_CLASS.test(trimmed) ? trimmed : undefined;
+}
+
+export function normalizeDiagnosticDurationMs(value: unknown): number | undefined {
+  if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
+  const rounded = Math.round(value);
+  if (!Number.isSafeInteger(rounded) || rounded < 0) return undefined;
+  return Math.min(900_000, rounded);
+}
+
+export function isRuntimeDiagnosticStatusCode(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 500 && value <= 599;
+}
+
 export function dispatchRuntimeLimit(error: unknown) {
   // Dynamic dispatch can relay application exceptions. These messages only support the
   // generic fallback. CPU attribution requires a provider outcome such as exceededCpu.
