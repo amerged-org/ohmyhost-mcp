@@ -608,7 +608,7 @@ const HELP_USAGE = Object.freeze({
   "secret delete":
     "ohmyhost secret delete NAME --project ULID --environment ENVIRONMENT_ULID --idempotency-key KEY [--wait] --json",
   "secret form create":
-    "ohmyhost secret form create --project ULID --environment ENVIRONMENT_ULID --names NAME[,NAME] --json (for a customer who has no terminal: creates a protected form of one to ten distinct secret names and prints request_id, url and expires_at; the url is a capability valid for one hour and single use, so give it only to the customer, as the last line of the reply, and keep it out of files and notes; the customer types the values in the form and they never reach the agent or this command; needs secrets:write; a revoked token, an ended session or a lost permission ends the link, and 'ohmyhost logout' does not; read the outcome with 'ohmyhost secret form status'; a customer at a terminal uses 'secret set' with standard input instead)",
+    "ohmyhost secret form create --project ULID --environment ENVIRONMENT_ULID --names NAME[,NAME] --json (for a customer who has no terminal: creates a protected form of one to ten distinct secret names and prints request_id, url and expires_at; the url is a capability valid for 24 hours and single use, so give it only to the customer, as the last line of the reply, and keep it out of files and notes; the customer types the values in the form and they never reach the agent or this command; needs secrets:write; a revoked token, an ended session or a lost permission ends the link, and 'ohmyhost logout' does not; read the outcome with 'ohmyhost secret form status'; a customer at a terminal uses 'secret set' with standard input instead)",
   "secret form status":
     "ohmyhost secret form status REQUEST_ID --project ULID --environment ENVIRONMENT_ULID --json (state pending, expired, saved or incomplete; once the form was submitted or expired it lists each name as saved, failed or unconfirmed; values are never returned; only the user who created the form reads it)",
   "mail workspace list": "ohmyhost mail workspace list --organization ULID --json",
@@ -754,7 +754,7 @@ export const invalidCommandAction = (argv: readonly string[], commandPrefix: str
  */
 const retryAdvice = (command: string, keyed = true): string => {
   if (command === "secret form create")
-    return "if you still need a form, run the command again to get a new link. Any original link expires after one hour";
+    return "if you still need a form, run the command again to get a new link. Any original link expires after 24 hours";
   const usage = Object.hasOwn(HELP_USAGE, command)
     ? HELP_USAGE[command as CustomerCommandLabel]
     : "";

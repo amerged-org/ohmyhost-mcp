@@ -81,9 +81,9 @@ import {
   writeProjectDatabase,
 } from "./sdk.gen.js";
 export const remoteMcpContractSha256 =
-  "d692ed63c42e371a22c95e811e709a8a278a91c50696489a7dc7e0f82f9577fe";
+  "173a1450ba8e8289f37ce82c4949e15a5e1ba99cd805da9b754348852a5c1c69";
 export const remoteMcpContractVersion = "0.0.0";
-export const remoteMcpReleaseVersion = "0.1.89";
+export const remoteMcpReleaseVersion = "0.1.90";
 export interface RemoteMcpOperation {
   operationId: string;
   method: string;
@@ -23734,7 +23734,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     path: "/v1/projects/{project_id}/environments/{environment_id}/secret-input-requests",
     summary: "Request a protected secret form",
     description:
-      'Creates a protected form for one to ten secrets of one environment and answers its link. The person opens the link without signing in, enters each value in a masked field and saves; the values never cross this API or the agent\'s context. The link is valid for one hour and spends on the first save with valid values. Requires a signed-in CLI session or a user API token that carries `secrets:write` on this project and environment; a connected chat client uses `secret_input_request` instead. The link stays bound to the credential that created it, and at save time the platform checks again that the token still exists and carries `secrets:write`, or that the session is still active, and that the user still holds `secrets:write` here. A revoked token, an ended session or a lost permission ends the link; `ohmyhost logout` only removes the login from that machine and does not end an open link. When the provider cannot be asked, the form answers "try again in a moment" and the link stays valid. Read the outcome per name with the request ID.',
+      'Creates a protected form for one to ten secrets of one environment and answers its link. The person opens the link without signing in, enters each value in a masked field and saves; the values never cross this API or the agent\'s context. The link is valid for 24 hours and spends on the first save with valid values. Requires a signed-in CLI session or a user API token that carries `secrets:write` on this project and environment; a connected chat client uses `secret_input_request` instead. The link stays bound to the credential that created it, and at save time the platform checks again that the token still exists and carries `secrets:write`, or that the session is still active, and that the user still holds `secrets:write` here. A revoked token, an ended session or a lost permission ends the link; `ohmyhost logout` only removes the login from that machine and does not end an open link. When the provider cannot be asked, the form answers "try again in a moment" and the link stays valid. Read the outcome per name with the request ID.',
     disposition: "protected-handoff",
     toolNames: [],
     reason:

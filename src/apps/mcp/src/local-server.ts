@@ -719,7 +719,7 @@ const LOCAL_SERVER_INSTRUCTIONS =
   CHAT_MAIN_PATH_INSTRUCTIONS +
   "Operate the user's ohmyho.st hosting account: projects, managed or GitHub sources and deployments, databases, domains, mail, usage and budgets. " +
   "Use the existing project source binding first; an unbound local or cloud checkout is published as it is, with or without a GitHub remote, and GitHub is the later step for deployment on every push, so ask no routing question and do not require GitHub just because no connection exists. " +
-  "A local agent signs in with ohmyhost login --json (one link, one code, also in a container), a chat with the remote tools uses identity_get, and CI uses OHMYHOST_TOKEN; a private value never enters chat or tool arguments: a local agent whose customer has no terminal asks for the protected one-hour form with secret_form_request and reads secret_form_status, and a customer at a terminal uses the CLI's standard input (secret_set_command). " +
+  "A local agent signs in with ohmyhost login --json (one link, one code, also in a container), a chat with the remote tools uses identity_get, and CI uses OHMYHOST_TOKEN; a private value never enters chat or tool arguments: a local agent whose customer has no terminal asks for the protected 24-hour form with secret_form_request and reads secret_form_status, and a customer at a terminal uses the CLI's standard input (secret_set_command). " +
   "Read the resource skill://ohmyhost/ohmyhost-get-started/SKILL.md and verify the chosen access with identity_get; read project_context_get before acting on a project. " +
   "This server is also ohmyho.st support: report a bug, issue or feature request with feedback_submit, give the user the receipt ID and follow up with feedback_status (https://docs.ohmyho.st/support).";
 
@@ -3622,7 +3622,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
     server,
     dependencies,
     "secret_form_request",
-    "Create a protected form for one to ten secret names of one environment and return its link (request_id, url, expires_at). Use it when a local agent's customer has no terminal: send the link to the customer as the last line of the reply, keep it out of files and notes, then check the form status. The customer types each value in masked fields on the form; the value never enters chat, tool arguments or any result of this server. Needs secrets:write on the signed-in login or key. The link is single use and valid for one hour; a revoked token, an ended session or a lost permission ends it, and `ohmyhost logout` does not. For a customer at a terminal, use the CLI standard-input command.",
+    "Create a protected form for one to ten secret names of one environment and return its link (request_id, url, expires_at). Use it when a local agent's customer has no terminal: send the link to the customer as the last line of the reply, keep it out of files and notes, then check the form status. The customer types each value in masked fields on the form; the value never enters chat, tool arguments or any result of this server. Needs secrets:write on the signed-in login or key. The link is single use and valid for 24 hours; a revoked token, an ended session or a lost permission ends it, and `ohmyhost logout` does not. For a customer at a terminal, use the CLI standard-input command.",
     z.object({
       project_id: ulid,
       environment_id: ulid.describe("Environment ULID from the selected project environment."),
@@ -3641,7 +3641,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
         environmentId: input.environment_id,
         names: input.names,
       }),
-    // Every call opens another one-hour link, so a retry is not idempotent.
+    // Every call opens another 24-hour link, so a retry is not idempotent.
     { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
   );
   registerProductTool(
