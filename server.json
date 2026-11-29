@@ -2,13 +2,13 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.amerged-org/ohmyhost-mcp",
   "title": "ohmyho.st",
-  "description": "Operate ohmyho.st hosting from your coding agent: deploy GitHub apps, Postgres, mail, domains.",
+  "description": "Preview and deploy web apps from local files or GitHub. Manage Postgres, email, domains and budgets.",
   "repository": {
     "url": "https://github.com/amerged-org/ohmyhost-mcp",
     "source": "github"
   },
-  "websiteUrl": "https://docs.ohmyho.st/agents/mcp",
-  "version": "0.1.90",
+  "websiteUrl": "https://ohmyho.st",
+  "version": "0.1.91-registry.1",
   "packages": [
     {
       "registryType": "npm",
@@ -33,6 +33,12 @@
           "isSecret": true
         }
       ]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://app.ohmyho.st/mcp"
     }
   ]
 }
