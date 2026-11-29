@@ -10,6 +10,7 @@ import { parseOhmyhostConfigYaml, type OhmyhostConfig } from "@ohmyhost/contract
 import { isAdmittedFrameworkBuildScript } from "@ohmyhost/contracts/framework-build-script";
 import {
   FrameworkAdmissionError,
+  MAXIMUM_RUNTIME_SOURCE_BYTES,
   frameworkConversionDetail,
   resolveFrameworkConfig,
   resolvePackageManager,
@@ -83,7 +84,10 @@ const GATEWAY_WORD_TOKEN = /[\p{ID_Start}_$][\p{ID_Continue}$]*/uy;
 // The catalog names a module only by a path of its grammar; a file name with a space, for example,
 // is not one, so its blocker carries the path beside a sentence that does not quote it.
 const UNNAMED_MODULE_MESSAGES: Readonly<
-  Record<DatabaseContractCode | "socket_primitive_unsupported", string>
+  Record<
+    DatabaseContractCode | "socket_primitive_unsupported" | "runtime_source_file_too_large",
+    string
+  >
 > = Object.freeze({
   database_binding_private:
     'The module at path reads a database connection string (DATABASE_URL, HYPERDRIVE, connectionString or a postgres:// URL); none reaches a customer Worker. Call the database with createPrivateDatabaseClient from "@ohmyhost/customer-runtime/database". Commit and push the change, then plan the new commit.',
@@ -91,6 +95,8 @@ const UNNAMED_MODULE_MESSAGES: Readonly<
     'The module at path imports a database socket driver (pg, postgres, pg-native or mysql2); customer Workers cannot open sockets. Call the database with createPrivateDatabaseClient from "@ohmyhost/customer-runtime/database". Commit and push the change, then plan the new commit.',
   socket_primitive_unsupported:
     "The module at path loads cloudflare:sockets; customer Workers cannot open sockets. Call HTTPS services through the global fetch function and declare each origin in runtime.egress.allow in ohmyhost.yaml. Commit and push the change, then plan the new commit.",
+  runtime_source_file_too_large:
+    "The module at path exceeds the 1 MiB per-file limit for server/Worker source inspection. Split large embedded assets or data into smaller modules, or serve static files from public/ or private storage. Commit and push the change, then plan the new commit.",
 });
 
 // Only a call constructs the client; a comment or a type-only import never does.
@@ -454,6 +460,8 @@ export async function initializeRepository(
       : await judgeSource({
           framework,
           config: existingConfiguration,
+          runtimeMode: (existingConfiguration ?? parseOhmyhostConfigYaml(configurationYaml)).runtime
+            .mode,
           applicationDirectory,
           files: applicationFiles,
           applicationRoot: selection.applicationRoot,
@@ -523,6 +531,7 @@ export async function initializeRepository(
 interface SourceCheckContext {
   readonly framework: RepositoryFramework;
   readonly config: OhmyhostConfig | null;
+  readonly runtimeMode: OhmyhostConfig["runtime"]["mode"];
   readonly applicationDirectory: string;
   /** Every application file, relative to the application root. */
   readonly files: readonly string[];
@@ -554,6 +563,7 @@ async function judgeSource(
       ...migrationFilenameBlockers(context, context.provider),
       ...source.findings.map((finding) => requiredCatalogBlocker(finding, context.applicationRoot)),
       ...(await workerModuleBlockers(context)),
+      ...(await runtimeSourceFileSizeBlockers(context)),
       ...(await databaseContractBlockers(context, context.provider)),
       ...(await socketPrimitiveBlockers(context)),
       ...(await gatewayBindingBlockers(context)),
@@ -857,6 +867,26 @@ async function databaseContractBlockers(
     if (!information.isFile() || information.size > MAXIMUM_SOURCE_BYTES) continue;
     for (const code of databaseContractCodes(await readFile(absolute, "utf8")))
       blockers.push(moduleBlocker(code, path, context.applicationRoot));
+  }
+  return blockers;
+}
+
+async function runtimeSourceFileSizeBlockers(
+  context: SourceCheckContext,
+): Promise<RepositoryInitBlocker[]> {
+  if (context.runtimeMode === "static") return [];
+  const blockers: RepositoryInitBlocker[] = [];
+  for (const path of context.files) {
+    if (
+      !isSocketPrimitiveModule(path) ||
+      path.startsWith("public/") ||
+      /^(?:astro|next|open-next|vite)\.config\.(?:js|mjs|ts)$/u.test(path)
+    )
+      continue;
+    const absolute = resolve(context.applicationDirectory, path);
+    const information = await stat(absolute);
+    if (!information.isFile() || information.size <= MAXIMUM_RUNTIME_SOURCE_BYTES) continue;
+    blockers.push(moduleBlocker("runtime_source_file_too_large", path, context.applicationRoot));
   }
   return blockers;
 }

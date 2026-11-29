@@ -353,6 +353,9 @@ const PUSH_AND_PLAN = "Commit and push the change, then plan the new commit.";
 const VITE_BUILD_SCRIPT =
   '"vite build", optionally joined with && to one "tsc", "tsc -b", "tsc --build" or "tsc --noEmit" stage';
 
+/** Maximum byte size of a single server/Worker module inspected during planning and init. */
+export const MAXIMUM_RUNTIME_SOURCE_BYTES = 1024 * 1024;
+
 // Each sentence names the file, the rule and the exact change. Render and parse both derive from
 // the template, so a client maps a detail back to exactly one typed diagnostic.
 const FRAMEWORK_CONVERSION_DETAILS = Object.freeze({
@@ -386,6 +389,10 @@ const FRAMEWORK_CONVERSION_DETAILS = Object.freeze({
   socket_primitive_unsupported: {
     paths: ["module"],
     template: `"{{path}}" loads cloudflare:sockets; customer Workers cannot open sockets. Call HTTPS services through the global fetch function and declare each origin in runtime.egress.allow in ohmyhost.yaml. ${PUSH_AND_PLAN}`,
+  },
+  runtime_source_file_too_large: {
+    paths: ["module"],
+    template: `"{{path}}" exceeds the 1 MiB per-file limit for server/Worker source inspection. Split large embedded assets or data into smaller modules, or serve static files from public/ or private storage. ${PUSH_AND_PLAN}`,
   },
   source_syntax_invalid: {
     paths: ["module"],
