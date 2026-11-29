@@ -391,6 +391,7 @@ export interface ProductApi {
     organizationId: string;
     name: string;
     idempotencyKey: string;
+    permissions?: readonly string[];
   }): Promise<UserApiKeyCreation>;
   listUserApiKeys(input: { organizationId: string; after?: string }): Promise<UserApiKeyPage>;
   revokeUserApiKey(input: { organizationId: string; keyId: string }): Promise<void>;
@@ -1077,6 +1078,13 @@ export class GeneratedSdkProductApi implements ProductApi {
         {
           organization_id: input.organizationId,
           name: input.name,
+          ...(input.permissions === undefined
+            ? {}
+            : {
+                permissions: [...input.permissions] as NonNullable<
+                  Parameters<typeof createUserApiKey>[0]["permissions"]
+                >,
+              }),
           "Idempotency-Key": input.idempotencyKey,
         },
         { client: this.#client },

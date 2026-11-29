@@ -7233,6 +7233,44 @@ export type ListUserApiKeysResponse = ListUserApiKeysResponses[keyof ListUserApi
 export type CreateUserApiKeyData = {
   body: {
     name: string;
+    /**
+     * Optional non-empty subset of grantable product permissions to narrow this token (for example `["runtime:use"]` for local development against Dev). Omit to grant the default user-token set. `api-keys:manage` is never grantable.
+     */
+    permissions?: Array<
+      | "feedback:create"
+      | "credits:read"
+      | "billing:manage"
+      | "projects:create"
+      | "projects:read"
+      | "projects:write"
+      | "projects:dev-access"
+      | "projects:rollback-plan"
+      | "projects:rollback"
+      | "projects:promote-plan"
+      | "projects:promote"
+      | "projects:delete-plan"
+      | "projects:delete"
+      | "sources:link"
+      | "sources:read"
+      | "deployments:plan"
+      | "deployments:create"
+      | "deployments:read"
+      | "operations:read"
+      | "operations:reconcile"
+      | "logs:read"
+      | "integrations:read"
+      | "integrations:manage"
+      | "auth:read"
+      | "auth:manage"
+      | "secrets:read"
+      | "secrets:write"
+      | "secrets:delete"
+      | "audit:read"
+      | "mail-domains:read"
+      | "mail-domains:use"
+      | "mail-domains:admin"
+      | "runtime:use"
+    >;
   };
   headers: {
     /**

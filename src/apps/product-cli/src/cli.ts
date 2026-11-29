@@ -442,7 +442,7 @@ const HELP_USAGE = Object.freeze({
   "operation reconcile":
     "ohmyhost operation reconcile OPERATION_ULID --idempotency-key KEY --yes --json",
   "token create":
-    "ohmyhost token create --organization ULID --name NAME --idempotency-key KEY --out .env.local --json",
+    "ohmyhost token create --organization ULID --name NAME --idempotency-key KEY --out .env.local [--permissions PERM[,PERM]] --json (optional --permissions narrows the token, e.g. --permissions runtime:use for local development; api-keys:manage is never grantable)",
   "token list": "ohmyhost token list --organization ULID [--after KEY_ID] --json",
   "token revoke": "ohmyhost token revoke --organization ULID --key KEY_ID --yes --json",
   "feedback status":
@@ -654,11 +654,11 @@ const HELP_USAGE = Object.freeze({
   "mail webhook rotate":
     "ohmyhost mail webhook rotate --project ULID --environment ULID --idempotency-key KEY --yes --json (Owner only; issues a new signing secret for the same endpoint, stops the earlier secrets at once and ends receiving until the endpoint verifies the new one; the secret is returned once, so install it in Prod application secrets and never write it into files or notes)",
   "mail messages list":
-    "ohmyhost mail messages list --project ULID --environment ULID [--after ULID] --json",
+    "ohmyhost mail messages list --project ULID --environment ULID [--after ULID] --json (lists inbound received mail messages; outbound sends are not listed here)",
   "mail messages get":
-    "ohmyhost mail messages get --project ULID --environment ULID --message ULID --json",
+    "ohmyhost mail messages get --project ULID --environment ULID --message ULID --json (inspects one inbound received mail message by its inbound ULID, not an outbound mail.send() messageId; UUID-shaped ids are rejected)",
   "mail messages retry":
-    "ohmyhost mail messages retry --project ULID --environment ULID --message ULID --idempotency-key KEY --json",
+    "ohmyhost mail messages retry --project ULID --environment ULID --message ULID --idempotency-key KEY --json (retries inbound webhook delivery for an inbound message ULID)",
   "mail domain set":
     "ohmyhost mail domain set --project ULID --environment ULID --domain DOMAIN --sending true --receiving false --idempotency-key KEY --json",
   "mail domain status": "ohmyhost mail domain status --project ULID --environment ULID --json",
@@ -894,7 +894,7 @@ export class ProductCli {
           2,
           "invalid_command",
           false,
-          invalidCommandAction(argv, this.dependencies.commandPrefix),
+          error.detail ?? invalidCommandAction(argv, this.dependencies.commandPrefix),
         );
       }
       this.recordDiagnostic({

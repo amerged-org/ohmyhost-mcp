@@ -6,6 +6,10 @@ import {
 import { MCP_CONNECTION_ID_PATTERN } from "@ohmyhost/contracts/organization-mcp-connections";
 import { parseMakeCredentialSelections } from "@ohmyhost/contracts/connection-management";
 import { isUserSecretName, USER_SECRET_NAME_PATTERN } from "@ohmyhost/contracts/secret-names";
+import {
+  normalizeRequestedUserApiKeyPermissions,
+  USER_API_KEY_PERMISSIONS,
+} from "@ohmyhost/contracts/user-api-keys";
 import { isNativeAuthRedirectPath } from "@ohmyhost/contracts/native-auth";
 import type { DatabaseComputeSelection } from "@ohmyhost/contracts/database-sizes";
 import {
@@ -261,6 +265,7 @@ export interface LocalMcpProductClient {
     name: string;
     idempotencyKey: string;
     outputPath: string;
+    permissions?: readonly string[];
   }): Promise<import("@ohmyhost/product-cli").StoredUserApiKey>;
   listUserApiKeys(input: {
     organizationId: string;
@@ -1846,21 +1851,32 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
     server,
     dependencies,
     "token_create",
-    "Create your own non-expiring API token after interactive login and save it to the selected private env file. Returns metadata and file path only. Existing tokens are never overwritten. Configure the MCP process to load this file; never copy the token into a prompt. Reuse the original Idempotency-Key after uncertain creation. Requires `confirmed: true`.",
+    "Create your own non-expiring API token after interactive login and save it to the selected private env file. Optionally pass permissions (a non-empty unique subset of grantable product permissions, such as ['runtime:use'] for local development; api-keys:manage is never grantable). Returns metadata and file path only. Existing tokens are never overwritten. Configure the MCP process to load this file; never copy the token into a prompt. Reuse the original Idempotency-Key after uncertain creation. Requires `confirmed: true`.",
     z.object({
       organization_id: identifier,
       name: z.string().min(1).max(64),
       idempotency_key: idempotencyKey,
       out_file: z.string().min(1).max(4096),
+      permissions: z
+        .array(z.string().min(1).max(64))
+        .min(1)
+        .max(USER_API_KEY_PERMISSIONS.length)
+        .optional(),
       confirmed: z.literal(true),
     }),
-    (client, input) =>
-      client.createUserApiKey({
+    (client, input) => {
+      const permissions =
+        input.permissions === undefined
+          ? undefined
+          : normalizeRequestedUserApiKeyPermissions(input.permissions);
+      return client.createUserApiKey({
         organizationId: input.organization_id,
         name: input.name,
         idempotencyKey: input.idempotency_key,
         outputPath: input.out_file,
-      }),
+        ...(permissions === undefined ? {} : { permissions }),
+      });
+    },
     mutationAnnotations(),
   );
   registerProductTool(

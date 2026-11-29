@@ -466,6 +466,13 @@ export class GeneratedSdkLocalMcpClient implements LocalMcpProductClient {
         {
           organization_id: input.organizationId,
           name: input.name,
+          ...(input.permissions === undefined
+            ? {}
+            : {
+                permissions: [...input.permissions] as NonNullable<
+                  Parameters<typeof createUserApiKey>[0]["permissions"]
+                >,
+              }),
           "Idempotency-Key": input.idempotencyKey,
         },
         { client: this.#client },

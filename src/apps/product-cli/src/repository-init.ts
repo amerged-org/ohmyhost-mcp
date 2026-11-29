@@ -854,6 +854,9 @@ async function storageClientBlockers(
  * deploys, and fails its health check with nothing to explain it. Once the judged configuration
  * enables the database, init scans every module of the kinds planning judges, reachable or not.
  */
+const NON_RUNTIME_TEST_OR_SCRIPT_PATTERN =
+  /(?:^|\/)(?:__tests__|tests?|scripts)\/|\.(?:test|spec)\.[cm]?[jt]sx?$/u;
+
 async function databaseContractBlockers(
   context: SourceCheckContext,
   provider: RepositoryInitInventory["database"]["provider"],
@@ -861,7 +864,7 @@ async function databaseContractBlockers(
   if (provider === "none") return [];
   const blockers: RepositoryInitBlocker[] = [];
   for (const path of context.files) {
-    if (!isDatabaseContractModule(path)) continue;
+    if (!isDatabaseContractModule(path) || NON_RUNTIME_TEST_OR_SCRIPT_PATTERN.test(path)) continue;
     const absolute = resolve(context.applicationDirectory, path);
     const information = await stat(absolute);
     if (!information.isFile() || information.size > MAXIMUM_SOURCE_BYTES) continue;
@@ -995,10 +998,11 @@ async function inspectMigrationSql(
       admitExpandOnlyMigrations([migration]);
     } catch (error) {
       if (!(error instanceof DatabaseMigrationAdmissionError)) throw error;
+      const detail = error.detail ? ` ${error.detail}.` : "";
       blockers.push({
         code: "migration_sql_not_admitted",
         path: repositoryPath(context.applicationRoot, `${prefix}${migration.path}`),
-        message: `PostgreSQL migration '${migration.path}' is not admitted (${error.reason}): ${MIGRATION_REJECTION[error.reason]} Migrations are expand-only. Fix the file before its first deployment; never edit a migration a deployment already applied.`,
+        message: `PostgreSQL migration '${migration.path}' is not admitted (${error.reason}): ${MIGRATION_REJECTION[error.reason]}${detail} Migrations are expand-only. Fix the file before its first deployment; never edit a migration a deployment already applied.`,
       });
     }
   }
@@ -1008,13 +1012,14 @@ async function inspectMigrationSql(
     return { blockers: [], effects: describeMigrationReplacements(migrations) };
   } catch (error) {
     if (!(error instanceof DatabaseMigrationAdmissionError)) throw error;
+    const detail = error.detail ? ` ${error.detail}.` : "";
     return {
       effects: [],
       blockers: [
         {
           code: "migration_sql_not_admitted",
           path: null,
-          message: `The migration set is not admitted (${error.reason}): ${MIGRATION_REJECTION[error.reason]}`,
+          message: `The migration set is not admitted (${error.reason}): ${MIGRATION_REJECTION[error.reason]}${detail}`,
         },
       ],
     };
@@ -1306,12 +1311,133 @@ async function assertRepositoryRoot(root: string): Promise<void> {
   }
 }
 
+interface GitIgnoreRule {
+  readonly baseDir: string;
+  readonly pattern: string;
+  readonly dirOnly: boolean;
+  readonly hasSlash: boolean;
+  readonly negated: boolean;
+}
+
+async function readGitIgnoreRules(
+  root: string,
+  directory: string,
+): Promise<readonly GitIgnoreRule[]> {
+  const path = resolve(root, directory, ".gitignore");
+  let info;
+  try {
+    info = await lstat(path);
+  } catch {
+    return [];
+  }
+  if (!info.isFile() || info.size > MAXIMUM_CONFIGURATION_BYTES) return [];
+  const raw = await readFile(path, "utf8");
+  const rules: GitIgnoreRule[] = [];
+  for (const rawLine of raw.split(/\r?\n/u)) {
+    const trimmed = rawLine.trim();
+    if (trimmed.length === 0 || trimmed.startsWith("#")) continue;
+    const negated = trimmed.startsWith("!");
+    let body = negated ? trimmed.slice(1) : trimmed;
+    const dirOnly = body.endsWith("/");
+    if (dirOnly) body = body.slice(0, -1);
+    const anchored = body.startsWith("/");
+    if (anchored) body = body.slice(1);
+    if (body.length === 0) continue;
+    rules.push({
+      baseDir: directory,
+      pattern: body,
+      dirOnly,
+      hasSlash: anchored || body.includes("/"),
+      negated,
+    });
+  }
+  return rules;
+}
+
+function globSegmentMatches(pattern: string, text: string): boolean {
+  let p = 0;
+  let t = 0;
+  let starP = -1;
+  let starT = 0;
+  while (t < text.length) {
+    if (p < pattern.length && (pattern[p] === "?" || pattern[p] === text[t])) {
+      p += 1;
+      t += 1;
+    } else if (p < pattern.length && pattern[p] === "*") {
+      starP = p;
+      starT = t;
+      p += 1;
+    } else if (starP !== -1) {
+      p = starP + 1;
+      starT += 1;
+      t = starT;
+    } else {
+      return false;
+    }
+  }
+  while (p < pattern.length && pattern[p] === "*") p += 1;
+  return p === pattern.length;
+}
+
+function globPathMatches(patternParts: readonly string[], targetParts: readonly string[]): boolean {
+  const m = patternParts.length;
+  const n = targetParts.length;
+  let prev = new Array<boolean>(n + 1).fill(false);
+  prev[0] = true;
+  for (let i = 1; i <= m; i += 1) {
+    const seg = patternParts[i - 1] as string;
+    const next = new Array<boolean>(n + 1).fill(false);
+    if (seg === "**") {
+      next[0] = prev[0] as boolean;
+      for (let j = 1; j <= n; j += 1) {
+        next[j] = (prev[j] as boolean) || (next[j - 1] as boolean);
+      }
+    } else {
+      for (let j = 1; j <= n; j += 1) {
+        if (prev[j - 1] && globSegmentMatches(seg, targetParts[j - 1] as string)) {
+          next[j] = true;
+        }
+      }
+    }
+    prev = next;
+  }
+  return prev[n] as boolean;
+}
+
+function isGitIgnored(
+  relative: string,
+  isDirectory: boolean,
+  rules: readonly GitIgnoreRule[],
+): boolean {
+  let ignored = false;
+  for (const rule of rules) {
+    if (rule.dirOnly && !isDirectory) continue;
+    const scoped =
+      rule.baseDir === ""
+        ? relative
+        : relative.startsWith(`${rule.baseDir}/`)
+          ? relative.slice(rule.baseDir.length + 1)
+          : null;
+    if (scoped === null) continue;
+    const matched = rule.hasSlash
+      ? globPathMatches(rule.pattern.split("/"), scoped.split("/"))
+      : globSegmentMatches(rule.pattern, scoped.slice(scoped.lastIndexOf("/") + 1));
+    if (matched) ignored = !rule.negated;
+  }
+  return ignored;
+}
+
 async function collectRepositoryFiles(root: string): Promise<string[]> {
   const files: string[] = [];
-  const directories = [""];
+  const directories: { directory: string; rules: readonly GitIgnoreRule[] }[] = [
+    { directory: "", rules: [] },
+  ];
   while (directories.length > 0) {
-    const directory = directories.pop();
-    if (directory === undefined) break;
+    const current = directories.pop();
+    if (current === undefined) break;
+    const { directory } = current;
+    const localRules = await readGitIgnoreRules(root, directory);
+    const activeRules = localRules.length === 0 ? current.rules : [...current.rules, ...localRules];
     for (const entry of await readdir(resolve(root, directory), { withFileTypes: true })) {
       const relative = directory === "" ? entry.name : posix.join(directory, entry.name);
       if (entry.isSymbolicLink()) {
@@ -1321,12 +1447,15 @@ async function collectRepositoryFiles(root: string): Promise<string[]> {
         );
       }
       if (entry.isDirectory()) {
-        if (!IGNORED_DIRECTORIES.has(entry.name)) directories.push(relative);
+        if (!IGNORED_DIRECTORIES.has(entry.name) && !isGitIgnored(relative, true, activeRules)) {
+          directories.push({ directory: relative, rules: activeRules });
+        }
         continue;
       }
       if (!entry.isFile()) {
         throw new RepositoryInitError("repository_entry_unsafe", "Repository entry is unsafe");
       }
+      if (isGitIgnored(relative, false, activeRules)) continue;
       files.push(relative);
       if (files.length > MAXIMUM_REPOSITORY_FILES) {
         throw new RepositoryInitError("repository_too_large", "Repository file limit exceeded");

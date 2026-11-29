@@ -34,7 +34,10 @@ import {
 import type { ManagedMailCommand, SharedMailCommand } from "@ohmyhost/sdk-ts";
 import type { NativeAuthCommand } from "./native-auth.js";
 import { isNativeAuthRedirectPath } from "@ohmyhost/contracts/native-auth";
-import { USER_API_KEY_ID } from "@ohmyhost/contracts/user-api-keys";
+import {
+  normalizeRequestedUserApiKeyPermissions,
+  USER_API_KEY_ID,
+} from "@ohmyhost/contracts/user-api-keys";
 import { WORKOS_USER_API_KEY_PATTERN } from "@ohmyhost/workos-auth-contracts/user-api-keys";
 import { isProfileName, isProfileUserId } from "./profile-store.js";
 import {
@@ -281,6 +284,7 @@ export type ProductCliCommand =
       readonly name: string;
       readonly idempotencyKey: string;
       readonly outputPath: string;
+      readonly permissions?: readonly string[];
       readonly credentialStore: "native";
     }
   | {
@@ -1076,9 +1080,12 @@ export const defaultRequestTimeoutMs = (kind: ProductCliCommand["kind"]): number
   LONG_REQUEST_COMMANDS.has(kind) ? 90_000 : 30_000;
 
 export class InvalidCommandError extends Error {
-  public constructor() {
-    super("The command arguments are invalid.");
+  public readonly detail?: string;
+
+  public constructor(detail?: string) {
+    super(detail ?? "The command arguments are invalid.");
     this.name = "InvalidCommandError";
+    if (detail !== undefined) this.detail = detail;
   }
 }
 
@@ -2124,7 +2131,7 @@ export const parseProductCliCommand = (argv: readonly string[]): ProductCliComma
     const options = parseOptionalOptions(
       values,
       sub === "create"
-        ? ["--organization", "--name", "--idempotency-key", "--out"]
+        ? ["--organization", "--name", "--idempotency-key", "--out", "--permissions"]
         : sub === "list"
           ? ["--organization", "--after"]
           : ["--organization", "--key"],
@@ -2135,7 +2142,18 @@ export const parseProductCliCommand = (argv: readonly string[]): ProductCliComma
     if (sub === "create" && !yes) {
       const name = options["--name"],
         idempotencyKey = options["--idempotency-key"],
-        outputPath = options["--out"];
+        outputPath = options["--out"],
+        rawPermissions = options["--permissions"];
+      let permissions: readonly string[] | undefined;
+      if (rawPermissions !== undefined) {
+        try {
+          permissions = normalizeRequestedUserApiKeyPermissions(
+            rawPermissions.split(",").map((entry) => entry.trim()),
+          );
+        } catch {
+          throw new InvalidCommandError();
+        }
+      }
       if (
         !name ||
         name.trim() !== name ||
@@ -2152,6 +2170,7 @@ export const parseProductCliCommand = (argv: readonly string[]): ProductCliComma
         name,
         idempotencyKey,
         outputPath,
+        ...(permissions === undefined ? {} : { permissions }),
         credentialStore,
       };
     }
@@ -4367,13 +4386,25 @@ export const parseProductCliCommand = (argv: readonly string[]): ProductCliComma
       };
       label = "mail messages list";
     } else if (area === "messages" && sub === "get") {
-      request = { ...scope, action: "message_get", messageId: required("--message") };
+      const messageId = required("--message");
+      if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(messageId)) {
+        throw new InvalidCommandError(
+          "mail messages get inspects inbound received mail using an inbound ULID from 'ohmyhost mail messages list', not an outbound mail.send() messageId (UUID-shaped ids are rejected here). Outbound mail.send() returns a provider messageId, typically a UUID and absent when the state is uncertain; delivery status is not queried via mail messages.",
+        );
+      }
+      request = { ...scope, action: "message_get", messageId };
       label = "mail messages get";
     } else if (area === "messages" && sub === "retry") {
+      const messageId = required("--message");
+      if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(messageId)) {
+        throw new InvalidCommandError(
+          "mail messages retry retries inbound webhook delivery using an inbound ULID from 'ohmyhost mail messages list', not an outbound mail.send() messageId (UUID-shaped ids are rejected here).",
+        );
+      }
       request = {
         ...scope,
         action: "message_retry",
-        messageId: required("--message"),
+        messageId,
         idempotencyKey: required("--idempotency-key"),
       };
       label = "mail messages retry";

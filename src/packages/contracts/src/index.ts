@@ -181,7 +181,9 @@ function normalizeHealthcheck(value: string | undefined): string {
     candidate.includes("#") ||
     candidate.split("/").some((segment) => segment === "." || segment === "..")
   ) {
-    throw new TypeError("ohmyhost.yaml runtime healthcheck is invalid");
+    throw new OhmyhostConfigError([
+      { path: "/runtime/healthcheck", expected: CONFIGURATION_EXPECTATIONS.healthcheck },
+    ]);
   }
   return candidate;
 }
@@ -189,10 +191,18 @@ function normalizeHealthcheck(value: string | undefined): string {
 // Egress is routed and staged by DNS name on the default HTTPS port, so every origin must pass the one shared rule.
 function normalizeEgressOrigins(value: readonly string[] | undefined): readonly string[] {
   const origins = [...(value ?? [])];
-  for (const origin of origins) {
+  const issues: ConfigurationFieldIssue[] = [];
+  for (const [index, origin] of origins.entries()) {
     if (!isCustomerEgressOrigin(origin)) {
-      throw new TypeError("ohmyhost.yaml runtime egress origin is invalid");
+      issues.push({
+        path: `/runtime/egress/allow/${String(index)}`,
+        expected: CONFIGURATION_EXPECTATIONS.egress,
+      });
+      if (issues.length >= MAX_CONFIGURATION_FIELD_ISSUES) break;
     }
+  }
+  if (issues.length > 0) {
+    throw new OhmyhostConfigError(issues);
   }
   origins.sort();
   return Object.freeze(origins);

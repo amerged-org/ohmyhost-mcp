@@ -404,15 +404,44 @@ function admitStatement(tokens: readonly MigrationSqlToken[], sql: string): void
     /^comment\s+on\b/u.test(normalized)
   ) {
     if (/^create\s+or\s+replace\b/u.test(normalized)) {
-      throw new DatabaseMigrationAdmissionError("destructive");
+      throw new DatabaseMigrationAdmissionError(
+        "destructive",
+        "CREATE OR REPLACE is not admitted; migrations are expand-only",
+      );
     }
     return;
   }
-  if (/^(?:drop|truncate|delete|update|insert|begin|commit|rollback)\b/u.test(normalized)) {
-    throw new DatabaseMigrationAdmissionError("destructive");
+  const destructiveMatch = /^(drop|truncate|delete|update|insert|begin|commit|rollback)\b/u.exec(
+    normalized,
+  );
+  if (destructiveMatch !== null) {
+    const keyword = (destructiveMatch[1] as string).toUpperCase();
+    throw new DatabaseMigrationAdmissionError(
+      "destructive",
+      `statement '${keyword}' is not admitted; migrations are expand-only DDL without data writes or manual transactions`,
+    );
   }
-  if (/^alter\s+table\b/u.test(normalized) || /^create\s+or\s+replace\b/u.test(normalized)) {
-    throw new DatabaseMigrationAdmissionError("destructive");
+  if (/^alter\s+table\b/u.test(normalized)) {
+    throw new DatabaseMigrationAdmissionError(
+      "destructive",
+      "ALTER TABLE only admits additive operations (ADD COLUMN/CONSTRAINT, ENABLE/FORCE ROW LEVEL SECURITY)",
+    );
   }
-  throw new DatabaseMigrationAdmissionError("unsupported");
+  if (/^create\s+or\s+replace\b/u.test(normalized)) {
+    throw new DatabaseMigrationAdmissionError(
+      "destructive",
+      "CREATE OR REPLACE is not admitted; migrations are expand-only",
+    );
+  }
+  if (/^create\s+extension\b/u.test(normalized)) {
+    throw new DatabaseMigrationAdmissionError(
+      "unsupported",
+      "CREATE EXTENSION must use IF NOT EXISTS with an admitted extension (pgcrypto, btree_gist, unaccent, or pg_trgm/citext/ltree WITH SCHEMA extensions)",
+    );
+  }
+  const head = normalized.split(/\s+/u, 2).join(" ").toUpperCase();
+  throw new DatabaseMigrationAdmissionError(
+    "unsupported",
+    `statement '${head}' is not in the expand-only DDL allowlist`,
+  );
 }

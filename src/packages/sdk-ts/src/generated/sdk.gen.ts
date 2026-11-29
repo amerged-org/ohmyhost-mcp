@@ -3860,6 +3860,41 @@ export const createUserApiKey = <ThrowOnError extends boolean = true>(
     "Idempotency-Key": string;
     organization_id: Ulid;
     name: string;
+    permissions?: Array<
+      | "feedback:create"
+      | "credits:read"
+      | "billing:manage"
+      | "projects:create"
+      | "projects:read"
+      | "projects:write"
+      | "projects:dev-access"
+      | "projects:rollback-plan"
+      | "projects:rollback"
+      | "projects:promote-plan"
+      | "projects:promote"
+      | "projects:delete-plan"
+      | "projects:delete"
+      | "sources:link"
+      | "sources:read"
+      | "deployments:plan"
+      | "deployments:create"
+      | "deployments:read"
+      | "operations:read"
+      | "operations:reconcile"
+      | "logs:read"
+      | "integrations:read"
+      | "integrations:manage"
+      | "auth:read"
+      | "auth:manage"
+      | "secrets:read"
+      | "secrets:write"
+      | "secrets:delete"
+      | "audit:read"
+      | "mail-domains:read"
+      | "mail-domains:use"
+      | "mail-domains:admin"
+      | "runtime:use"
+    >;
   },
   options?: Options<never, ThrowOnError>,
 ): RequestResult<CreateUserApiKeyResponses, CreateUserApiKeyErrors, ThrowOnError, "data"> => {
@@ -3872,6 +3907,7 @@ export const createUserApiKey = <ThrowOnError extends boolean = true>(
           { in: "headers", key: "Idempotency-Key" },
           { in: "path", key: "organization_id" },
           { in: "body", key: "name" },
+          { in: "body", key: "permissions" },
         ],
       },
     ],
