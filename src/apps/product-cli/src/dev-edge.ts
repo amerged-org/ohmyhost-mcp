@@ -349,6 +349,7 @@ export async function buildLocalEdgeWorkerEnv(options: {
     OHMYHOST_MAIL_KEY: token,
     OHMYHOST_AI_BASE_URL: `${base}/ai/${jurisdiction}/v1`,
     OHMYHOST_AI_KEY: token,
+    OHMYHOST_BROWSER_BASE_URL: `${base}/browser/v1`,
     OHMYHOST_BROWSER_GATEWAY_URL: `${base}/browser`,
     OHMYHOST_BROWSER_KEY: token,
     OHMYHOST_JOBS_BASE_URL: `${base}/jobs`,
