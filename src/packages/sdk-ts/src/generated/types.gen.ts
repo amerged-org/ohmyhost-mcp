@@ -156,9 +156,13 @@ export type Preview = {
    */
   failure: PreviewFailure;
   /**
-   * Seconds before another start attempt is made after a failure that a retry can change, or null.
+   * Seconds before retrying a recoverable start or calling preview_open again while the starter is prepared, or null.
    */
   retry_after_seconds: null | number;
+  /**
+   * Retry guidance when the managed starter is still being prepared.
+   */
+  next_step?: string;
   /**
    * What the app's database holds, for information only (it never delays ready_to_show), or null until a version has been applied and its database recorded.
    */
@@ -1942,6 +1946,14 @@ export type DeploymentPlan = {
    * Server-derived project-isolated public deployment URL; clients cannot select its gateway host or target Worker.
    */
   route: string;
+  /**
+   * How to publish the planned live site and verify the returned URL.
+   */
+  next_step?: string;
+  /**
+   * User-facing guidance that includes the planned live site URL.
+   */
+  say_to_user?: string;
   resource_effects: Array<string>;
   limits: Array<string>;
   estimated_cost: CostEstimate;
@@ -1988,6 +2000,14 @@ export type Deployment = {
    * Project-isolated public gateway URL for the observed deployment.
    */
   url?: string;
+  /**
+   * How to verify the active live site at its public URL.
+   */
+  next_step?: string;
+  /**
+   * User-facing guidance that includes the active live site URL.
+   */
+  say_to_user?: string;
   created_at: string;
   updated_at: string;
 };
@@ -2117,14 +2137,17 @@ export type FeedbackUpdate = {
  */
 export type CreateProjectRequest = {
   /**
-   * Set false to create only Prod; Dev can be added later. Omission preserves existing Dev and Prod creation behavior.
+   * Defaults to false on Free and true on Paid. Set false to create only Prod. Explicitly requesting Dev requires Paid.
    */
   include_development_environment?: boolean;
   source?: {
     provider: "managed";
     template: "vite-react" | "empty";
   };
-  organization_id: Ulid;
+  /**
+   * Workspace to create in. Omit when the caller has exactly one visible workspace.
+   */
+  organization_id?: Ulid;
   data_mode?: ProjectDataMode;
   dev_access_mode?: "protected" | "public";
   region?: HostingRegion;
@@ -2197,6 +2220,11 @@ export type OrganizationAccount = {
  * Customer-visible current account and credential organization scope for authenticated agent clients.
  */
 export type CurrentIdentity = {
+  /**
+   * First-app guidance when the caller can read projects and has none in scope.
+   */
+  next_step?: string;
+  say_to_user?: string;
   actor_id: string;
   /**
    * Email of the current user or user API-key owner; null for machine-to-machine credentials.
@@ -2231,6 +2259,11 @@ export type Project = {
 };
 
 export type ProjectPage = {
+  /**
+   * First-app guidance on an empty initial page.
+   */
+  next_step?: string;
+  say_to_user?: string;
   items: Array<Project>;
   next_cursor?: string | null;
 };
@@ -2440,6 +2473,10 @@ export type ProblemDetails = {
    * Schema-defined field paths for invalid_request, when validation identifies them.
    */
   invalid_fields?: Array<string>;
+  /**
+   * Visible workspace IDs and names when project creation cannot infer organization_id. Empty when none are visible.
+   */
+  workspace_choices?: Array<Organization>;
   configuration_diagnostic?: RepositoryConfigurationDiagnostic;
   /**
    * Complete example ohmyhost.yaml for the detected framework and package manager.
@@ -2479,12 +2516,25 @@ export type ProjectCreateOperation = {
   created_at: string;
   updated_at: string;
   project_id: Ulid;
+  /**
+   * How to show a managed starter with preview_open or continue setting up source.
+   */
+  next_step?: string;
+  say_to_user?: string;
 };
 
 /**
  * Durable record returned for an accepted asynchronous mutation. Optional reconciliation is a current observation for queued/running work, separate from immutable terminal state. A completed reconciliation attempt alone does not mean the operation succeeded.
  */
 export type Operation = {
+  /**
+   * How to verify a successful Prod deployment at its public URL, when applicable.
+   */
+  next_step?: string;
+  /**
+   * User-facing guidance that includes the public URL of a successful Prod deployment.
+   */
+  say_to_user?: string;
   /**
    * The active operation holding this queued operation's project mutation claim.
    */
@@ -2874,6 +2924,14 @@ export type DeploymentPlanWritable = {
    * Server-derived project-isolated public deployment URL; clients cannot select its gateway host or target Worker.
    */
   route: string;
+  /**
+   * How to publish the planned live site and verify the returned URL.
+   */
+  next_step?: string;
+  /**
+   * User-facing guidance that includes the planned live site URL.
+   */
+  say_to_user?: string;
   resource_effects: Array<string>;
   limits: Array<string>;
   estimated_cost: CostEstimate;
@@ -8532,15 +8590,15 @@ export type ListProjectsResponse = ListProjectsResponses[keyof ListProjectsRespo
 
 export type CreateProjectData = {
   body: CreateProjectRequest;
-  headers: {
+  headers?: {
     /**
      * Optional caller-provided correlation identifier.
      */
     "X-Request-Id"?: string;
     /**
-     * Identifies one mutation and its canonical request payload.
+     * Omit to use a new server-generated key per request. A retry without a key may create a second project.
      */
-    "Idempotency-Key": string;
+    "Idempotency-Key"?: string;
   };
   path?: never;
   query?: never;
@@ -8556,6 +8614,10 @@ export type CreateProjectErrors = {
    * The request failed.
    */
   401: ProblemDetails;
+  /**
+   * A Free workspace cannot create a Dev environment. The problem code is paid_plan_required.
+   */
+  402: ProblemDetails;
   /**
    * The request failed.
    */
@@ -8866,6 +8928,10 @@ export type AddProjectDevelopmentEnvironmentErrors = {
    * The request failed.
    */
   401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  402: ProblemDetails;
   /**
    * The request failed.
    */

@@ -435,13 +435,13 @@ export type ProductCliCommand =
     }
   | {
       readonly kind: "project-create";
-      readonly organizationId: string;
+      readonly organizationId?: string;
       readonly name: string;
       readonly dataMode?: "shared" | "isolated";
       readonly devAccessMode?: "protected" | "public";
       readonly includeDevelopmentEnvironment?: boolean;
       readonly region?: "us" | "eu";
-      readonly idempotencyKey: string;
+      readonly idempotencyKey?: string;
       readonly credentialStore: "native";
     }
   | {
@@ -1068,6 +1068,7 @@ export const extractTimeoutSeconds = (
 
 const LONG_REQUEST_COMMANDS: ReadonlySet<ProductCliCommand["kind"]> = new Set([
   "plan",
+  "project-preview-open",
   "source-publish",
   "source-complete",
   "database-migrate",
@@ -2942,9 +2943,7 @@ export const parseProductCliCommand = (argv: readonly string[]): ProductCliComma
     const includeDevelopmentEnvironment = options["--include-development-environment"];
     const region = options["--region"];
     if (
-      !options["--organization"] ||
       !options["--name"] ||
-      !options["--idempotency-key"] ||
       (dataMode !== undefined && dataMode !== "shared" && dataMode !== "isolated") ||
       (devAccessMode !== undefined &&
         devAccessMode !== "protected" &&
@@ -2957,7 +2956,9 @@ export const parseProductCliCommand = (argv: readonly string[]): ProductCliComma
       throw new InvalidCommandError();
     return {
       kind: "project-create",
-      organizationId: options["--organization"],
+      ...(options["--organization"] === undefined
+        ? {}
+        : { organizationId: options["--organization"] }),
       name: options["--name"],
       ...(dataMode === undefined ? {} : { dataMode }),
       ...(devAccessMode === undefined ? {} : { devAccessMode }),
@@ -2965,7 +2966,9 @@ export const parseProductCliCommand = (argv: readonly string[]): ProductCliComma
         ? {}
         : { includeDevelopmentEnvironment: includeDevelopmentEnvironment === "true" }),
       ...(region === undefined ? {} : { region }),
-      idempotencyKey: options["--idempotency-key"],
+      ...(options["--idempotency-key"] === undefined
+        ? {}
+        : { idempotencyKey: options["--idempotency-key"] }),
       credentialStore,
     };
   }

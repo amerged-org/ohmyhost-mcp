@@ -1,10 +1,10 @@
-<!-- Generated from the npm registry tarball of @amerged/ohmyhost-mcp@0.1.91; the next release replaces any edit. -->
+<!-- Generated from the npm registry tarball of @amerged/ohmyhost-mcp@0.1.92; the next release replaces any edit. -->
 
 # ohmyho.st MCP server
 
 Use [ohmyho.st](https://ohmyho.st) from your coding agent to preview and deploy apps from local files or GitHub, manage Postgres, email, domains and budgets, and contact support. Codex, Claude Code, Cursor, Hermes and OpenClaw can run the local server over stdio. Clients that support remote MCP can connect to the [hosted endpoint](https://app.ohmyho.st/mcp) with OAuth.
 
-Version 0.1.91 · [npm](https://www.npmjs.com/package/@amerged/ohmyhost-mcp) · Node.js 22 or newer · [release.json](release.json)
+Version 0.1.92 · [npm](https://www.npmjs.com/package/@amerged/ohmyhost-mcp) · Node.js 22 or newer · [release.json](release.json)
 
 This repository mirrors the source published in the npm package `@amerged/ohmyhost-mcp`. Every release replaces it from the registry tarball, so pull requests are not merged here; report a problem through your agent (see Support below).
 
@@ -87,10 +87,10 @@ Keep tokens out of shared or committed MCP configuration; the public configurati
 - `database_write`: Execute one INSERT, UPDATE or DELETE/upsert in the chosen Dev or Prod database.
 - `delete_execute`: Execute a planned deletion for one selected project using its if_match revision and ten-minute confirmation_token, removing its Dev and Prod deployments, databases, files, schedules, SQL exports, managed code history and project-owned routes, mail and DNS.
 - `delete_plan`: Persist a ten-minute deletion plan for the selected project_id.
-- `deployment_create`: Start a reviewed deployment plan.
-- `deployment_get`: Get one deployment
+- `deployment_create`: Start a reviewed deployment plan and return an operation.
+- `deployment_get`: Get deployment status and the public URL of an active Prod deployment.
 - `deployment_logs`: List the newest normalized diagnostics of one deployment (build, control, runtime and function failures with catalog codes).
-- `deployment_plan`: Plan an immutable deployment.
+- `deployment_plan`: Plan a deployment for a saved commit.
 - `deployments_list`: List project deployments
 - `domain_cloudflare_authorize`: Check the current DNS authorization status and reuse a valid matching grant.
 - `domain_cloudflare_status`: Read the project's Cloudflare DNS authorization state, zone, scopes and expiry without exposing credentials.
@@ -104,7 +104,7 @@ Keep tokens out of shared or committed MCP configuration; the public configurati
 - `github_connect`: Owner or Admin.
 - `github_disconnect`: Owner-only.
 - `github_status`: Read this workspace's GitHub connection state.
-- `identity_get`: Get the ohmyho.st customer/agent identity this call acts as: user and account email, scoped organization IDs and names, plan and remaining credits when authorized and available, and, in context, the saved login or OHMYHOST_TOKEN that supplied it.
+- `identity_get`: Get the connected account, scoped workspaces, available plan and credits, and the active login or token context.
 - `integration_connection_begin`: Create a protected Make consent link for the selected workspace and signed-in user.
 - `integration_connection_disconnect`: Disconnect a connection grant and revoke its provider credential.
 - `integration_connection_discover`: Read accessible Make organizations, teams and connection metadata.
@@ -155,14 +155,14 @@ Keep tokens out of shared or committed MCP configuration; the public configurati
 - `powered_by_flag_get`: Read whether the production site shows the opt-in "Powered by ohmyho.st" flag.
 - `powered_by_flag_set`: Owner-only.
 - `preview_get`: Read the private live preview for the specified project and environment.
-- `preview_open`: Open or create a private live preview for the specified project and environment.
+- `preview_open`: Open a private live preview on Free or Paid.
 - `preview_rotate`: Rotate the preview URL and close old connections; the preview keeps its 24-hour deadline.
 - `preview_stop`: Stop the preview and remove backups while preserving its URL until its 24-hour deadline.
 - `profile_list`: List the saved ohmyho.st logins on this computer.
 - `project_budget_get`: Read the owner's project UTC-month budget, this month's use and open reservations.
 - `project_budget_set`: Set an owner's optional monthly project budget in microcredits (1000000 = one credit).
 - `project_context_get`: Read fresh project status, DNS and mail readiness, authorized usage and bounded shared notes.
-- `project_create`: Create an ohmyho.st project and return project_id and the queued operation ID.
+- `project_create`: Create a project with a managed vite-react starter by default.
 - `project_data_change`: Owner-only.
 - `project_data_plan`: Owner-only.
 - `project_dev_access_create`: Create an owner-only one-hour single-use access link for the protected Dev site (Paid only).
@@ -170,7 +170,7 @@ Keep tokens out of shared or committed MCP configuration; the public configurati
 - `project_dev_share_link_get`: Owner only: get or create the persistent share link for the protected Dev site (Paid only).
 - `project_dev_share_link_revoke`: Owner only: revoke the persistent Dev link and active sessions immediately without changing the Dev access mode.
 - `project_dev_share_link_rotate`: Owner only: replace the persistent Dev link and immediately revoke old links and sessions.
-- `project_development_add`: Add Dev to an existing project and return an asynchronous operation.
+- `project_development_add`: Add Dev to an existing Paid project.
 - `project_export_create`: Owner-only: request an asynchronous password-encrypted SQL ZIP, including at zero credits.
 - `project_export_download_link_create`: Owner-only.
 - `project_export_get`: Owner-only.
@@ -179,7 +179,7 @@ Keep tokens out of shared or committed MCP configuration; the public configurati
 - `project_handle_set`: Move a project to an address the customer chose, after confirming it is available.
 - `project_notes_set`: Save shared project notes up to 250 lines or 16,384 UTF-8 bytes.
 - `project_status`: Get the project's source, existing environment IDs, deployment URLs, custom production domains, Dev access mode, latest operation and cleanup status.
-- `projects_list`: List projects visible to the current identity
+- `projects_list`: List visible projects and return first-app guidance when the workspace is empty.
 - `promotion_execute`: Execute an explicitly confirmed Dev-to-Prod promotion using the unchanged plan guards.
 - `promotion_plan`: Plan promotion of the current Dev artifact to Prod without a rebuild.
 - `referral_link_get`: Read the workspace's referral link to share.
@@ -226,7 +226,7 @@ The full descriptions and input schemas are in the [tool catalog](https://ohmyho
 
 ## What is here
 
-`src/` holds the TypeScript and JavaScript source of the server and the client code it bundles: `apps/mcp`, the command-line client `apps/product-cli`, the generated REST client `packages/sdk-ts`, `packages/contracts`, `packages/workos-auth-contracts` and the Skills in `packages/agent-skills`, and the loopback PostgreSQL transport `packages/postgres-bridge` with its own `LICENSE` and `NOTICE`. `package.json`, `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES.md` are the package's own. The built `dist/` bundle and the package README are not copied; `release.json` lists their SHA-256 digests, so this repository plus those files is the published tarball. `npm view @amerged/ohmyhost-mcp@0.1.91 dist.integrity` equals `npm.integrity` in `release.json`.
+`src/` holds the TypeScript and JavaScript source of the server and the client code it bundles: `apps/mcp`, the command-line client `apps/product-cli`, the generated REST client `packages/sdk-ts`, `packages/contracts`, `packages/workos-auth-contracts` and the Skills in `packages/agent-skills`, and the loopback PostgreSQL transport `packages/postgres-bridge` with its own `LICENSE` and `NOTICE`. `package.json`, `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES.md` are the package's own. The built `dist/` bundle and the package README are not copied; `release.json` lists their SHA-256 digests, so this repository plus those files is the published tarball. `npm view @amerged/ohmyhost-mcp@0.1.92 dist.integrity` equals `npm.integrity` in `release.json`.
 
 ## Licence
 

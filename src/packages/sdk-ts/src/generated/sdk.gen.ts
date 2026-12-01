@@ -1002,7 +1002,7 @@ export const getProjectPreview = <ThrowOnError extends boolean = true>(
 /**
  * Open or create a project environment preview
  *
- * Requires project write permission. Returns the preview's URL or creates a preview, and creates a new one with a new URL once the previous one has passed its 24 hours. Opening its URL starts a sleeping preview; source saves update it independently of deployments. When a start failed, `failure` carries a code and the next step; the call does not wait for the full bound.
+ * Requires project write permission. Returns a private preview URL, which expires after 24 hours. When the managed starter is being prepared, waits within a shared 45-second budget for preparation and preview startup. If preparation remains pending, call preview_open again after retry_after_seconds. When a start fails, follow the failure's next step.
  */
 export const openProjectPreview = <ThrowOnError extends boolean = true>(
   parameters: {
@@ -4173,7 +4173,7 @@ export const completeCloudflareDnsAuthorization = <ThrowOnError extends boolean 
 /**
  * Get the current authenticated identity
  *
- * Returns the stable ohmyhost actor, the current user's or API-key owner's email, and the credential's organization scope with current display names. Machine-to-machine credentials have a null email. Organizations match organization_ids in the same order. Each workspace includes plan and remaining credits when authorized and available.
+ * Returns the stable ohmyhost actor, the current user's or API-key owner's email, and the credential's organization scope with current display names. Machine-to-machine credentials have a null email. Organizations match organization_ids in the same order. Each workspace includes plan and remaining credits when authorized and available. Includes first-app guidance when the caller can read projects and has none in scope.
  */
 export const getCurrentIdentity = <ThrowOnError extends boolean = true>(
   parameters?: {
@@ -4916,7 +4916,7 @@ export const setProjectCreditBudget = <ThrowOnError extends boolean = true>(
 /**
  * List projects visible to the current authenticated identity
  *
- * Returns a stable ULID-ordered page across only the caller's authorized organizations. A session that selected no workspace can see nothing and returns organization_required (409) instead of an empty page; select a workspace and repeat.
+ * Returns a stable ULID-ordered page across only the caller's authorized organizations. A session that selected no workspace can see nothing and returns organization_required (409) instead of an empty page; select a workspace and repeat. An empty initial page includes first-app guidance.
  */
 export const listProjects = <ThrowOnError extends boolean = true>(
   parameters?: {
@@ -4961,12 +4961,12 @@ export const listProjects = <ThrowOnError extends boolean = true>(
 /**
  * Create a project
  *
- * Atomically records the project and a durable operation for asynchronous processing. The accepted answer and an identical idempotent replay both return the new project_id.
+ * Atomically records the project and a durable operation. A single visible workspace is selected automatically. With zero or several workspaces, supply organization_id. The accepted answer and an identical replay with the same key both return the new project_id.
  */
 export const createProject = <ThrowOnError extends boolean = true>(
   parameters: {
     "X-Request-Id"?: string;
-    "Idempotency-Key": string;
+    "Idempotency-Key"?: string;
     createProjectRequest: CreateProjectRequest;
   },
   options?: Options<never, ThrowOnError>,
@@ -5198,7 +5198,7 @@ export const setProjectNotes = <ThrowOnError extends boolean = true>(
 /**
  * Add Dev to a production-only project
  *
- * Creates a Dev environment without changing Prod. Shared data reuses the current Prod data assignment; isolated data receives its own assignment. An identical idempotent retry returns the original accepted operation. Projects that already have Dev return development_environment_exists.
+ * Requires a Paid workspace. Shared data reuses the current Prod data assignment; isolated data receives its own assignment. An identical idempotent retry returns the original accepted operation. Projects that already have Dev return development_environment_exists.
  */
 export const addProjectDevelopmentEnvironment = <ThrowOnError extends boolean = true>(
   parameters: {

@@ -1414,9 +1414,9 @@ export class GeneratedSdkLocalMcpClient implements LocalMcpProductClient {
   ): Promise<ProjectCreateOperation> {
     return createProject(
       {
-        "Idempotency-Key": input.idempotencyKey,
+        ...(input.idempotencyKey === undefined ? {} : { "Idempotency-Key": input.idempotencyKey }),
         createProjectRequest: {
-          organization_id: input.organizationId,
+          ...(input.organizationId === undefined ? {} : { organization_id: input.organizationId }),
           name: input.name,
           ...(input.dataMode === undefined ? {} : { data_mode: input.dataMode }),
           ...(input.devAccessMode === undefined ? {} : { dev_access_mode: input.devAccessMode }),
@@ -1424,6 +1424,7 @@ export class GeneratedSdkLocalMcpClient implements LocalMcpProductClient {
             ? {}
             : { include_development_environment: input.includeDevelopmentEnvironment }),
           ...(input.region === undefined ? {} : { region: input.region }),
+          ...(input.source === undefined ? {} : { source: input.source }),
         },
       },
       { client: this.#client },

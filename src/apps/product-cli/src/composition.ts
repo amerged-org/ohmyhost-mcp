@@ -246,6 +246,7 @@ export const createAuthenticatedProductTransport = async (
     signal,
     REQUEST_TIMEOUT_MS,
     MAX_PUBLIC_RESPONSE_BYTES,
+    defaultRequestTimeoutMs("project-preview-open"),
   );
   const registry =
     overrides.profiles ?? createProfileRegistry(platform.credentialService, overrides.platform);
@@ -1499,13 +1500,19 @@ export const createBoundedFetch =
     parentSignal: AbortSignal,
     timeoutMs: number,
     responseLimit: number,
+    previewOpenTimeoutMs = timeoutMs,
   ): typeof globalThis.fetch =>
   async (input, init) => {
+    const requestUrl = new URL(input instanceof Request ? input.url : String(input));
+    const method = init?.method ?? (input instanceof Request ? input.method : "GET");
     const requestHeaders =
       init?.headers === undefined && input instanceof Request
         ? input.headers
         : new Headers(init?.headers);
     const streaming = requestHeaders.get("accept") === "text/event-stream";
+    const previewOpen =
+      method === "POST" &&
+      /^\/v1\/projects\/[0-7][0-9A-HJKMNP-TV-Z]{25}\/preview$/u.test(requestUrl.pathname);
     let response: Response;
     try {
       response = await baseFetch(input, {
@@ -1514,7 +1521,9 @@ export const createBoundedFetch =
           [
             parentSignal,
             init?.signal,
-            ...(streaming ? [] : [AbortSignal.timeout(timeoutMs)]),
+            ...(streaming
+              ? []
+              : [AbortSignal.timeout(previewOpen ? previewOpenTimeoutMs : timeoutMs)]),
           ].filter(
             (candidate): candidate is AbortSignal => candidate !== null && candidate !== undefined,
           ),
@@ -1524,7 +1533,6 @@ export const createBoundedFetch =
       if (isAbortOrTimeout(error)) throw error;
       throw new NetworkTransportError();
     }
-    const requestUrl = new URL(input instanceof Request ? input.url : String(input));
     const sourceRead =
       /^\/v1\/projects\/[0-7][0-9A-HJKMNP-TV-Z]{25}\/source\/(?:files|diff|versions)$/u.test(
         requestUrl.pathname,

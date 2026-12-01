@@ -15,7 +15,11 @@ import {
   readSourceProblemDiagnostic,
   type FrameworkConversionDiagnostic,
 } from "@ohmyhost/contracts/framework-admission";
-import { parseInvalidRequestFields } from "@ohmyhost/contracts/chat-guidance";
+import {
+  parseInvalidRequestFields,
+  parseWorkspaceChoices,
+  type WorkspaceChoice,
+} from "@ohmyhost/contracts/chat-guidance";
 import { renderConfigurationExample } from "@ohmyhost/contracts/framework-source-rules";
 import {
   parseOperationDeploymentProgress,
@@ -71,13 +75,34 @@ export interface SafeProblem {
   readonly docsUrl?: string;
   readonly retryAfterSeconds?: number;
   readonly invalidFields?: readonly string[];
+  readonly workspaceChoices?: readonly WorkspaceChoice[];
   readonly frameworkDiagnostic?: FrameworkConversionDiagnostic;
   readonly code: ProblemCode;
   readonly retryable: boolean;
   readonly suggestedAction: string;
 }
 
-export interface PublicCurrentIdentity {
+interface PublicGuidance {
+  readonly next_step?: string;
+  readonly say_to_user?: string;
+}
+
+const GUIDANCE_FIELDS = ["next_step", "say_to_user"] as const;
+
+function readPublicGuidance(input: Record<string, unknown>): PublicGuidance {
+  const { next_step: nextStep, say_to_user: sayToUser } = input;
+  if (
+    (nextStep !== undefined && typeof nextStep !== "string") ||
+    (sayToUser !== undefined && typeof sayToUser !== "string")
+  )
+    throw new ResponseContractError();
+  return {
+    ...(nextStep === undefined ? {} : { next_step: nextStep }),
+    ...(sayToUser === undefined ? {} : { say_to_user: sayToUser }),
+  };
+}
+
+export interface PublicCurrentIdentity extends PublicGuidance {
   readonly actor_id: string;
   readonly email: string | null;
   readonly organization_ids: readonly string[];
@@ -683,7 +708,14 @@ export function parseProjectCreditBudget(value: unknown): ProjectCreditBudget {
 }
 
 export const parseCurrentIdentity = (value: unknown): PublicCurrentIdentity => {
-  const input = exactRecord(value, ["actor_id", "email", "organization_ids", "organizations"]);
+  const input = exactRecord(value, [
+    "actor_id",
+    "email",
+    "organization_ids",
+    "organizations",
+    ...GUIDANCE_FIELDS,
+  ]);
+  readPublicGuidance(input);
   const email = input["email"];
   const organizationIds = input["organization_ids"];
   const organizations = input["organizations"];
@@ -824,8 +856,8 @@ const parseProject = (value: unknown): PublicProject => {
 
 export const parseProjectPage = (
   value: unknown,
-): Readonly<{ items: readonly PublicProject[]; next_cursor?: string }> => {
-  const input = exactRecord(value, ["items", "next_cursor"]);
+): Readonly<{ items: readonly PublicProject[]; next_cursor?: string }> & PublicGuidance => {
+  const input = exactRecord(value, ["items", "next_cursor", ...GUIDANCE_FIELDS]);
   if (
     !Array.isArray(input["items"]) ||
     (input["next_cursor"] !== undefined && !isUlid(input["next_cursor"]))
@@ -835,6 +867,7 @@ export const parseProjectPage = (
   return Object.freeze({
     items: input["items"].map(parseProject),
     ...(input["next_cursor"] === undefined ? {} : { next_cursor: input["next_cursor"] }),
+    ...readPublicGuidance(input),
   });
 };
 
@@ -1021,7 +1054,7 @@ const parseProjectDeployment = (value: unknown): void => {
   }
 };
 
-export interface PublicOperation {
+export interface PublicOperation extends PublicGuidance {
   readonly blocking_operation_id?: string;
   /** The deployment this operation created; its diagnostics explain a failure. */
   readonly deployment_id?: string;
@@ -1285,12 +1318,14 @@ const DEPLOYMENT_RECORD_KEYS = [
   "url",
   "created_at",
   "updated_at",
+  ...GUIDANCE_FIELDS,
 ];
 
 export const parseDeploymentRecord = (value: unknown): Readonly<Record<string, unknown>> => {
   const record = exactRecord(value, DEPLOYMENT_RECORD_KEYS);
   if (!isUlid(record["id"]) || typeof record["status"] !== "string")
     throw new ResponseContractError();
+  readPublicGuidance(record);
   return record;
 };
 
@@ -1314,7 +1349,9 @@ export const parseDeploymentPlan = (value: unknown): Readonly<Record<string, unk
     "required_confirmations",
     "created_at",
     "expires_at",
+    ...GUIDANCE_FIELDS,
   ]);
+  readPublicGuidance(input);
   const cost = exactRecord(input["estimated_cost"], [
     "amount_micros",
     "currency",
@@ -1465,6 +1502,7 @@ export const parseSafeProblem = (value: unknown): SafeProblem => {
     "suggested_action",
     "retry_after_seconds",
     "invalid_fields",
+    "workspace_choices",
     "configuration_diagnostic",
     "valid_example",
   ]);
@@ -1502,6 +1540,12 @@ export const parseSafeProblem = (value: unknown): SafeProblem => {
     (code !== "invalid_request" || invalidFields === null)
   )
     throw new ResponseContractError();
+  const workspaceChoices = parseWorkspaceChoices(input["workspace_choices"]);
+  if (
+    input["workspace_choices"] !== undefined &&
+    (workspaceChoices === null || !invalidFields?.includes("organization_id"))
+  )
+    throw new ResponseContractError();
   const diagnostic = readSourceProblemDiagnostic(
     code,
     input["detail"],
@@ -1527,35 +1571,46 @@ export const parseSafeProblem = (value: unknown): SafeProblem => {
       (code === "framework_conversion_required" || code === "source_syntax_error"
         ? (frameworkConversionDetail(diagnostic) ?? policy.action)
         : code === "invalid_request"
-          ? (parseFeedbackSubmissionDetail(input["detail"]) ?? policy.action)
+          ? workspaceChoices === null
+            ? (parseFeedbackSubmissionDetail(input["detail"]) ?? policy.action)
+            : workspaceChoices.length === 0
+              ? "Set up or select a workspace before creating a project."
+              : "Pass the chosen workspace ID with --organization."
           : code === "service_unavailable" && retryAfter !== undefined
             ? "Nothing was changed. Read again."
             : policy.action) +
       (retryAfter === undefined ? "" : ` Retry after ${String(retryAfter)} seconds.`),
     ...(retryAfter === undefined ? {} : { retryAfterSeconds: retryAfter as number }),
     ...(invalidFields === null ? {} : { invalidFields }),
+    ...(workspaceChoices === null ? {} : { workspaceChoices }),
     ...(diagnostic === null ? {} : { frameworkDiagnostic: diagnostic }),
   };
 };
 
 /** The accepted project creation: its operation and the identifier of the new project. */
-export interface AcceptedProjectCreation {
+export interface AcceptedProjectCreation extends PublicGuidance {
   readonly operation: PublicOperation;
   readonly project_id: string;
 }
 
 export const parseProjectCreateAccepted = (value: unknown): AcceptedProjectCreation => {
-  const fields = ["created_at", "id", "project_id", "state", "updated_at"];
-  const input = exactRecord(value, fields);
-  const { project_id: projectId, ...operation } = input;
-  if (
-    Object.keys(input).length !== fields.length ||
-    operation["state"] !== "queued" ||
-    !isUlid(projectId)
-  ) {
+  const input = exactRecord(value, [
+    "created_at",
+    "id",
+    "project_id",
+    "state",
+    "updated_at",
+    ...GUIDANCE_FIELDS,
+  ]);
+  const { project_id: projectId, id, state, created_at: createdAt, updated_at: updatedAt } = input;
+  if (state !== "queued" || !isUlid(projectId)) {
     throw new ResponseContractError();
   }
-  return { operation: parseOperation(operation), project_id: projectId };
+  return {
+    operation: parseOperation({ id, state, created_at: createdAt, updated_at: updatedAt }),
+    project_id: projectId,
+    ...readPublicGuidance(input),
+  };
 };
 
 export const parseOperation = (value: unknown): PublicOperation => {
@@ -1571,6 +1626,7 @@ export const parseOperation = (value: unknown): PublicOperation => {
     "reconciliation",
     "progress",
     "work",
+    ...GUIDANCE_FIELDS,
   ]);
   const id = input["id"];
   const state = input["state"];
@@ -1639,6 +1695,7 @@ export const parseOperation = (value: unknown): PublicOperation => {
     ...(result === undefined ? {} : { result }),
     ...(error === undefined ? {} : { error }),
     ...(reconciliation === undefined ? {} : { reconciliation }),
+    ...readPublicGuidance(input),
   };
 };
 

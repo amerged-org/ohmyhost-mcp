@@ -81,9 +81,9 @@ import {
   writeProjectDatabase,
 } from "./sdk.gen.js";
 export const remoteMcpContractSha256 =
-  "0877e6762f816c699f2f6e68a64a80c924e37b3bd435c03240c3f4a198baca47";
+  "f426622601e590142da467d66b39e2c16cbde3f78c96ab4daed33b251a50b237";
 export const remoteMcpContractVersion = "0.0.0";
-export const remoteMcpReleaseVersion = "0.1.91";
+export const remoteMcpReleaseVersion = "0.1.92";
 export interface RemoteMcpOperation {
   operationId: string;
   method: string;
@@ -1166,8 +1166,12 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
         },
         retry_after_seconds: {
           description:
-            "Seconds before another start attempt is made after a failure that a retry can change, or null.",
+            "Seconds before retrying a recoverable start or calling preview_open again while the starter is prepared, or null.",
           oneOf: [{ type: "null" }, { type: "integer", minimum: 1, maximum: 10 }],
+        },
+        next_step: {
+          type: "string",
+          description: "Retry guidance when the managed starter is still being prepared.",
         },
         data: {
           oneOf: [
@@ -1240,7 +1244,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     path: "/v1/projects/{project_id}/preview",
     summary: "Open or create a project environment preview",
     description:
-      "Requires project write permission. Returns the preview's URL or creates a preview, and creates a new one with a new URL once the previous one has passed its 24 hours. Opening its URL starts a sleeping preview; source saves update it independently of deployments. When a start failed, `failure` carries a code and the next step; the call does not wait for the full bound.",
+      "Requires project write permission. Returns a private preview URL, which expires after 24 hours. When the managed starter is being prepared, waits within a shared 45-second budget for preparation and preview startup. If preparation remains pending, call preview_open again after retry_after_seconds. When a start fails, follow the failure's next step.",
     disposition: "named",
     toolNames: ["preview_open"],
     parameters: [
@@ -1388,8 +1392,12 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
         },
         retry_after_seconds: {
           description:
-            "Seconds before another start attempt is made after a failure that a retry can change, or null.",
+            "Seconds before retrying a recoverable start or calling preview_open again while the starter is prepared, or null.",
           oneOf: [{ type: "null" }, { type: "integer", minimum: 1, maximum: 10 }],
+        },
+        next_step: {
+          type: "string",
+          description: "Retry guidance when the managed starter is still being prepared.",
         },
         data: {
           oneOf: [
@@ -1623,8 +1631,12 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
         },
         retry_after_seconds: {
           description:
-            "Seconds before another start attempt is made after a failure that a retry can change, or null.",
+            "Seconds before retrying a recoverable start or calling preview_open again while the starter is prepared, or null.",
           oneOf: [{ type: "null" }, { type: "integer", minimum: 1, maximum: 10 }],
+        },
+        next_step: {
+          type: "string",
+          description: "Retry guidance when the managed starter is still being prepared.",
         },
         data: {
           oneOf: [
@@ -1858,8 +1870,12 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
         },
         retry_after_seconds: {
           description:
-            "Seconds before another start attempt is made after a failure that a retry can change, or null.",
+            "Seconds before retrying a recoverable start or calling preview_open again while the starter is prepared, or null.",
           oneOf: [{ type: "null" }, { type: "integer", minimum: 1, maximum: 10 }],
+        },
+        next_step: {
+          type: "string",
+          description: "Retry guidance when the managed starter is still being prepared.",
         },
         data: {
           oneOf: [
@@ -7674,7 +7690,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     path: "/v1/me",
     summary: "Get the current authenticated identity",
     description:
-      "Returns the stable ohmyhost actor, the current user's or API-key owner's email, and the credential's organization scope with current display names. Machine-to-machine credentials have a null email. Organizations match organization_ids in the same order. Each workspace includes plan and remaining credits when authorized and available.",
+      "Returns the stable ohmyhost actor, the current user's or API-key owner's email, and the credential's organization scope with current display names. Machine-to-machine credentials have a null email. Organizations match organization_ids in the same order. Each workspace includes plan and remaining credits when authorized and available. Includes first-app guidance when the caller can read projects and has none in scope.",
     disposition: "named",
     toolNames: ["identity_get"],
     parameters: [
@@ -7693,6 +7709,12 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
       additionalProperties: false,
       required: ["actor_id", "email", "organization_ids", "organizations"],
       properties: {
+        next_step: {
+          type: "string",
+          description:
+            "First-app guidance when the caller can read projects and has none in scope.",
+        },
+        say_to_user: { type: "string" },
         actor_id: { type: "string", minLength: 1, maxLength: 256 },
         email: {
           type: ["string", "null"],
@@ -8713,6 +8735,18 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
       additionalProperties: false,
       required: ["id", "state", "created_at", "updated_at"],
       properties: {
+        next_step: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "How to verify a successful Prod deployment at its public URL, when applicable.",
+        },
+        say_to_user: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "User-facing guidance that includes the public URL of a successful Prod deployment.",
+        },
         blocking_operation_id: {
           type: "string",
           pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
@@ -9497,7 +9531,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     path: "/v1/projects",
     summary: "List projects visible to the current authenticated identity",
     description:
-      "Returns a stable ULID-ordered page across only the caller's authorized organizations. A session that selected no workspace can see nothing and returns organization_required (409) instead of an empty page; select a workspace and repeat.",
+      "Returns a stable ULID-ordered page across only the caller's authorized organizations. A session that selected no workspace can see nothing and returns organization_required (409) instead of an empty page; select a workspace and repeat. An empty initial page includes first-app guidance.",
     disposition: "named",
     toolNames: ["project_list"],
     parameters: [
@@ -9528,6 +9562,8 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
       additionalProperties: false,
       required: ["items"],
       properties: {
+        next_step: { type: "string", description: "First-app guidance on an empty initial page." },
+        say_to_user: { type: "string" },
         items: {
           type: "array",
           items: {
@@ -9579,19 +9615,19 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
       type: "object",
       description: "Phase 1 project creation request. The server assigns resource identifiers.",
       additionalProperties: false,
-      required: ["idempotency_key", "organization_id", "name"],
+      required: ["name"],
       properties: {
         idempotency_key: {
           type: "string",
           minLength: 1,
           maxLength: 128,
-          description: "Identifies one mutation and its canonical request payload.",
+          description:
+            "Omit to use a new server-generated key per request. A retry without a key may create a second project.",
         },
         include_development_environment: {
           type: "boolean",
-          default: true,
           description:
-            "Set false to create only Prod; Dev can be added later. Omission preserves existing Dev and Prod creation behavior.",
+            "Defaults to false on Free and true on Paid. Set false to create only Prod. Explicitly requesting Dev requires Paid.",
         },
         source: {
           type: "object",
@@ -9602,7 +9638,12 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
             template: { type: "string", enum: ["vite-react", "empty"] },
           },
         },
-        organization_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        organization_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description:
+            "Workspace to create in. Omit when the caller has exactly one visible workspace.",
+        },
         data_mode: {
           type: "string",
           enum: ["shared", "isolated"],
@@ -9626,7 +9667,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     path: "/v1/projects",
     summary: "Create a project",
     description:
-      "Atomically records the project and a durable operation for asynchronous processing. The accepted answer and an identical idempotent replay both return the new project_id.",
+      "Atomically records the project and a durable operation. A single visible workspace is selected automatically. With zero or several workspaces, supply organization_id. The accepted answer and an identical replay with the same key both return the new project_id.",
     disposition: "named",
     toolNames: ["project_create"],
     requestBody: {
@@ -9638,13 +9679,12 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
             description:
               "Phase 1 project creation request. The server assigns resource identifiers.",
             additionalProperties: false,
-            required: ["organization_id", "name"],
+            required: ["name"],
             properties: {
               include_development_environment: {
                 type: "boolean",
-                default: true,
                 description:
-                  "Set false to create only Prod; Dev can be added later. Omission preserves existing Dev and Prod creation behavior.",
+                  "Defaults to false on Free and true on Paid. Set false to create only Prod. Explicitly requesting Dev requires Paid.",
               },
               source: {
                 type: "object",
@@ -9655,7 +9695,12 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
                   template: { type: "string", enum: ["vite-react", "empty"] },
                 },
               },
-              organization_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+              organization_id: {
+                type: "string",
+                pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+                description:
+                  "Workspace to create in. Omit when the caller has exactly one visible workspace.",
+              },
               data_mode: {
                 type: "string",
                 enum: ["shared", "isolated"],
@@ -9692,8 +9737,8 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
       {
         name: "Idempotency-Key",
         in: "header",
-        description: "Identifies one mutation and its canonical request payload.",
-        required: true,
+        description:
+          "Omit to use a new server-generated key per request. A retry without a key may create a second project.",
         schema: { type: "string", minLength: 1, maxLength: 128 },
       },
     ],
@@ -9709,6 +9754,12 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
         created_at: { type: "string", format: "date-time" },
         updated_at: { type: "string", format: "date-time" },
         project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        next_step: {
+          type: "string",
+          description:
+            "How to show a managed starter with preview_open or continue setting up source.",
+        },
+        say_to_user: { type: "string" },
       },
     },
   },
@@ -9877,6 +9928,18 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
       additionalProperties: false,
       required: ["id", "state", "created_at", "updated_at"],
       properties: {
+        next_step: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "How to verify a successful Prod deployment at its public URL, when applicable.",
+        },
+        say_to_user: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "User-facing guidance that includes the public URL of a successful Prod deployment.",
+        },
         blocking_operation_id: {
           type: "string",
           pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
@@ -10323,7 +10386,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     path: "/v1/projects/{project_id}/environments/dev",
     summary: "Add Dev to a production-only project",
     description:
-      "Creates a Dev environment without changing Prod. Shared data reuses the current Prod data assignment; isolated data receives its own assignment. An identical idempotent retry returns the original accepted operation. Projects that already have Dev return development_environment_exists.",
+      "Requires a Paid workspace. Shared data reuses the current Prod data assignment; isolated data receives its own assignment. An identical idempotent retry returns the original accepted operation. Projects that already have Dev return development_environment_exists.",
     disposition: "named",
     toolNames: ["project_development_add"],
     requestBody: {
@@ -10364,6 +10427,18 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
       additionalProperties: false,
       required: ["id", "state", "created_at", "updated_at"],
       properties: {
+        next_step: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "How to verify a successful Prod deployment at its public URL, when applicable.",
+        },
+        say_to_user: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "User-facing guidance that includes the public URL of a successful Prod deployment.",
+        },
         blocking_operation_id: {
           type: "string",
           pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
@@ -10912,6 +10987,14 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
                   format: "uri",
                   pattern: "^https://",
                 },
+                next_step: {
+                  type: "string",
+                  description: "How to verify the active live site at its public URL.",
+                },
+                say_to_user: {
+                  type: "string",
+                  description: "User-facing guidance that includes the active live site URL.",
+                },
                 created_at: { type: "string", format: "date-time" },
                 updated_at: { type: "string", format: "date-time" },
               },
@@ -10972,6 +11055,18 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
               additionalProperties: false,
               required: ["id", "state", "created_at", "updated_at"],
               properties: {
+                next_step: {
+                  type: "string",
+                  maxLength: 500,
+                  description:
+                    "How to verify a successful Prod deployment at its public URL, when applicable.",
+                },
+                say_to_user: {
+                  type: "string",
+                  maxLength: 500,
+                  description:
+                    "User-facing guidance that includes the public URL of a successful Prod deployment.",
+                },
                 blocking_operation_id: {
                   type: "string",
                   pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
@@ -12043,6 +12138,18 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
       additionalProperties: false,
       required: ["id", "state", "created_at", "updated_at"],
       properties: {
+        next_step: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "How to verify a successful Prod deployment at its public URL, when applicable.",
+        },
+        say_to_user: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "User-facing guidance that includes the public URL of a successful Prod deployment.",
+        },
         blocking_operation_id: {
           type: "string",
           pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
@@ -12576,6 +12683,18 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
       additionalProperties: false,
       required: ["id", "state", "created_at", "updated_at"],
       properties: {
+        next_step: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "How to verify a successful Prod deployment at its public URL, when applicable.",
+        },
+        say_to_user: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "User-facing guidance that includes the public URL of a successful Prod deployment.",
+        },
         blocking_operation_id: {
           type: "string",
           pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
@@ -13275,6 +13394,18 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
       additionalProperties: false,
       required: ["id", "state", "created_at", "updated_at"],
       properties: {
+        next_step: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "How to verify a successful Prod deployment at its public URL, when applicable.",
+        },
+        say_to_user: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "User-facing guidance that includes the public URL of a successful Prod deployment.",
+        },
         blocking_operation_id: {
           type: "string",
           pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
@@ -13640,6 +13771,18 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
       additionalProperties: false,
       required: ["id", "state", "created_at", "updated_at"],
       properties: {
+        next_step: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "How to verify a successful Prod deployment at its public URL, when applicable.",
+        },
+        say_to_user: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "User-facing guidance that includes the public URL of a successful Prod deployment.",
+        },
         blocking_operation_id: {
           type: "string",
           pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
@@ -14015,6 +14158,18 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
       additionalProperties: false,
       required: ["id", "state", "created_at", "updated_at"],
       properties: {
+        next_step: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "How to verify a successful Prod deployment at its public URL, when applicable.",
+        },
+        say_to_user: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "User-facing guidance that includes the public URL of a successful Prod deployment.",
+        },
         blocking_operation_id: {
           type: "string",
           pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
@@ -14622,6 +14777,18 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
       additionalProperties: false,
       required: ["id", "state", "created_at", "updated_at"],
       properties: {
+        next_step: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "How to verify a successful Prod deployment at its public URL, when applicable.",
+        },
+        say_to_user: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "User-facing guidance that includes the public URL of a successful Prod deployment.",
+        },
         blocking_operation_id: {
           type: "string",
           pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
@@ -15030,6 +15197,18 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
       additionalProperties: false,
       required: ["id", "state", "created_at", "updated_at"],
       properties: {
+        next_step: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "How to verify a successful Prod deployment at its public URL, when applicable.",
+        },
+        say_to_user: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "User-facing guidance that includes the public URL of a successful Prod deployment.",
+        },
         blocking_operation_id: {
           type: "string",
           pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
@@ -15752,6 +15931,18 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
       additionalProperties: false,
       required: ["id", "state", "created_at", "updated_at"],
       properties: {
+        next_step: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "How to verify a successful Prod deployment at its public URL, when applicable.",
+        },
+        say_to_user: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "User-facing guidance that includes the public URL of a successful Prod deployment.",
+        },
         blocking_operation_id: {
           type: "string",
           pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
@@ -16085,6 +16276,18 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
       additionalProperties: false,
       required: ["id", "state", "created_at", "updated_at"],
       properties: {
+        next_step: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "How to verify a successful Prod deployment at its public URL, when applicable.",
+        },
+        say_to_user: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "User-facing guidance that includes the public URL of a successful Prod deployment.",
+        },
         blocking_operation_id: {
           type: "string",
           pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
@@ -16968,6 +17171,14 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
           format: "uri",
           pattern: "^https://",
         },
+        next_step: {
+          type: "string",
+          description: "How to publish the planned live site and verify the returned URL.",
+        },
+        say_to_user: {
+          type: "string",
+          description: "User-facing guidance that includes the planned live site URL.",
+        },
         resource_effects: {
           type: "array",
           items: { type: "string", minLength: 1, maxLength: 512 },
@@ -17084,6 +17295,18 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
       additionalProperties: false,
       required: ["id", "state", "created_at", "updated_at"],
       properties: {
+        next_step: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "How to verify a successful Prod deployment at its public URL, when applicable.",
+        },
+        say_to_user: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "User-facing guidance that includes the public URL of a successful Prod deployment.",
+        },
         blocking_operation_id: {
           type: "string",
           pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
@@ -17475,6 +17698,14 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
                 format: "uri",
                 pattern: "^https://",
               },
+              next_step: {
+                type: "string",
+                description: "How to verify the active live site at its public URL.",
+              },
+              say_to_user: {
+                type: "string",
+                description: "User-facing guidance that includes the active live site URL.",
+              },
               created_at: { type: "string", format: "date-time" },
               updated_at: { type: "string", format: "date-time" },
             },
@@ -17578,6 +17809,14 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
           description: "Project-isolated public gateway URL for the observed deployment.",
           format: "uri",
           pattern: "^https://",
+        },
+        next_step: {
+          type: "string",
+          description: "How to verify the active live site at its public URL.",
+        },
+        say_to_user: {
+          type: "string",
+          description: "User-facing guidance that includes the active live site URL.",
         },
         created_at: { type: "string", format: "date-time" },
         updated_at: { type: "string", format: "date-time" },
@@ -17843,6 +18082,18 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
       additionalProperties: false,
       required: ["id", "state", "created_at", "updated_at"],
       properties: {
+        next_step: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "How to verify a successful Prod deployment at its public URL, when applicable.",
+        },
+        say_to_user: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "User-facing guidance that includes the public URL of a successful Prod deployment.",
+        },
         blocking_operation_id: {
           type: "string",
           pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
@@ -18247,6 +18498,18 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
       additionalProperties: false,
       required: ["id", "state", "created_at", "updated_at"],
       properties: {
+        next_step: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "How to verify a successful Prod deployment at its public URL, when applicable.",
+        },
+        say_to_user: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "User-facing guidance that includes the public URL of a successful Prod deployment.",
+        },
         blocking_operation_id: {
           type: "string",
           pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
@@ -22452,6 +22715,18 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
       additionalProperties: false,
       required: ["id", "state", "created_at", "updated_at"],
       properties: {
+        next_step: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "How to verify a successful Prod deployment at its public URL, when applicable.",
+        },
+        say_to_user: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "User-facing guidance that includes the public URL of a successful Prod deployment.",
+        },
         blocking_operation_id: {
           type: "string",
           pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
@@ -22965,6 +23240,18 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
       additionalProperties: false,
       required: ["id", "state", "created_at", "updated_at"],
       properties: {
+        next_step: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "How to verify a successful Prod deployment at its public URL, when applicable.",
+        },
+        say_to_user: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "User-facing guidance that includes the public URL of a successful Prod deployment.",
+        },
         blocking_operation_id: {
           type: "string",
           pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
@@ -24030,6 +24317,18 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
       additionalProperties: false,
       required: ["id", "state", "created_at", "updated_at"],
       properties: {
+        next_step: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "How to verify a successful Prod deployment at its public URL, when applicable.",
+        },
+        say_to_user: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "User-facing guidance that includes the public URL of a successful Prod deployment.",
+        },
         blocking_operation_id: {
           type: "string",
           pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
@@ -25811,6 +26110,18 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
       additionalProperties: false,
       required: ["id", "state", "created_at", "updated_at"],
       properties: {
+        next_step: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "How to verify a successful Prod deployment at its public URL, when applicable.",
+        },
+        say_to_user: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "User-facing guidance that includes the public URL of a successful Prod deployment.",
+        },
         blocking_operation_id: {
           type: "string",
           pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
@@ -28329,6 +28640,18 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
       additionalProperties: false,
       required: ["id", "state", "created_at", "updated_at"],
       properties: {
+        next_step: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "How to verify a successful Prod deployment at its public URL, when applicable.",
+        },
+        say_to_user: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "User-facing guidance that includes the public URL of a successful Prod deployment.",
+        },
         blocking_operation_id: {
           type: "string",
           pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
@@ -29330,6 +29653,18 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
       additionalProperties: false,
       required: ["id", "state", "created_at", "updated_at"],
       properties: {
+        next_step: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "How to verify a successful Prod deployment at its public URL, when applicable.",
+        },
+        say_to_user: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "User-facing guidance that includes the public URL of a successful Prod deployment.",
+        },
         blocking_operation_id: {
           type: "string",
           pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
@@ -29643,6 +29978,18 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
       additionalProperties: false,
       required: ["id", "state", "created_at", "updated_at"],
       properties: {
+        next_step: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "How to verify a successful Prod deployment at its public URL, when applicable.",
+        },
+        say_to_user: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "User-facing guidance that includes the public URL of a successful Prod deployment.",
+        },
         blocking_operation_id: {
           type: "string",
           pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
@@ -30309,6 +30656,18 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
       additionalProperties: false,
       required: ["id", "state", "created_at", "updated_at"],
       properties: {
+        next_step: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "How to verify a successful Prod deployment at its public URL, when applicable.",
+        },
+        say_to_user: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "User-facing guidance that includes the public URL of a successful Prod deployment.",
+        },
         blocking_operation_id: {
           type: "string",
           pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
@@ -30674,6 +31033,18 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
       additionalProperties: false,
       required: ["id", "state", "created_at", "updated_at"],
       properties: {
+        next_step: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "How to verify a successful Prod deployment at its public URL, when applicable.",
+        },
+        say_to_user: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "User-facing guidance that includes the public URL of a successful Prod deployment.",
+        },
         blocking_operation_id: {
           type: "string",
           pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
@@ -33552,6 +33923,18 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
       additionalProperties: false,
       required: ["id", "state", "created_at", "updated_at"],
       properties: {
+        next_step: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "How to verify a successful Prod deployment at its public URL, when applicable.",
+        },
+        say_to_user: {
+          type: "string",
+          maxLength: 500,
+          description:
+            "User-facing guidance that includes the public URL of a successful Prod deployment.",
+        },
         blocking_operation_id: {
           type: "string",
           pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",

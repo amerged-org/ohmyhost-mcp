@@ -87,6 +87,38 @@ export function chatRestArgumentIssues(value: unknown): readonly ChatArgumentIss
   }));
 }
 
+export interface WorkspaceChoice {
+  readonly id: string;
+  readonly name: string;
+}
+
+export function parseWorkspaceChoices(value: unknown): readonly WorkspaceChoice[] | null {
+  if (!Array.isArray(value)) return null;
+  const choices: WorkspaceChoice[] = [];
+  for (const choice of value as unknown[]) {
+    if (
+      typeof choice !== "object" ||
+      choice === null ||
+      Object.keys(choice).length !== 2 ||
+      !("id" in choice) ||
+      !("name" in choice) ||
+      typeof choice.id !== "string" ||
+      !/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/u.test(choice.id) ||
+      typeof choice.name !== "string" ||
+      choice.name.length === 0 ||
+      choice.name.length > 128 ||
+      choice.name !== choice.name.trim() ||
+      [...choice.name].some((character) => {
+        const code = character.charCodeAt(0);
+        return code < 0x20 || code === 0x7f;
+      })
+    )
+      return null;
+    choices.push({ id: choice.id, name: choice.name });
+  }
+  return choices;
+}
+
 function argumentIssueReason(issue: ToolInputIssue): string {
   switch (issue.code) {
     case "invalid_type":
@@ -125,6 +157,7 @@ export function renderChatProblem(
     readonly requestId?: unknown;
     readonly retryAfterSeconds?: unknown;
     readonly issues?: readonly ChatArgumentIssue[];
+    readonly workspaceChoices?: readonly WorkspaceChoice[] | null;
     readonly frameworkDiagnostic?: FrameworkConversionDiagnostic | null;
   } = {},
 ) {
@@ -151,6 +184,11 @@ export function renderChatProblem(
         ? parsed
         : null;
   const configuration = hasConfigurationFields(diagnostic) ? diagnostic : null;
+  const workspaceChoices =
+    code === "invalid_request" &&
+    facts.issues?.some(({ argument }) => argument === "organization_id")
+      ? facts.workspaceChoices
+      : null;
   const message =
     configuration === null
       ? frameworkConversionDetail(diagnostic)
@@ -171,16 +209,21 @@ export function renderChatProblem(
     ...(hasRetryDelay ? { retry_after_seconds: retryAfterSeconds } : {}),
     side: guidance.side,
     next_step:
-      diagnostic?.code === "companion_entry_required"
-        ? "Add a Worker module with export default { fetch } at the named file with source_changes, then call deployment_plan again. Only paths under /api/ reach the module."
-        : configuration !== null
-          ? "Read ohmyhost.yaml with source_files and correct the reported fields using valid_example when present. Preserve valid project settings. Save with source_changes and call deployment_plan again."
-          : code === "service_unavailable" && hasRetryDelay
-            ? "Nothing was changed. Read again after retry_after_seconds."
-            : guidance.next_step,
+      workspaceChoices != null
+        ? workspaceChoices.length === 0
+          ? "No workspace is visible. Set up or select a workspace, then call project_create again."
+          : "Ask the user which workspace to use, then pass its ID as organization_id to project_create."
+        : diagnostic?.code === "companion_entry_required"
+          ? "Add a Worker module with export default { fetch } at the named file with source_changes, then call deployment_plan again. Only paths under /api/ reach the module."
+          : configuration !== null
+            ? "Read ohmyhost.yaml with source_files and correct the reported fields using valid_example when present. Preserve valid project settings. Save with source_changes and call deployment_plan again."
+            : code === "service_unavailable" && hasRetryDelay
+              ? "Nothing was changed. Read again after retry_after_seconds."
+              : guidance.next_step,
     ...(guidance.not_helpful === undefined ? {} : { not_helpful: guidance.not_helpful }),
     ...(guidance.say_to_user === undefined ? {} : { say_to_user: guidance.say_to_user }),
     ...(code === "invalid_request" && facts.issues?.length ? { issues: facts.issues } : {}),
+    ...(workspaceChoices == null ? {} : { workspace_choices: workspaceChoices }),
     ...(message === null ? {} : { message }),
     ...(configuration === null
       ? {}
@@ -200,7 +243,7 @@ export const CHAT_ACCESS_INSTRUCTIONS =
   "Continue an existing app in its reachable workspace with its saved project binding. Reuse a matching local CLI/MCP profile or private token source unless the user chooses remote. Verify identity and workspace. Remote availability alone never selects remote. On a remote identity or workspace mismatch, stop the access-link loop. Treat unreachable local context as an access gap, not deleted credentials. Never substitute a Review/demo account or change the saved source. ";
 
 export const CHAT_MAIN_PATH_INSTRUCTIONS =
-  "Main path: project_create, then source_changes to save a version, then preview_open to show the app. Use preview_open to show an existing app too. Later saves update the same preview without a deployment. " +
+  "If there is no app yet, ask what the user wants to build or use project_create and preview_open to show a starter. Use source_changes when saving the user's app code. Later saves update the same preview without a deployment. " +
   "Preview, Dev site and live site are different: the preview is a private live preview for every plan; the Dev site (Paid only) and the live site are deployments. " +
   "When ready_to_show is true, give the user the preview link and ask whether they would like to see it. Publish with deployment_plan and deployment_create when the user asks to publish, deploy or go live. " +
   "A preview link works for at most 24 hours; if a result carries failure, follow its next_step instead of waiting. " +
@@ -210,7 +253,7 @@ export const CHAT_MAIN_PATH_INSTRUCTIONS =
   "Public source for platform behavior and managed PostgreSQL (PGCF): https://github.com/amerged-org/ohmyhost and https://github.com/amerged-org/cloudflare-postgres. ";
 
 export const PREVIEW_OPEN_DESCRIPTION =
-  "Open or create a private live preview for the specified project and environment. Available on Free and Paid. Source saves update the preview without a deployment. Returns its private link, state, expires_at, failure, data and ready_to_show. The link lasts at most 24 hours, and opening a preview after expiry creates a new link. The preview sleeps after ten idle minutes and wakes when the link is opened. Database readiness is reported independently of ready_to_show. Preview does not persist application data.";
+  "Open a private live preview on Free or Paid. Waits briefly for a managed starter. If it is still pending, retry preview_open after retry_after_seconds. Share the link when ready_to_show is true. Links last up to 24 hours. Preview does not save app data.";
 export const PREVIEW_GET_DESCRIPTION =
   "Read the private live preview for the specified project and environment. Returns its private link, state, saved and applied versions, expiry, failure details, database readiness and ready_to_show. Links last at most 24 hours. Database readiness is reported independently of ready_to_show. Preview does not persist application data.";
 
@@ -254,6 +297,11 @@ function previewDataGuidance(view: ChatResult): ChatGuidance | null {
 }
 
 export function previewGuidance(view: ChatResult): ChatGuidance | null {
+  if (view["source"] === null && typeof view["next_step"] === "string")
+    return {
+      next_step: view["next_step"],
+      say_to_user: "Your starter is being prepared. I’ll open its preview as soon as it is ready.",
+    };
   if (view["source"] === null)
     return {
       next_step:
@@ -324,6 +372,12 @@ export function sourceSaveGuidance(result: ChatResult): ChatGuidance | null {
   return null;
 }
 
+export const FIRST_APP_GUIDANCE = {
+  next_step:
+    "Ask what the user wants to build, or create a starter with project_create and show it with preview_open. Only publish when the user asks to publish.",
+  say_to_user: "You have no app yet. What would you like to build?",
+} as const;
+
 export function projectCreateGuidance(
   result: ChatResult,
   starterRequested = true,
@@ -331,9 +385,11 @@ export function projectCreateGuidance(
   if (result["state"] !== "queued" || typeof result["project_id"] !== "string") return null;
   return {
     next_step: starterRequested
-      ? "The project exists and its starter files are being prepared, usually in under a minute. Read source_get until the source is ready, then save the app with source_changes using its current commit and generation. The starter is React, Vite and TypeScript with a package.json and a finished pnpm-lock.yaml: keep both, including @ohmyhost/customer-runtime for the database, mail and storage clients. To add a package, edit package.json only. Preview and build update the pnpm lockfile when the saved dependency pins can be preserved. Do not initialize the source again."
+      ? "Call preview_open to show the starter when ready_to_show is true. Use prod on Free, and dev on Paid if the project has Dev. Use source_changes when saving the user's own app code."
       : "The project exists. Read operation_get until it succeeds, then read the source binding with source_get. If there is no source, use source_initialize for managed source or source_link for the chosen GitHub repository.",
-    say_to_user: "Your project is set up. I am building the first version now.",
+    say_to_user: starterRequested
+      ? "Your project is set up. I’ll open a private preview of your starter."
+      : "Your project is set up. Let’s connect your code.",
   };
 }
 

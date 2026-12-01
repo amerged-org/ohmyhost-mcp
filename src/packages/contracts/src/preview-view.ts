@@ -127,9 +127,14 @@ export interface PreviewView {
   readonly expires_at: string;
   readonly failure: PreviewFailureView | null;
   readonly retry_after_seconds: number | null;
+  /** Present when the managed starter is still being prepared after opening a preview. */
+  readonly next_step?: string;
   /** Null until a source has been applied; then what the app's database needs. */
   readonly data: PreviewDataView | null;
 }
+
+export const MANAGED_STARTER_PREVIEW_NEXT_STEP =
+  "The managed source is still being prepared. Call preview_open again after retry_after_seconds.";
 
 export function parsePreviewView(
   value: unknown,
@@ -139,9 +144,16 @@ export function parsePreviewView(
     throw new TypeError("Invalid preview response");
   const row = value as Record<string, unknown>;
   const ulid = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/u;
+  const starterPending = Object.hasOwn(row, "next_step");
   if (
     Object.keys(row).sort().join(",") !==
-      "applied_source,data,environment,expires_at,failure,id,project_id,ready_to_show,retry_after_seconds,source,status,url" ||
+      `applied_source,data,environment,expires_at,failure,id,${starterPending ? "next_step," : ""}project_id,ready_to_show,retry_after_seconds,source,status,url` ||
+    (starterPending &&
+      (row["next_step"] !== MANAGED_STARTER_PREVIEW_NEXT_STEP ||
+        row["source"] !== null ||
+        row["failure"] !== null ||
+        row["ready_to_show"] !== false ||
+        row["retry_after_seconds"] !== PREVIEW_RETRY_AFTER_SECONDS)) ||
     typeof row["id"] !== "string" ||
     !ulid.test(row["id"]) ||
     typeof row["project_id"] !== "string" ||

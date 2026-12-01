@@ -268,13 +268,13 @@ import { GeneratedSdkManagedSourceApi } from "./source-managed-client.js";
 import type { ManagedSourceApi } from "./source-publisher.js";
 
 export interface ProjectCreateInput {
-  readonly organizationId: string;
+  readonly organizationId?: string;
   readonly name: string;
   readonly dataMode?: "shared" | "isolated";
   readonly devAccessMode?: "protected" | "public";
   readonly includeDevelopmentEnvironment?: boolean;
   readonly region?: "us" | "eu";
-  readonly idempotencyKey: string;
+  readonly idempotencyKey?: string;
 }
 
 interface WebhookSubscriptionScope {
@@ -1858,9 +1858,9 @@ export class GeneratedSdkProductApi implements ProductApi {
   public async createProject(input: ProjectCreateInput): Promise<ProjectCreateOperation> {
     return createProject(
       {
-        "Idempotency-Key": input.idempotencyKey,
+        ...(input.idempotencyKey === undefined ? {} : { "Idempotency-Key": input.idempotencyKey }),
         createProjectRequest: {
-          organization_id: input.organizationId,
+          ...(input.organizationId === undefined ? {} : { organization_id: input.organizationId }),
           name: input.name,
           ...(input.dataMode === undefined ? {} : { data_mode: input.dataMode }),
           ...(input.devAccessMode === undefined ? {} : { dev_access_mode: input.devAccessMode }),

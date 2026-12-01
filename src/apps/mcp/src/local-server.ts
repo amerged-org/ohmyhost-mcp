@@ -62,6 +62,7 @@ import {
   renderChatProblem,
   withChatGuidance,
   type ChatArgumentIssue,
+  type WorkspaceChoice,
 } from "@ohmyhost/contracts/chat-guidance";
 import type { FrameworkConversionDiagnostic } from "@ohmyhost/contracts/framework-admission";
 import type { ManagedMailCommand, SharedMailCommand } from "@ohmyhost/sdk-ts";
@@ -609,13 +610,14 @@ export interface LocalOhmyhostMcpDependencies {
 }
 
 interface ProjectCreateInput {
-  readonly organizationId: string;
+  readonly organizationId?: string;
   readonly name: string;
   readonly dataMode?: "shared" | "isolated";
   readonly devAccessMode?: "protected" | "public";
   readonly includeDevelopmentEnvironment?: boolean;
   readonly region?: "us" | "eu";
-  readonly idempotencyKey: string;
+  readonly source?: { readonly provider: "managed"; readonly template: "vite-react" | "empty" };
+  readonly idempotencyKey?: string;
 }
 
 interface SourceLinkInput {
@@ -725,6 +727,7 @@ const LOCAL_SERVER_INSTRUCTIONS =
   "Operate the user's ohmyho.st hosting account: projects, managed or GitHub sources and deployments, databases, domains, mail, usage and budgets. " +
   "Use the existing project source binding first; an unbound local or cloud checkout is published as it is, with or without a GitHub remote, and GitHub is the later step for deployment on every push, so ask no routing question and do not require GitHub just because no connection exists. " +
   "A local agent signs in with ohmyhost login --json (one link, one code, also in a container), a chat with the remote tools uses identity_get, and CI uses OHMYHOST_TOKEN; a private value never enters chat or tool arguments: a local agent whose customer has no terminal asks for the protected 24-hour form with secret_form_request and reads secret_form_status, and a customer at a terminal uses the CLI's standard input (secret_set_command). " +
+  "If the user has no workspace, ohmyho.st creates My workspace right after their first verified sign-in. " +
   "Read the resource skill://ohmyhost/ohmyhost-get-started/SKILL.md and verify the chosen access with identity_get; read project_context_get before acting on a project. " +
   "This server is also ohmyho.st support: report a bug, issue or feature request with feedback_submit, give the user the receipt ID and follow up with feedback_status (https://docs.ohmyho.st/support).";
 
@@ -1921,7 +1924,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
     server,
     dependencies,
     "identity_get",
-    "Get the ohmyho.st customer/agent identity this call acts as: user and account email, scoped organization IDs and names, plan and remaining credits when authorized and available, and, in context, the saved login or OHMYHOST_TOKEN that supplied it. This does not authenticate the hosted application's end users or provision a customer AuthKit tenant; application authentication is the customer's chosen integration.",
+    "Get the connected account, scoped workspaces, available plan and credits, and the active login or token context. An empty workspace includes first-app guidance.",
     z.object({}),
     (client, _input, signal) => client.getCurrentIdentity(signal),
   );
@@ -1990,7 +1993,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
     server,
     dependencies,
     "projects_list",
-    "List projects visible to the current identity",
+    "List visible projects and return first-app guidance when the workspace is empty.",
     z.object({
       cursor: identifier.optional(),
       limit: z.number().int().min(1).max(100).optional(),
@@ -2044,19 +2047,21 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
     server,
     dependencies,
     "project_create",
-    "Create an ohmyho.st project and return project_id and the queued operation ID. An identical retry with the same idempotency key returns both original IDs. include_development_environment defaults to true. Dev access defaults to protected, and public Dev is open to anyone with the URL. data_mode defaults to shared, and isolated separates the database, Auth records and files. The region is us by default or eu when selected, and applies to new databases, files and builds. The customer API cannot change region later. ohmyhost.yaml storage.jurisdiction must match the recorded R2 jurisdiction.",
+    "Create a project with a managed vite-react starter by default. Use unbound for a local checkout. A single workspace is selected automatically. A retry without an idempotency key can create another project. Dev is Paid only. The customer API cannot change region later.",
     z.object({
-      organization_id: identifier,
+      organization_id: identifier.optional(),
       name: z.string().min(1).max(128),
       data_mode: z.enum(["shared", "isolated"]).optional(),
       dev_access_mode: z.enum(["protected", "public"]).optional(),
       include_development_environment: z.boolean().optional(),
       region: z.enum(["us", "eu"]).optional(),
-      idempotency_key: idempotencyKey,
+      source_provider: z.enum(["managed", "unbound", "github"]).default("managed").optional(),
+      template: z.enum(["vite-react", "empty"]).default("vite-react").optional(),
+      idempotency_key: idempotencyKey.optional(),
     }),
     (client, input) =>
       client.createProject({
-        organizationId: input.organization_id,
+        ...(input.organization_id === undefined ? {} : { organizationId: input.organization_id }),
         name: input.name,
         ...(input.data_mode === undefined ? {} : { dataMode: input.data_mode }),
         ...(input.dev_access_mode === undefined ? {} : { devAccessMode: input.dev_access_mode }),
@@ -2064,9 +2069,12 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
           ? {}
           : { includeDevelopmentEnvironment: input.include_development_environment }),
         ...(input.region === undefined ? {} : { region: input.region }),
-        idempotencyKey: input.idempotency_key,
+        ...(input.source_provider === "managed"
+          ? { source: { provider: "managed", template: input.template ?? "vite-react" } }
+          : {}),
+        ...(input.idempotency_key === undefined ? {} : { idempotencyKey: input.idempotency_key }),
       }),
-    mutationAnnotations(),
+    { ...mutationAnnotations(), idempotentHint: false },
   );
   registerProductTool(
     server,
@@ -2088,7 +2096,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
     server,
     dependencies,
     "project_development_add",
-    "Add Dev to an existing project and return an asynchronous operation. The same idempotency key identifies the original request.",
+    "Add Dev to an existing Paid project. Returns an operation. Reuse the same idempotency key when retrying.",
     z.object({ project_id: identifier, idempotency_key: idempotencyKey }),
     (client, input) =>
       client.addProjectDevelopmentEnvironment({
@@ -2570,7 +2578,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
     server,
     dependencies,
     "deployment_plan",
-    "Plan an immutable deployment. Preserve the customer's existing authentication integration, such as Better Auth or WorkOS. The explicitly selected managed Better Auth bridge requires the managed database; managed mail is optional. Omh Native Auth requires project rollout approval. A missing approval returns native_auth_launch_unavailable before a build is reserved. Never assume platform login proves application login. With no environment, the server chooses Dev if it exists, otherwise Prod. An explicit prod plan builds straight into Prod; shared data can affect Prod during migrations. Follow next_step on nonretryable source, GitHub access or archive refusals. Review the returned plan before deployment. The plan stays valid for 24 hours.",
+    "Plan a deployment for a saved commit. With no environment, Dev is chosen if present, otherwise Prod. The Prod route is the prospective public URL. Review effects and required confirmations before deployment.",
     z.object({
       project_id: identifier,
       commit_sha: commitSha,
@@ -2588,7 +2596,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
     server,
     dependencies,
     "deployment_create",
-    "Start a reviewed deployment plan. Native Auth rollout access is checked again before build reservation.",
+    "Start a reviewed deployment plan and return an operation. A successful Prod deployment has a public URL.",
     z.object({ project_id: identifier, plan_id: identifier, idempotency_key: idempotencyKey }),
     (client, input) =>
       client.createDeployment({
@@ -2619,7 +2627,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
     server,
     dependencies,
     "deployment_get",
-    "Get one deployment",
+    "Get deployment status and the public URL of an active Prod deployment.",
     z.object({ project_id: identifier, deployment_id: identifier }),
     (client, input) =>
       client.getDeployment({ projectId: input.project_id, deploymentId: input.deployment_id }),
@@ -4080,11 +4088,14 @@ function registerProductTool<Schema extends z.ZodObject<z.ZodRawShape>, Result>(
     try {
       client = await dependencies.authenticatedClient(context.mcpReq.signal, selection(parsed));
       const value = await execute(client, call as z.output<Schema>, context.mcpReq.signal);
-      // Local project creation does not request a managed starter.
-      const result = toolResult(
-        withChatGuidance(name, value, { starterRequested: false, local: true }),
-      );
       const scope = parsed as Record<string, unknown>;
+      const result = toolResult(
+        withChatGuidance(name, value, {
+          starterRequested:
+            scope["source_provider"] === "managed" && scope["template"] === "vite-react",
+          local: true,
+        }),
+      );
       if (
         typeof scope["project_id"] === "string" &&
         identifier.safeParse(scope["project_id"]).success
@@ -4175,6 +4186,7 @@ interface SafeFailure {
   readonly retryable: boolean;
   readonly suggestedAction?: string;
   readonly issues?: readonly ChatArgumentIssue[];
+  readonly workspaceChoices?: readonly WorkspaceChoice[];
   readonly frameworkDiagnostic?: FrameworkConversionDiagnostic;
   readonly retryAfterSeconds?: number;
   readonly requestId?: string;
@@ -4244,15 +4256,22 @@ function safeFailure(error: unknown, commandPrefix: string): SafeFailure {
       code: "request_timeout",
       retryable: true,
       suggestedAction:
-        "The ohmyho.st API did not answer within 30 seconds. Call this tool again; for a change that takes an idempotency_key use the same key, because it may already be under way. Webhook delete, test or replay and schedule run take an optional idempotency_key: reuse it to retry. Without one, and for schedule set and delete, repeat only after a read tool shows the current state.",
+        "The ohmyho.st API did not answer before the request timed out. Reuse the original idempotency key when retrying a change. For an unkeyed change, read its current state before retrying.",
     };
   if (error instanceof Error) {
     const local = localFailure(error, commandPrefix);
     if (local !== undefined) return local;
   }
   try {
-    const { code, retryable, requestId, retryAfterSeconds, frameworkDiagnostic, invalidFields } =
-      parseSafeProblem(error);
+    const {
+      code,
+      retryable,
+      requestId,
+      retryAfterSeconds,
+      frameworkDiagnostic,
+      invalidFields,
+      workspaceChoices,
+    } = parseSafeProblem(error);
     const issues = chatRestArgumentIssues(invalidFields);
     return {
       code,
@@ -4261,6 +4280,7 @@ function safeFailure(error: unknown, commandPrefix: string): SafeFailure {
       ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
       ...(frameworkDiagnostic === undefined ? {} : { frameworkDiagnostic }),
       ...(issues === undefined ? {} : { issues }),
+      ...(workspaceChoices === undefined ? {} : { workspaceChoices }),
     };
   } catch {
     return {

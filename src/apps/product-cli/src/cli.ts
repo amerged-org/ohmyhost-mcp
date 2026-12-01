@@ -366,6 +366,7 @@ interface CliErrorDocument {
     readonly retry_after_seconds?: number;
     readonly request_id?: string;
     readonly docs_url?: string;
+    readonly workspace_choices?: ReturnType<typeof parseSafeProblem>["workspaceChoices"];
     /** The account the command ran as, for answers that depend on which account that is. */
     readonly acting_as?: Readonly<Record<string, unknown>>;
   };
@@ -450,7 +451,7 @@ const HELP_USAGE = Object.freeze({
   "feedback submit":
     "ohmyhost feedback submit --organization ULID --kind bug|issue|feature_request --title TITLE --description REDACTED_REPORT [--project ULID] [--environment ULID] [--operation ULID] [--error-code CODE] [--client-version VERSION] --idempotency-key KEY --json",
   "project create":
-    "ohmyhost project create --organization ULID --name NAME [--include-development-environment true|false] [--data-mode shared|isolated] [--dev-access-mode protected|public] [--region us|eu] --idempotency-key KEY --json (Dev defaults to included; add it later with project dev add. Data mode defaults to shared; later changes do not copy data. The region is chosen once: us defaults to US; eu selects EU database, new files and builds; the customer API cannot change region later)",
+    "ohmyhost project create --name NAME [--organization ULID] [--include-development-environment true|false] [--data-mode shared|isolated] [--dev-access-mode protected|public] [--region us|eu] [--idempotency-key KEY] --json (A single workspace is selected automatically. Retrying without a key may create another project. Dev defaults to included on Paid and is unavailable on Free. Data mode defaults to shared. The region defaults to US and cannot change later)",
   "project data plan":
     "ohmyhost project data plan --project ULID --change isolate_prod_keeps_data|isolate_dev_keeps_data|share_prod_keeps_data|reset_dev --json (shared is the optional creation default; review which data is kept or deleted; no data is copied)",
   "project data change":
@@ -460,7 +461,8 @@ const HELP_USAGE = Object.freeze({
   "project notes set":
     "ohmyhost project notes set --project ULID --version NUMBER --markdown TEXT --idempotency-key KEY --json (no credentials or signed URLs)",
   "project status": "ohmyhost project status --project ULID --json",
-  "project dev add": "ohmyhost project dev add --project ULID --idempotency-key KEY --json",
+  "project dev add":
+    "ohmyhost project dev add --project ULID --idempotency-key KEY --json (Paid only)",
   "project preview get":
     "ohmyhost project preview get --project ULID --environment dev|prod --json",
   "project preview open":
@@ -1669,7 +1671,9 @@ export class ProductCli {
         signal,
         this.context(),
         // A mutation parsed without its optional --idempotency-key has no key to repeat with.
-        !("idempotencyKey" in command && command.idempotencyKey === null),
+        command.kind === "project-create"
+          ? command.idempotencyKey !== undefined
+          : !("idempotencyKey" in command && command.idempotencyKey === null),
         this.dependencies.requestTimeoutMs,
       );
     }
@@ -2276,7 +2280,7 @@ export class ProductCli {
     const api = await this.authenticatedApi(command.credentialStore, signal);
     const accepted = parseProjectCreateAccepted(
       await api.createProject({
-        organizationId: command.organizationId,
+        ...(command.organizationId === undefined ? {} : { organizationId: command.organizationId }),
         name: command.name,
         ...(command.dataMode === undefined ? {} : { dataMode: command.dataMode }),
         ...(command.devAccessMode === undefined ? {} : { devAccessMode: command.devAccessMode }),
@@ -2284,14 +2288,13 @@ export class ProductCli {
           ? {}
           : { includeDevelopmentEnvironment: command.includeDevelopmentEnvironment }),
         ...(command.region === undefined ? {} : { region: command.region }),
-        idempotencyKey: command.idempotencyKey,
+        ...(command.idempotencyKey === undefined ? {} : { idempotencyKey: command.idempotencyKey }),
       }),
     );
     return success("project create", {
       status: "accepted",
-      project_id: accepted.project_id,
-      operation: accepted.operation,
-      next_action: `Run '${this.dependencies.commandPrefix} operation get ${accepted.operation.id} --json' until it succeeds; the new project is ${accepted.project_id}. A retry with the same idempotency key returns the same project_id.`,
+      ...accepted,
+      next_action: `Run '${this.dependencies.commandPrefix} operation get ${accepted.operation.id} --json' until it succeeds. ${command.idempotencyKey === undefined ? "Retrying without a key may create another project." : "A retry with the same idempotency key returns the same project_id."}`,
     });
   }
 
@@ -3253,7 +3256,8 @@ export class ProductCli {
     const notes =
       operation.state === "succeeded"
         ? [
-            `Show the app with '${this.dependencies.commandPrefix} project preview open --project <id> --environment dev|prod --json'. Use dev on Paid when the project has Dev, or prod on Free or when Dev is absent. If the user asks for the deployed Dev site, give the protected Dev share_url returned by '${this.dependencies.commandPrefix} project dev-share link --project <id> --json'.`,
+            operation.next_step ??
+              `Show the app with '${this.dependencies.commandPrefix} project preview open --project <id> --environment dev|prod --json'. Use dev on Paid when the project has Dev, or prod on Free or when Dev is absent. If the user asks for the deployed Dev site, give the protected Dev share_url returned by '${this.dependencies.commandPrefix} project dev-share link --project <id> --json'.`,
           ]
         : [];
     return success("deploy", {
@@ -4037,6 +4041,7 @@ const classifyFailure = (
         problem.docsUrl,
         ACCOUNT_SENSITIVE_PROBLEMS.has(problem.code) ? actingAs : undefined,
         problem.message,
+        problem.workspaceChoices,
       );
     } catch {
       return failure(
@@ -4314,6 +4319,7 @@ const failure = (
   docsUrl?: string,
   actingAs?: Readonly<Record<string, unknown>>,
   message?: string,
+  workspaceChoices?: ReturnType<typeof parseSafeProblem>["workspaceChoices"],
 ): CliResult => {
   const document: CliErrorDocument = {
     version: 1,
@@ -4329,6 +4335,7 @@ const failure = (
       ...(docsUrl === undefined ? {} : { docs_url: docsUrl }),
       ...(operation?.error === undefined ? {} : { message: operation.error.message }),
       ...(message === undefined ? {} : { message }),
+      ...(workspaceChoices === undefined ? {} : { workspace_choices: workspaceChoices }),
       ...(actingAs === undefined ? {} : { acting_as: actingAs }),
     },
   };
