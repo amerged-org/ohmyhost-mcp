@@ -121,6 +121,29 @@ export function isRuntimeDiagnosticStatusCode(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 500 && value <= 599;
 }
 
+export const RUNTIME_LOG_EXCERPT_MAX_LINES = 3;
+export const RUNTIME_LOG_EXCERPT_MAX_LINE_LENGTH = 500;
+export const RUNTIME_LOG_EXCERPT_FORBIDDEN_LINE_CHARACTERS = /(?!\t)\p{Cc}|\p{Cs}|[\u2028\u2029]/u;
+
+export function isRuntimeLogExcerpt(value: unknown): value is string {
+  if (
+    typeof value !== "string" ||
+    value.length > RUNTIME_LOG_EXCERPT_MAX_LINES * (RUNTIME_LOG_EXCERPT_MAX_LINE_LENGTH + 1) - 1
+  )
+    return false;
+  const lines = value.split("\n");
+  return (
+    lines.length <= RUNTIME_LOG_EXCERPT_MAX_LINES &&
+    lines.every(
+      (line) =>
+        line.length > 0 &&
+        line.length <= RUNTIME_LOG_EXCERPT_MAX_LINE_LENGTH &&
+        line === line.trimEnd() &&
+        !RUNTIME_LOG_EXCERPT_FORBIDDEN_LINE_CHARACTERS.test(line),
+    )
+  );
+}
+
 export function dispatchRuntimeLimit(error: unknown) {
   // Dynamic dispatch can relay application exceptions. These messages only support the
   // generic fallback. CPU attribution requires a provider outcome such as exceededCpu.
