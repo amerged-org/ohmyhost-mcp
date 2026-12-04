@@ -136,6 +136,18 @@ export const PROBLEM_POLICY = {
     action: "Remove the ohmyho.st connector from your agent and add it again to reconnect.",
     title: "Connection revoked",
   },
+  secret_request_not_found: {
+    side: "yours",
+    next_step:
+      "Use the exact request_id returned by secret_input_request; copy it instead of retyping it. Check whether the secret is already configured with secrets_list. Create a new secret_input_request only if it is missing.",
+    status: 404,
+    retryable: false,
+    title: "Secret request not found",
+    action:
+      "Copy the request ID from the original form response. Check whether the secret is already configured before creating another form.",
+    restAction:
+      "Use the exact request ID returned when the form was created. List the target environment's secrets and create a new form only if the secret is missing.",
+  },
   github_connection_revoked: {
     side: "not_set_up",
     next_step:

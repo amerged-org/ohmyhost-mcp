@@ -81,9 +81,9 @@ import {
   writeProjectDatabase,
 } from "./sdk.gen.js";
 export const remoteMcpContractSha256 =
-  "f426622601e590142da467d66b39e2c16cbde3f78c96ab4daed33b251a50b237";
+  "472041bedb1e920194f1ff4a0880e41c6622d51419acde354ce2cd9cf90798d4";
 export const remoteMcpContractVersion = "0.0.0";
-export const remoteMcpReleaseVersion = "0.1.93";
+export const remoteMcpReleaseVersion = "0.1.94";
 export interface RemoteMcpOperation {
   operationId: string;
   method: string;
@@ -9660,6 +9660,14 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
             "Chosen at project creation and immutable through customer operations. us (default) or eu places new build resources and, when no storage is already assigned, new file buckets. Existing buckets, source repositories and historical artifacts retain their recorded locations independently of a platform-authorized project-region migration. New PGCF application databases follow the selected project region; existing owner-authorized migrations target US1. Read database compute for the actual database region. storage.jurisdiction must match the project's recorded storage location, or this region when no storage custody exists. Project context reports the authoritative storage jurisdiction. Prices are identical in both project regions.",
         },
         name: { type: "string", minLength: 1, maxLength: 128, pattern: "^\\S(?:.*\\S)?$" },
+        handle: {
+          type: "string",
+          minLength: 3,
+          maxLength: 59,
+          pattern: "^[a-z0-9]+(?:-[a-z0-9]+){0,4}$",
+          description:
+            "Optional check.omh.st handle (one to five lowercase words joined by hyphens, 3 to 59 characters, excluding reserved words). When omitted, the server derives a handle from name and falls back to the generated three-word pool on exhaustion.",
+        },
       },
     },
     operationId: "createProject",
@@ -9667,7 +9675,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     path: "/v1/projects",
     summary: "Create a project",
     description:
-      "Atomically records the project and a durable operation. A single visible workspace is selected automatically. With zero or several workspaces, supply organization_id. The accepted answer and an identical replay with the same key both return the new project_id.",
+      "Atomically records the project and a durable operation. A single visible workspace is selected automatically. With zero or several workspaces, supply organization_id. Omit handle to derive one from name (with a generated three-word fallback); pass handle to claim a specific free check.omh.st address or fail with 409 project_handle_invalid / project_handle_taken. The accepted answer and an identical replay with the same key both return the new project_id.",
     disposition: "named",
     toolNames: ["project_create"],
     requestBody: {
@@ -9721,6 +9729,14 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
                   "Chosen at project creation and immutable through customer operations. us (default) or eu places new build resources and, when no storage is already assigned, new file buckets. Existing buckets, source repositories and historical artifacts retain their recorded locations independently of a platform-authorized project-region migration. New PGCF application databases follow the selected project region; existing owner-authorized migrations target US1. Read database compute for the actual database region. storage.jurisdiction must match the project's recorded storage location, or this region when no storage custody exists. Project context reports the authoritative storage jurisdiction. Prices are identical in both project regions.",
               },
               name: { type: "string", minLength: 1, maxLength: 128, pattern: "^\\S(?:.*\\S)?$" },
+              handle: {
+                type: "string",
+                minLength: 3,
+                maxLength: 59,
+                pattern: "^[a-z0-9]+(?:-[a-z0-9]+){0,4}$",
+                description:
+                  "Optional check.omh.st handle (one to five lowercase words joined by hyphens, 3 to 59 characters, excluding reserved words). When omitted, the server derives a handle from name and falls back to the generated three-word pool on exhaustion.",
+              },
             },
           },
         },
@@ -20389,7 +20405,8 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
           type: "string",
           maxLength: 2048,
           pattern: "^https://",
-          description: "HTTPS receiver URL.",
+          description:
+            "Public HTTPS receiver URL (port 443, no userinfo, no fragment, no IP literals, and excluding localhost/reserved/platform hosts).",
         },
         event_types: {
           type: "array",
@@ -20454,7 +20471,8 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
                 type: "string",
                 maxLength: 2048,
                 pattern: "^https://",
-                description: "HTTPS receiver URL.",
+                description:
+                  "Public HTTPS receiver URL (port 443, no userinfo, no fragment, no IP literals, and excluding localhost/reserved/platform hosts).",
               },
               event_types: {
                 type: "array",
@@ -20697,7 +20715,8 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
           type: "string",
           maxLength: 2048,
           pattern: "^https://",
-          description: "HTTPS receiver URL.",
+          description:
+            "Public HTTPS receiver URL (port 443, no userinfo, no fragment, no IP literals, and excluding localhost/reserved/platform hosts).",
         },
         event_types: {
           type: "array",
@@ -20762,7 +20781,8 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
                 type: "string",
                 maxLength: 2048,
                 pattern: "^https://",
-                description: "HTTPS receiver URL.",
+                description:
+                  "Public HTTPS receiver URL (port 443, no userinfo, no fragment, no IP literals, and excluding localhost/reserved/platform hosts).",
               },
               event_types: {
                 type: "array",
@@ -26402,7 +26422,8 @@ export const remoteMcpWorkflowTools: readonly RemoteMcpWorkflowTool[] = [
   {
     name: "connection_status",
     title: "Read protected connection status",
-    description: "Read protected secret/GitHub handoff state without credentials.",
+    description:
+      "Read protected secret or GitHub handoff status without credentials. For secrets, copy the exact request_id from secret_input_request.",
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,

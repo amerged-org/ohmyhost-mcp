@@ -25,6 +25,11 @@
       "types": "./dist/database-sizes.d.ts",
       "import": "./dist/database-sizes.js"
     },
+    "./database-connection-refusals": {
+      "source": "./src/database-connection-refusals.ts",
+      "types": "./dist/database-connection-refusals.d.ts",
+      "import": "./dist/database-connection-refusals.js"
+    },
     "./shared-mail": {
       "source": "./src/shared-mail.ts",
       "types": "./dist/shared-mail.d.ts",

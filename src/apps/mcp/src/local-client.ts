@@ -1418,6 +1418,7 @@ export class GeneratedSdkLocalMcpClient implements LocalMcpProductClient {
         createProjectRequest: {
           ...(input.organizationId === undefined ? {} : { organization_id: input.organizationId }),
           name: input.name,
+          ...(input.handle === undefined ? {} : { handle: input.handle }),
           ...(input.dataMode === undefined ? {} : { data_mode: input.dataMode }),
           ...(input.devAccessMode === undefined ? {} : { dev_access_mode: input.devAccessMode }),
           ...(input.includeDevelopmentEnvironment === undefined

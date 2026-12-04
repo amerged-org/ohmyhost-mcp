@@ -1664,7 +1664,7 @@ export type DatabaseWatchDeleted = {
 
 export type DatabaseWebhookCreateRequest = {
   /**
-   * HTTPS receiver URL.
+   * Public HTTPS receiver URL (port 443, no userinfo, no fragment, no IP literals, and excluding localhost/reserved/platform hosts).
    */
   url: string;
   event_types: Array<DatabaseWebhookEventPattern>;
@@ -2152,6 +2152,10 @@ export type CreateProjectRequest = {
   dev_access_mode?: "protected" | "public";
   region?: HostingRegion;
   name: string;
+  /**
+   * Optional check.omh.st handle (one to five lowercase words joined by hyphens, 3 to 59 characters, excluding reserved words). When omitted, the server derives a handle from name and falls back to the generated three-word pool on exhaustion.
+   */
+  handle?: string;
 };
 
 export type CreateOrganizationRequest = {
@@ -2421,6 +2425,7 @@ export type ProblemDetails = {
     | "billing_recharge_conflict"
     | "github_connection_required"
     | "connection_revoked"
+    | "secret_request_not_found"
     | "github_connection_revoked"
     | "repository_not_installed"
     | "cloudflare_zone_not_bound"

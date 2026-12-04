@@ -807,11 +807,14 @@ function isHttpsUrl(value: unknown, publicDestination = false): value is string 
     return (
       /^https:\/\/[^/?#\\\s@]+(?=[/?#]|$)/iu.test(value) &&
       url.port === "" &&
+      url.hash === "" &&
       host.length <= 253 &&
       /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/u.test(
         host,
       ) &&
-      !/(?:^|\.)(?:local|internal|localhost|workers\.dev|ohmyho\.st)$/u.test(host)
+      !/(?:^|\.)(?:local|internal|localhost|test|invalid|home\.arpa|workers\.dev|ohmyho\.st|omh\.st)$/u.test(
+        host,
+      )
     );
   } catch {
     return false;

@@ -124,6 +124,40 @@ export function isRuntimeDiagnosticStatusCode(value: unknown): value is number {
 export const RUNTIME_LOG_EXCERPT_MAX_LINES = 3;
 export const RUNTIME_LOG_EXCERPT_MAX_LINE_LENGTH = 500;
 export const RUNTIME_LOG_EXCERPT_FORBIDDEN_LINE_CHARACTERS = /(?!\t)\p{Cc}|\p{Cs}|[\u2028\u2029]/u;
+const unsafeLogCharacters = new RegExp(RUNTIME_LOG_EXCERPT_FORBIDDEN_LINE_CHARACTERS.source, "gu");
+
+/** Use the optional total when the caller can provide only the first captured lines. */
+export function normalizeRuntimeLogExcerpt(
+  rawLines: Iterable<string>,
+  total?: number,
+): { excerpt?: string; excerptTruncated?: boolean } {
+  const lines: string[] = [];
+  let seen = 0;
+  let excerptTruncated = false;
+  for (const rawLine of rawLines) {
+    seen += 1;
+    const line = rawLine
+      .replace(/[\r\n\u2028\u2029]+/gu, " ")
+      .replace(unsafeLogCharacters, "")
+      .trim();
+    if (line.length === 0) continue;
+    if (lines.length === RUNTIME_LOG_EXCERPT_MAX_LINES) {
+      excerptTruncated = true;
+      break;
+    }
+    excerptTruncated ||= line.length > RUNTIME_LOG_EXCERPT_MAX_LINE_LENGTH;
+    // Drop a lone surrogate if truncation split a Unicode code point.
+    lines.push(
+      line
+        .slice(0, RUNTIME_LOG_EXCERPT_MAX_LINE_LENGTH)
+        .replace(/\p{Cs}$/u, "")
+        .trimEnd(),
+    );
+  }
+  return lines.length === 0
+    ? {}
+    : { excerpt: lines.join("\n"), excerptTruncated: excerptTruncated || (total ?? seen) > seen };
+}
 
 export function isRuntimeLogExcerpt(value: unknown): value is string {
   if (

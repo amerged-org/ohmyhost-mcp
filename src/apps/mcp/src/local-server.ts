@@ -612,6 +612,7 @@ export interface LocalOhmyhostMcpDependencies {
 interface ProjectCreateInput {
   readonly organizationId?: string;
   readonly name: string;
+  readonly handle?: string;
   readonly dataMode?: "shared" | "isolated";
   readonly devAccessMode?: "protected" | "public";
   readonly includeDevelopmentEnvironment?: boolean;
@@ -1469,7 +1470,10 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
         url: z
           .string()
           .max(2048)
-          .regex(/^https:\/\//u),
+          .regex(/^https:\/\//u)
+          .describe(
+            "Public HTTPS receiver URL (port 443, no userinfo, no fragment, no IP literals, and excluding localhost/reserved/platform hosts).",
+          ),
         event_types: z
           .array(
             z.union([
@@ -1530,7 +1534,10 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
         url: z
           .string()
           .max(2048)
-          .regex(/^https:\/\//u),
+          .regex(/^https:\/\//u)
+          .describe(
+            "Public HTTPS receiver URL (port 443, no userinfo, no fragment, no IP literals, and excluding localhost/reserved/platform hosts).",
+          ),
         event_types: z
           .array(z.string().refine(isDatabaseWebhookEventPattern))
           .min(1)
@@ -2047,10 +2054,11 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
     server,
     dependencies,
     "project_create",
-    "Create a project with a managed vite-react starter by default. Use unbound for a local checkout. A single workspace is selected automatically. A retry without an idempotency key can create another project. Dev is Paid only. The customer API cannot change region later.",
+    "Create a project with a managed vite-react starter by default. Use unbound for a local checkout. A single workspace is selected automatically. Omit handle to derive one from name; pass handle to choose a free check.omh.st address. A retry without an idempotency key can create another project. Dev is Paid only. The customer API cannot change region later.",
     z.object({
       organization_id: identifier.optional(),
       name: z.string().min(1).max(128),
+      handle: z.string().min(3).max(59).optional(),
       data_mode: z.enum(["shared", "isolated"]).optional(),
       dev_access_mode: z.enum(["protected", "public"]).optional(),
       include_development_environment: z.boolean().optional(),
@@ -2063,6 +2071,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
       client.createProject({
         ...(input.organization_id === undefined ? {} : { organizationId: input.organization_id }),
         name: input.name,
+        ...(input.handle === undefined ? {} : { handle: input.handle }),
         ...(input.data_mode === undefined ? {} : { dataMode: input.data_mode }),
         ...(input.dev_access_mode === undefined ? {} : { devAccessMode: input.dev_access_mode }),
         ...(input.include_development_environment === undefined

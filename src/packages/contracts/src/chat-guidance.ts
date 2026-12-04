@@ -385,8 +385,8 @@ export function projectCreateGuidance(
   if (result["state"] !== "queued" || typeof result["project_id"] !== "string") return null;
   return {
     next_step: starterRequested
-      ? "Call preview_open to show the starter when ready_to_show is true. Use prod on Free, and dev on Paid if the project has Dev. Use source_changes when saving the user's own app code."
-      : "The project exists. Read operation_get until it succeeds, then read the source binding with source_get. If there is no source, use source_initialize for managed source or source_link for the chosen GitHub repository.",
+      ? "Call preview_open to show the starter when ready_to_show is true. Use prod on Free, and dev on Paid if the project has Dev. Use source_changes when saving the user's own app code, and project_handle_check/project_handle_set if the user asks for a different check.omh.st address."
+      : "The project exists. Read operation_get until it succeeds, then read the source binding with source_get (and project_status to check the assigned check.omh.st handle, changing it with project_handle_check/project_handle_set if requested). If there is no source, use source_initialize for managed source or source_link for the chosen GitHub repository.",
     say_to_user: starterRequested
       ? "Your project is set up. I’ll open a private preview of your starter."
       : "Your project is set up. Let’s connect your code.",
@@ -559,15 +559,28 @@ export function withChatGuidance(
     case "deployment_get":
       guidance = deploymentGuidance(result);
       break;
+    case "container_job_start":
+    case "container_job_version_publish":
     case "database_compute_set":
     case "database_migrate":
+    case "database_schedule_run_now":
+    case "database_webhook_delivery_replay":
+    case "database_write":
     case "delete_execute":
     case "deployment_create":
+    case "deployment_promote":
+    case "deployment_rollback":
     case "project_data_change":
     case "project_development_add":
+    case "project_domains_apply":
+    case "project_export_create":
     case "project_handle_set":
+    case "promotion_execute":
+    case "rollback_execute":
     case "source_initialize":
     case "source_link":
+    case "source_restore":
+    case "source_switch":
       guidance =
         typeof result["id"] === "string" &&
         (result["state"] === "queued" || result["state"] === "running")

@@ -437,6 +437,7 @@ export type ProductCliCommand =
       readonly kind: "project-create";
       readonly organizationId?: string;
       readonly name: string;
+      readonly handle?: string;
       readonly dataMode?: "shared" | "isolated";
       readonly devAccessMode?: "protected" | "public";
       readonly includeDevelopmentEnvironment?: boolean;
@@ -2932,6 +2933,7 @@ export const parseProductCliCommand = (argv: readonly string[]): ProductCliComma
     const options = parseOptionalOptions(values, [
       "--organization",
       "--name",
+      "--handle",
       "--idempotency-key",
       "--data-mode",
       "--dev-access-mode",
@@ -2960,6 +2962,7 @@ export const parseProductCliCommand = (argv: readonly string[]): ProductCliComma
         ? {}
         : { organizationId: options["--organization"] }),
       name: options["--name"],
+      ...(options["--handle"] === undefined ? {} : { handle: options["--handle"] }),
       ...(dataMode === undefined ? {} : { dataMode }),
       ...(devAccessMode === undefined ? {} : { devAccessMode }),
       ...(includeDevelopmentEnvironment === undefined

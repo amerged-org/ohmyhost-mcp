@@ -4961,7 +4961,7 @@ export const listProjects = <ThrowOnError extends boolean = true>(
 /**
  * Create a project
  *
- * Atomically records the project and a durable operation. A single visible workspace is selected automatically. With zero or several workspaces, supply organization_id. The accepted answer and an identical replay with the same key both return the new project_id.
+ * Atomically records the project and a durable operation. A single visible workspace is selected automatically. With zero or several workspaces, supply organization_id. Omit handle to derive one from name (with a generated three-word fallback); pass handle to claim a specific free check.omh.st address or fail with 409 project_handle_invalid / project_handle_taken. The accepted answer and an identical replay with the same key both return the new project_id.
  */
 export const createProject = <ThrowOnError extends boolean = true>(
   parameters: {
