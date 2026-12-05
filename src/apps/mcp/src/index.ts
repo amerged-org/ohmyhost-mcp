@@ -1,6 +1,7 @@
 import mcpPackage from "../package.json" with { type: "json" };
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { listOhmyhostSkillResources } from "@ohmyhost/agent-skills";
+import { listOhmyhostUiResources } from "@ohmyhost/mcp-apps";
 
 export function createOhmyhostMcpServer(name = "ohmyhost", instructions?: string) {
   const server = new McpServer(
@@ -22,6 +23,28 @@ export function createOhmyhostMcpServer(name = "ohmyhost", instructions?: string
             uri: uri.href,
             mimeType: resource.mimeType,
             text: resource.text,
+          },
+        ],
+      }),
+    );
+  }
+  for (const resource of listOhmyhostUiResources({ version: mcpPackage.version })) {
+    server.registerResource(
+      resource.name,
+      resource.uri,
+      {
+        title: resource.title,
+        description: resource.description,
+        mimeType: resource.mimeType,
+        _meta: resource.meta,
+      },
+      async (uri) => ({
+        contents: [
+          {
+            uri: uri.href,
+            mimeType: resource.mimeType,
+            text: resource.html,
+            _meta: resource.meta,
           },
         ],
       }),

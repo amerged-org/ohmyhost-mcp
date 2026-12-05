@@ -1,0 +1,30 @@
+{
+  "name": "@ohmyhost/mcp-apps",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build-views.mjs --check && tsc --project tsconfig.view.json --noEmit && tsc --project tsconfig.build.json",
+    "generate": "node scripts/build-views.mjs",
+    "generate:check": "node scripts/build-views.mjs --check",
+    "test": "node scripts/build-views.mjs --check && vitest run --root ../.. packages/mcp-apps/test",
+    "typecheck": "tsc --project tsconfig.json --noEmit --incremental --tsBuildInfoFile typecheck.tsbuildinfo"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.3.0",
+    "@modelcontextprotocol/core": "2.3.0",
+    "@modelcontextprotocol/ext-apps": "2.0.4",
+    "@modelcontextprotocol/server": "2.3.0",
+    "esbuild": "0.28.2",
+    "prettier": "3.6.2",
+    "zod": "4.6.6"
+  },
+  "license": "Apache-2.0"
+}

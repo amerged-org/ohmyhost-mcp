@@ -115,6 +115,7 @@ import {
   type ProfileRequestInput,
 } from "@ohmyhost/product-cli";
 import { createOhmyhostMcpServer } from "./index.js";
+import { resolveOhmyhostToolUiMeta, toStructuredToolContent } from "@ohmyhost/mcp-apps";
 import type { DatabaseTableAnswer, DatabaseTableColumnInput } from "@ohmyhost/product-cli";
 import {
   DATABASE_TABLE_COLUMN_TYPES,
@@ -4086,6 +4087,7 @@ function registerProductTool<Schema extends z.ZodObject<z.ZodRawShape>, Result>(
 ) {
   const inputSchema = schema.extend({ profile_name: profileName });
   const toolInput = chatToolInput(inputSchema);
+  const uiMeta = resolveOhmyhostToolUiMeta(name);
   const callback: ToolCallback<typeof toolInput> = async (input, context) => {
     if (!input.success) return toolError(input.error, dependencies);
     const parsed = input.data as z.output<Schema> & {
@@ -4104,6 +4106,7 @@ function registerProductTool<Schema extends z.ZodObject<z.ZodRawShape>, Result>(
             scope["source_provider"] === "managed" && scope["template"] === "vite-react",
           local: true,
         }),
+        uiMeta !== undefined,
       );
       if (
         typeof scope["project_id"] === "string" &&
@@ -4124,7 +4127,16 @@ function registerProductTool<Schema extends z.ZodObject<z.ZodRawShape>, Result>(
       return toolError(error, dependencies, client?.actingAs?.());
     }
   };
-  server.registerTool(name, { description, inputSchema: toolInput, annotations }, callback);
+  server.registerTool(
+    name,
+    {
+      description,
+      inputSchema: toolInput,
+      annotations,
+      ...(uiMeta ? { _meta: uiMeta as unknown as Record<string, unknown> } : {}),
+    },
+    callback,
+  );
 }
 
 /**
@@ -4475,10 +4487,11 @@ function credentialFailure(
   }
 }
 
-function toolResult<Result>(result: Result): CallToolResult {
+function toolResult<Result>(result: Result, includeStructuredContent = false): CallToolResult {
   const serialized = JSON.stringify(result);
   return {
     content: [{ type: "text" as const, text: serialized }],
+    ...(includeStructuredContent ? { structuredContent: toStructuredToolContent(result) } : {}),
     ...(typeof result === "object" &&
     result !== null &&
     "state" in result &&

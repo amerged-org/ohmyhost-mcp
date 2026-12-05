@@ -1,6 +1,6 @@
 {
   "name": "@ohmyhost/mcp",
-  "version": "0.1.94",
+  "version": "0.1.95",
   "private": true,
   "ohmyhost": {
     "deployment": "production",
@@ -36,6 +36,7 @@
     "@modelcontextprotocol/server": "2.3.0",
     "@ohmyhost/agent-skills": "workspace:*",
     "@ohmyhost/contracts": "workspace:*",
+    "@ohmyhost/mcp-apps": "workspace:*",
     "@ohmyhost/product-cli": "workspace:*",
     "@ohmyhost/sdk-ts": "workspace:*",
     "zod": "4.6.6"
