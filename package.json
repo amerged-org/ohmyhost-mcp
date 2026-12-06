@@ -1,6 +1,6 @@
 {
   "name": "@amerged/ohmyhost-mcp",
-  "version": "0.1.98",
+  "version": "0.1.99",
   "type": "module",
   "engines": {
     "node": ">=22"
