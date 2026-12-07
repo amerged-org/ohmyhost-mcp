@@ -193,6 +193,42 @@ export const PROBLEM_POLICY = {
     restAction:
       "A database write of this project is still running, so the project cannot be deleted yet. Read latest_operation from 'ohmyhost project status --project ULID --json' until it is no longer running; writes are short. Then repeat the deletion, planning it again if its confirmation expired.",
   },
+  database_sql_error: {
+    side: "yours",
+    next_step:
+      "Inspect the PostgreSQL SQLSTATE, message, detail, hint, and position in the error response, correct the SQL statement or permissions, and call database_sql again.",
+    status: 422,
+    retryable: false,
+    action:
+      "PostgreSQL rejected the SQL statement or the SQL statement violated a platform isolation boundary. Read detail, sqlstate, and statement_index, fix the SQL statement, and retry; repeating unchanged fails again.",
+    title: "Database SQL failed",
+    restAction:
+      "Read sqlstate, detail, hint, position, and statement_index to fix the SQL statement before retrying.",
+  },
+  database_sql_busy: {
+    side: "ours",
+    next_step:
+      "Call database_sql again shortly; a lock timeout, statement timeout, or deadlock interrupted execution cleanly.",
+    status: 409,
+    retryable: true,
+    action:
+      "A concurrent lock, deadlock, or statement timeout interrupted execution and rolled back the transaction cleanly. Wait briefly and retry the SQL request.",
+    title: "Database SQL busy or timed out",
+    restAction:
+      "The database rolled back cleanly due to lock contention or timeout; retry after a short pause.",
+  },
+  database_reset_shared_refused: {
+    side: "yours",
+    next_step:
+      "Dev and Prod share one database in shared mode. Either isolate environments with project_data_change before resetting, or call database_reset again with allow_shared set to true to wipe the shared database.",
+    status: 409,
+    retryable: false,
+    action:
+      "Dev and Prod share one physical database. Isolate the environments before resetting one independently, or pass allow_shared: true with confirm_environment to reset the shared database.",
+    title: "Shared database reset requires explicit opt-in",
+    restAction:
+      "Isolate Dev and Prod first via data change, or set allow_shared=true to reset both environments together.",
+  },
   cloudflare_authorization_closed: {
     side: "not_set_up",
     next_step:

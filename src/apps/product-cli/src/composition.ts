@@ -13,6 +13,7 @@ import {
   revokeCurrentSession,
 } from "@ohmyhost/sdk-ts";
 import { WORKOS_USER_API_KEY_PATTERN } from "@ohmyhost/workos-auth-contracts/user-api-keys";
+import { DATABASE_SQL_MAX_BYTES } from "@ohmyhost/contracts/database-sql";
 
 import {
   WorkosDeviceFlowClient,
@@ -38,6 +39,7 @@ import {
   TokenRefreshRejectedError,
   PublicResponseTooLargeError,
   SecretInputError,
+  SqlInputError,
   type CliResult,
   type DiagnosticSink,
   type DeviceAuthorizationPresenter,
@@ -120,6 +122,7 @@ export interface ProductCliCompositionOverrides {
   /** Directory whose project link supplies a missing --project; defaults to the process directory. */
   readonly workingDirectory?: string;
   readonly readSecretValue?: (signal: AbortSignal) => Promise<string>;
+  readonly readSqlStdin?: (signal: AbortSignal) => Promise<string>;
 }
 
 /** What one command or tool call asked for. Identifiers are context, never credentials. */
@@ -1069,6 +1072,9 @@ export const runProductionCli = async (
     readSecretValue:
       overrides.readSecretValue ??
       ((readSignal) => readSecretValueFromStandardInput(process.stdin, readSignal)),
+    readSqlStdin:
+      overrides.readSqlStdin ??
+      ((readSignal) => readSqlFromStandardInput(process.stdin, readSignal)),
     spawnPsql: runLocalPsql,
   });
   return written(await cli.runCommand(command, signal));
@@ -1689,9 +1695,12 @@ const runOfflineLogout = async (
   return result.exitCode;
 };
 
-export const readSecretValueFromStandardInput = async (
+const readUtf8FromStandardInput = async (
   input: AsyncIterable<Uint8Array | string>,
   signal: AbortSignal,
+  maxBytes: number,
+  createError: () => Error,
+  wipeBuffer: boolean,
 ): Promise<string> => {
   const chunks: Uint8Array[] = [];
   let totalBytes = 0;
@@ -1699,11 +1708,11 @@ export const readSecretValueFromStandardInput = async (
     if (signal.aborted) throw signal.reason;
     const bytes = typeof chunk === "string" ? new TextEncoder().encode(chunk) : chunk;
     totalBytes += bytes.byteLength;
-    if (totalBytes > 5_120) throw new SecretInputError();
+    if (totalBytes > maxBytes) throw createError();
     chunks.push(bytes);
   }
   if (signal.aborted) throw signal.reason;
-  if (totalBytes === 0) throw new SecretInputError();
+  if (totalBytes === 0) throw createError();
   const value = new Uint8Array(totalBytes);
   let offset = 0;
   for (const chunk of chunks) {
@@ -1713,11 +1722,29 @@ export const readSecretValueFromStandardInput = async (
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(value);
   } catch {
-    throw new SecretInputError();
+    throw createError();
   } finally {
-    value.fill(0);
+    if (wipeBuffer) value.fill(0);
   }
 };
+
+export const readSecretValueFromStandardInput = (
+  input: AsyncIterable<Uint8Array | string>,
+  signal: AbortSignal,
+): Promise<string> =>
+  readUtf8FromStandardInput(input, signal, 5_120, () => new SecretInputError(), true);
+
+export const readSqlFromStandardInput = (
+  input: AsyncIterable<Uint8Array | string>,
+  signal: AbortSignal,
+): Promise<string> =>
+  readUtf8FromStandardInput(
+    input,
+    signal,
+    DATABASE_SQL_MAX_BYTES,
+    () => new SqlInputError(),
+    false,
+  );
 
 /** The refused command's usage, with the command prefix of the selected platform environment. */
 const invalidCommandFailure = (

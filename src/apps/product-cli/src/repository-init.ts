@@ -955,14 +955,13 @@ function migrationFilenameBlockers(
       ];
 }
 
-/** What each rejection reason of the expand-only migration gate means, and how to satisfy it. */
+/** What each rejection reason of the PostgreSQL migration boundary gate means, and how to satisfy it. */
 const MIGRATION_REJECTION: Readonly<Record<DatabaseMigrationAdmissionReason, string>> = {
   destructive:
-    "Use additive DDL or a supported replacement of a migrator-owned function or trigger. Keep the target signature and function properties, and put a restricted trigger drop immediately before its matching create. Move row changes to 'ohmyhost database write'.",
-  provider_specific:
-    "It mentions supabase, CREATE POLICY, ROW LEVEL SECURITY, the auth. or storage. schema, or the anon, authenticated or service_role role; comments count.",
+    "Remove manual transaction control statements (BEGIN, COMMIT, ROLLBACK, SAVEPOINT) so migrations stay atomic inside the platform transaction.",
+  provider_specific: "Check the SQL syntax or remove reserved platform object references.",
   unsupported:
-    "Check the hosted migration rules and use schema-qualified targets for replacements. An existing function replacement must preserve its properties and use SECURITY INVOKER and the same SQL or PL/pgSQL language.",
+    "Check PostgreSQL migration boundaries: reserved schema 'ohmyhost' only allows ohmyhost.user_id() and ohmyhost.claims(), and 'pgcf' only allows pgcf.emit(...) and pgcf.capture(...).",
   invalid:
     "It is empty, not UTF-8 with LF line endings, has a BOM or NUL byte or an unterminated quote or comment, or exceeds 256 KiB (at most 128 files and 2 MiB in total).",
 };
@@ -1002,7 +1001,7 @@ async function inspectMigrationSql(
       blockers.push({
         code: "migration_sql_not_admitted",
         path: repositoryPath(context.applicationRoot, `${prefix}${migration.path}`),
-        message: `PostgreSQL migration '${migration.path}' is not admitted (${error.reason}): ${MIGRATION_REJECTION[error.reason]}${detail} Migrations are expand-only. Fix the file before its first deployment; never edit a migration a deployment already applied.`,
+        message: `PostgreSQL migration '${migration.path}' is not admitted (${error.reason}): ${MIGRATION_REJECTION[error.reason]}${detail} Fix the file before its first deployment; never edit a migration a deployment already applied.`,
       });
     }
   }

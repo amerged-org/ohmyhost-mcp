@@ -90,6 +90,16 @@
       "types": "./dist/database-migration-admission.d.ts",
       "import": "./dist/database-migration-admission.js"
     },
+    "./database-sql": {
+      "source": "./src/database-sql.ts",
+      "types": "./dist/database-sql.d.ts",
+      "import": "./dist/database-sql.js"
+    },
+    "./database-reset": {
+      "source": "./src/database-reset.ts",
+      "types": "./dist/database-reset.d.ts",
+      "import": "./dist/database-reset.js"
+    },
     "./framework-family": {
       "source": "./src/framework-family.ts",
       "types": "./dist/framework-family.d.ts",

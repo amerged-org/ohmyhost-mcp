@@ -15,6 +15,8 @@ import {
   assertProjectDatabaseAccessPage,
   assertProjectDatabaseWriteReceipt,
 } from "@ohmyhost/contracts/database-access";
+import { assertProjectDatabaseSqlResult } from "@ohmyhost/contracts/database-sql";
+import { assertProjectDatabaseResetResult } from "@ohmyhost/contracts/database-reset";
 import { assertOrganizationAccount } from "@ohmyhost/contracts/credit-pricing";
 import { assertDatabaseComputeRead } from "@ohmyhost/contracts/database-compute";
 import {
@@ -136,6 +138,8 @@ import {
   planDeploymentPromotion,
   promoteDeployment,
   queryProjectDatabase,
+  executeProjectDatabaseSql,
+  resetProjectDatabase,
   writeProjectDatabase,
   createProjectDatabaseAccess,
   listProjectDatabaseAccess,
@@ -901,6 +905,48 @@ export class GeneratedSdkLocalMcpClient implements LocalMcpProductClient {
       },
       { client: this.#client },
     );
+  }
+  public async executeDatabaseSql(
+    input: Parameters<LocalMcpProductClient["executeDatabaseSql"]>[0],
+  ) {
+    const value = await executeProjectDatabaseSql(
+      {
+        project_id: input.projectId,
+        projectDatabaseSqlRequest: {
+          environment: input.environment,
+          mode: input.mode,
+          sql: input.sql,
+          params: [...input.params] as Array<
+            string | number | boolean | null | Array<unknown> | Record<string, unknown>
+          >,
+          transaction: input.transaction,
+          max_rows: input.max_rows,
+        },
+      },
+      { client: this.#client },
+    );
+    assertProjectDatabaseSqlResult(value);
+    return value;
+  }
+  public async resetDatabase(input: Parameters<LocalMcpProductClient["resetDatabase"]>[0]) {
+    const value = await resetProjectDatabase(
+      {
+        project_id: input.projectId,
+        projectDatabaseResetRequest: {
+          environment: input.environment,
+          confirm_environment: input.confirm_environment,
+          allow_shared: input.allow_shared,
+          clear_migration_ledger: input.clear_migration_ledger,
+          revoke_access: input.revoke_access,
+          delete_webhooks: input.delete_webhooks,
+          delete_schedules: input.delete_schedules,
+          preserve_schemas: [...input.preserve_schemas],
+        },
+      },
+      { client: this.#client },
+    );
+    assertProjectDatabaseResetResult(value);
+    return value;
   }
   /** The connection URI exists only in this response and is never stored by the client. */
   public async createDatabaseAccess(

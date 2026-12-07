@@ -68,6 +68,15 @@ export function parseProjectDataChangePlan(value: unknown): ProjectDataChangePla
   }
 }
 
+export interface DatabaseSqlProblemDiagnostic {
+  readonly sqlstate: string;
+  readonly statement_index: number;
+  readonly message: string;
+  readonly detail?: string;
+  readonly hint?: string;
+  readonly position?: number;
+}
+
 export interface SafeProblem {
   readonly requestId: string;
   readonly message?: string;
@@ -77,6 +86,7 @@ export interface SafeProblem {
   readonly invalidFields?: readonly string[];
   readonly workspaceChoices?: readonly WorkspaceChoice[];
   readonly frameworkDiagnostic?: FrameworkConversionDiagnostic;
+  readonly sqlDiagnostic?: DatabaseSqlProblemDiagnostic;
   readonly code: ProblemCode;
   readonly retryable: boolean;
   readonly suggestedAction: string;
@@ -1505,6 +1515,7 @@ export const parseSafeProblem = (value: unknown): SafeProblem => {
     "workspace_choices",
     "configuration_diagnostic",
     "valid_example",
+    "sql_diagnostic",
   ]);
   const code = input["code"];
   if (typeof code !== "string" || !Object.hasOwn(PROBLEM_POLICY, code))
@@ -1560,6 +1571,9 @@ export const parseSafeProblem = (value: unknown): SafeProblem => {
         : renderConfigurationExample(configuration.example))
   )
     throw new ResponseContractError();
+  const sqlDiagnostic = parseSqlDiagnostic(code, input["sql_diagnostic"]);
+  if (input["sql_diagnostic"] !== undefined && sqlDiagnostic === null)
+    throw new ResponseContractError();
   const docsUrl = String(input["type"]);
   return {
     requestId: input["request_id"],
@@ -1584,8 +1598,46 @@ export const parseSafeProblem = (value: unknown): SafeProblem => {
     ...(invalidFields === null ? {} : { invalidFields }),
     ...(workspaceChoices === null ? {} : { workspaceChoices }),
     ...(diagnostic === null ? {} : { frameworkDiagnostic: diagnostic }),
+    ...(sqlDiagnostic === null ? {} : { sqlDiagnostic }),
   };
 };
+
+function parseSqlDiagnostic(code: string, value: unknown): DatabaseSqlProblemDiagnostic | null {
+  if (value === undefined) return null;
+  if (code !== "database_sql_error" && code !== "database_sql_busy") return null;
+  if (!isRecord(value)) return null;
+  for (const key of Object.keys(value)) {
+    if (!["sqlstate", "statement_index", "message", "detail", "hint", "position"].includes(key))
+      return null;
+  }
+  const sqlstate = value["sqlstate"];
+  const statementIndex = value["statement_index"];
+  const message = value["message"];
+  const detail = value["detail"];
+  const hint = value["hint"];
+  const position = value["position"];
+  if (
+    typeof sqlstate !== "string" ||
+    !/^[0-9A-Z]{5}$/u.test(sqlstate) ||
+    typeof statementIndex !== "number" ||
+    !Number.isSafeInteger(statementIndex) ||
+    statementIndex < 0 ||
+    !boundedString(message, 1, 512) ||
+    (detail !== undefined && !boundedString(detail, 1, 512)) ||
+    (hint !== undefined && !boundedString(hint, 1, 512)) ||
+    (position !== undefined &&
+      (typeof position !== "number" || !Number.isSafeInteger(position) || position < 1))
+  )
+    return null;
+  return {
+    sqlstate,
+    statement_index: statementIndex,
+    message,
+    ...(detail === undefined ? {} : { detail }),
+    ...(hint === undefined ? {} : { hint }),
+    ...(position === undefined ? {} : { position }),
+  };
+}
 
 /** The accepted project creation: its operation and the identifier of the new project. */
 export interface AcceptedProjectCreation extends PublicGuidance {

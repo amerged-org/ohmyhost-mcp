@@ -42,7 +42,8 @@ function applicationName(tokens: readonly MigrationSqlToken[], start: number, un
     tokens[start + 1]?.kind !== "symbol" ||
     tokens[start + 1]?.value !== "." ||
     (tokens[start + 3]?.kind === "symbol" && tokens[start + 3]?.value === ".") ||
-    (schema !== "public" && schema !== "private")
+    schema === "pgcf" ||
+    schema === "ohmyhost"
   ) {
     throw new DatabaseMigrationAdmissionError(
       "unsupported",
@@ -59,17 +60,9 @@ export function readMigrationReplacement(
   const is = (index: number, keyword: string) => isSqlKeyword(tokens[index], keyword);
   const replace = is(0, "create") && is(1, "or") && is(2, "replace");
   if (replace && is(3, "function")) {
-    const { schema, name, end } = applicationName(tokens, 4);
-    if (
-      tokens[7]?.kind !== "symbol" ||
-      tokens[7]?.value !== "(" ||
-      !tokens.some((_, index) => is(index, "as") && tokens[index + 1]?.kind === "string") ||
-      tokens.some((_, index) => is(index, "security") && is(index + 1, "definer"))
-    ) {
-      throw new DatabaseMigrationAdmissionError(
-        "unsupported",
-        "replace only the quoted body of an existing SECURITY INVOKER SQL or PL/pgSQL function",
-      );
+    const { schema, name, end } = applicationName(tokens, 4, true);
+    if (tokens[end]?.kind !== "symbol" || tokens[end]?.value !== "(") {
+      return undefined;
     }
     return {
       kind: "function",

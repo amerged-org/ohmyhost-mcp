@@ -31,7 +31,14 @@ import {
   assertProjectDatabaseAccess,
   assertProjectDatabaseAccessCredential,
   assertProjectDatabaseAccessPage,
+  type DatabaseAccessMode,
 } from "@ohmyhost/contracts/database-access";
+import {
+  assertProjectDatabaseSqlResult,
+  DATABASE_SQL_MAX_BYTES,
+  parseProjectDatabaseSqlRequest,
+} from "@ohmyhost/contracts/database-sql";
+import { assertProjectDatabaseResetResult } from "@ohmyhost/contracts/database-reset";
 import { assertOrganizationAccount } from "@ohmyhost/contracts/credit-pricing";
 import { assertDatabaseComputeRead } from "@ohmyhost/contracts/database-compute";
 import {
@@ -263,6 +270,13 @@ export class SecretInputError extends Error {
   }
 }
 
+export class SqlInputError extends Error {
+  public constructor() {
+    super("The SQL input is invalid.");
+    this.name = "SqlInputError";
+  }
+}
+
 export class PublicResponseTooLargeError extends Error {
   public constructor() {
     super("The remote response exceeded the size limit.");
@@ -334,13 +348,14 @@ export interface ProductCliDependencies {
   readonly diagnosticSink: DiagnosticSink;
   readonly operationEventSink?: { write(value: string): void };
   readonly readSecretValue: (signal: AbortSignal) => Promise<string>;
+  readonly readSqlStdin?: (signal: AbortSignal) => Promise<string>;
   readonly spawnPsql?: (input: {
     readonly websocketUrl: string;
     readonly host: string;
     readonly user: string;
     readonly password: string;
     readonly database: string;
-    readonly mode: "read" | "write";
+    readonly mode: DatabaseAccessMode;
     readonly signal: AbortSignal;
   }) => Promise<number>;
 }
@@ -367,6 +382,7 @@ interface CliErrorDocument {
     readonly request_id?: string;
     readonly docs_url?: string;
     readonly workspace_choices?: ReturnType<typeof parseSafeProblem>["workspaceChoices"];
+    readonly sql_diagnostic?: ReturnType<typeof parseSafeProblem>["sqlDiagnostic"];
     /** The account the command ran as, for answers that depend on which account that is. */
     readonly acting_as?: Readonly<Record<string, unknown>>;
   };
@@ -498,8 +514,13 @@ const HELP_USAGE = Object.freeze({
     "ohmyhost database write --project ULID --environment dev|prod --statement-file PATH --idempotency-key KEY [--parameters-json JSON] --yes --json",
   "database query":
     "ohmyhost database query --project ULID --environment dev|prod --statement SQL [--parameters-json JSON] --json",
+  "database sql":
+    "ohmyhost database sql --project ULID --environment dev|prod (--sql SQL | --file PATH | --stdin) [--mode read|write|admin] [--parameters-json JSON] [--no-transaction] [--max-rows 1..1000] [--yes] --json",
+  "database reset":
+    "ohmyhost database reset --project ULID --environment dev|prod --confirm-environment dev|prod [--allow-shared] [--keep-migration-ledger] [--keep-access] [--delete-webhooks] [--delete-schedules] [--preserve-schema NAME ...] --yes --json\n" +
+    "  Resets Dev or Prod in place while preserving R2 storage, secrets, deployments, and the other isolated environment. Add --delete-webhooks --delete-schedules for a full clean-slate reset; requires --allow-shared in shared data mode.",
   "database access create":
-    "ohmyhost database access create --project ULID --environment dev|prod [--mode read|write] [--ttl 5m|1h|24h|SECONDS] [--label TEXT] --yes --json\n" +
+    "ohmyhost database access create --project ULID --environment dev|prod [--mode read|write|admin] [--ttl 5m|1h|24h|SECONDS] [--label TEXT] --yes --json\n" +
     "  The connection URI is shown once. Use it immediately, never store it in files, notes or source, and revoke it when finished.",
   "database access list":
     "ohmyhost database access list --project ULID [--environment dev|prod] --json",
@@ -548,7 +569,7 @@ const HELP_USAGE = Object.freeze({
   "database executions":
     "ohmyhost database executions --project ULID [--environment dev|prod] --from ISO --to ISO --granularity hour|day [--limit 1..100] [--cursor CURSOR] --json (UTC timestamps like 2026-10-30T00:00:00.000Z aligned to the granularity, at most 31 days; counts schedule runs, webhook attempts and events per hour or day; these are counters only, executions have no price of their own and the awake compute time of the database is what is billed)",
   "database psql":
-    "ohmyhost database psql --project ULID --environment dev|prod [--mode read|write] [--ttl 5m|1h|24h|SECONDS] [--json] (starts local psql with a temporary credential and revokes it on exit)",
+    "ohmyhost database psql --project ULID --environment dev|prod [--mode read|write|admin] [--ttl 5m|1h|24h|SECONDS] [--json] (starts local psql with a temporary credential and revokes it on exit)",
   link: "ohmyhost link --project ULID --repository-owner OWNER --repository-name REPOSITORY --idempotency-key KEY --json (uses the workspace GitHub connection and waits for the source-link operation)",
   "source auto-deploy set":
     "ohmyhost source auto-deploy set --project ULID --branch BRANCH --enabled true|false --idempotency-key KEY --json",
@@ -818,6 +839,12 @@ const COLUMNS_FILE_INVALID_ACTION =
 
 const STATEMENT_FILE_INVALID_ACTION =
   "Put one INSERT, UPDATE or DELETE statement that starts with that keyword (no leading comment or WITH), UTF-8, at most 64 KiB, in the file named by --statement-file, then rerun with the same --idempotency-key.";
+
+const SQL_FILE_INVALID_ACTION =
+  "Put non-empty UTF-8 PostgreSQL SQL (LF line endings, no NUL bytes, at most 256 KiB) in the file named by --file, then run the command again.";
+
+export const SQL_INPUT_INVALID_ACTION =
+  "Provide non-empty UTF-8 PostgreSQL SQL (LF line endings, no NUL bytes, at most 256 KiB) via --sql, --file, or --stdin; parameterized SQL requires a single statement.";
 
 /** The command that signs a saved login in again as the same user, organization and alias. */
 const signInCommand = (commandPrefix: string, profile: LocalProfile | undefined): string =>
@@ -1515,6 +1542,10 @@ export class ProductCli {
       }
       if (command.kind === "database-query")
         return await this.queryProjectDatabase(command, signal);
+      if (command.kind === "database-sql")
+        return await this.executeProjectDatabaseSql(command, signal);
+      if (command.kind === "database-reset")
+        return await this.resetProjectDatabase(command, signal);
       if (command.kind === "database-access-create")
         return await this.createDatabaseAccess(command, signal);
       if (command.kind === "database-access-list")
@@ -2384,6 +2415,51 @@ export class ProductCli {
       }),
     );
     return success("database query", { status: "succeeded", result });
+  }
+
+  private async executeProjectDatabaseSql(
+    command: Extract<ProductCliCommand, { kind: "database-sql" }>,
+    signal: AbortSignal,
+  ): Promise<CliResult> {
+    const rawSql =
+      command.sql !== undefined
+        ? command.sql
+        : command.file !== undefined
+          ? await readSqlFile(command.file)
+          : await (this.dependencies.readSqlStdin ?? this.dependencies.readSecretValue)(signal);
+    let body;
+    try {
+      body = parseProjectDatabaseSqlRequest({
+        environment: command.environment,
+        mode: command.mode,
+        sql: rawSql,
+        params: command.parameters,
+        transaction: command.transaction,
+        max_rows: command.maxRows,
+      });
+    } catch {
+      throw new ProductCliFailure(2, "sql_input_invalid", false, SQL_INPUT_INVALID_ACTION);
+    }
+    const api = await this.authenticatedApi(command.credentialStore, signal);
+    const result = await api.executeProjectDatabaseSql({
+      projectId: command.projectId,
+      ...body,
+    });
+    assertProjectDatabaseSqlResult(result);
+    return success("database sql", { status: "succeeded", result });
+  }
+
+  private async resetProjectDatabase(
+    command: Extract<ProductCliCommand, { kind: "database-reset" }>,
+    signal: AbortSignal,
+  ): Promise<CliResult> {
+    const api = await this.authenticatedApi(command.credentialStore, signal);
+    const result = await api.resetProjectDatabase({
+      projectId: command.projectId,
+      ...command.request,
+    });
+    assertProjectDatabaseResetResult(result);
+    return success("database reset", { status: "succeeded", result });
   }
 
   /** The credential crosses this process once; only its metadata is ever printed again. */
@@ -3954,6 +4030,9 @@ const classifyFailure = (
       error.operation,
     );
   }
+  if (error instanceof SqlInputError) {
+    return failure(command, 2, "sql_input_invalid", false, SQL_INPUT_INVALID_ACTION);
+  }
   if (error instanceof SecretInputError) {
     return failure(
       command,
@@ -4043,6 +4122,7 @@ const classifyFailure = (
         ACCOUNT_SENSITIVE_PROBLEMS.has(problem.code) ? actingAs : undefined,
         problem.message,
         problem.workspaceChoices,
+        problem.sqlDiagnostic,
       );
     } catch {
       return failure(
@@ -4098,6 +4178,13 @@ const readStatementFile = (path: string): Promise<string> =>
     path,
     65_536,
     () => new ProductCliFailure(2, "statement_file_invalid", false, STATEMENT_FILE_INVALID_ACTION),
+  );
+
+const readSqlFile = (path: string): Promise<string> =>
+  readBoundedUtf8File(
+    path,
+    DATABASE_SQL_MAX_BYTES,
+    () => new ProductCliFailure(2, "sql_file_invalid", false, SQL_FILE_INVALID_ACTION),
   );
 
 /** A regular UTF-8 file of at most maxBytes; anything else is refused with the given failure. */
@@ -4321,6 +4408,7 @@ const failure = (
   actingAs?: Readonly<Record<string, unknown>>,
   message?: string,
   workspaceChoices?: ReturnType<typeof parseSafeProblem>["workspaceChoices"],
+  sqlDiagnostic?: ReturnType<typeof parseSafeProblem>["sqlDiagnostic"],
 ): CliResult => {
   const document: CliErrorDocument = {
     version: 1,
@@ -4337,6 +4425,7 @@ const failure = (
       ...(operation?.error === undefined ? {} : { message: operation.error.message }),
       ...(message === undefined ? {} : { message }),
       ...(workspaceChoices === undefined ? {} : { workspace_choices: workspaceChoices }),
+      ...(sqlDiagnostic === undefined ? {} : { sql_diagnostic: sqlDiagnostic }),
       ...(actingAs === undefined ? {} : { acting_as: actingAs }),
     },
   };
@@ -4417,6 +4506,8 @@ const parsedCommandName = (command: ProductCliCommand): CommandLabel => {
   if (command.kind === "project-handle-set") return "project handle set";
   if (command.kind === "database-write") return "database write";
   if (command.kind === "database-query") return "database query";
+  if (command.kind === "database-sql") return "database sql";
+  if (command.kind === "database-reset") return "database reset";
   if (command.kind === "database-access-create") return "database access create";
   if (command.kind === "database-access-list") return "database access list";
   if (command.kind === "database-access-revoke") return "database access revoke";
@@ -4570,7 +4661,7 @@ const diagnosticDescriptor = (
       errorKind: "unavailable",
     };
   }
-  if (error instanceof SecretInputError) {
+  if (error instanceof SqlInputError || error instanceof SecretInputError) {
     return { category: "configuration", subsystem: "runtime", errorKind: "invalid_response" };
   }
   if (error instanceof WorkosContractError) {

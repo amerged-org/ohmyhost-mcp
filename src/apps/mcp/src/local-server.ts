@@ -43,7 +43,22 @@ import {
   type DatabaseWebhookSubscription,
   type DatabaseWebhookSubscriptionActivation,
 } from "@ohmyhost/contracts/database-events";
-import type { DatabaseEnvironment } from "@ohmyhost/contracts/database-access";
+import type { DatabaseAccessMode, DatabaseEnvironment } from "@ohmyhost/contracts/database-access";
+import {
+  DATABASE_SQL_DEFAULT_MAX_ROWS,
+  DATABASE_SQL_MAX_BYTES,
+  DATABASE_SQL_MAX_PARAMS,
+  DATABASE_SQL_MAX_ROWS_LIMIT,
+  parseProjectDatabaseSqlRequest,
+  type ProjectDatabaseSqlRequest,
+  type ProjectDatabaseSqlResult,
+} from "@ohmyhost/contracts/database-sql";
+import {
+  DATABASE_RESET_MAX_PRESERVE_SCHEMAS,
+  parseProjectDatabaseResetRequest,
+  type ProjectDatabaseResetRequest,
+  type ProjectDatabaseResetResult,
+} from "@ohmyhost/contracts/database-reset";
 import {
   normalizeMcpSourceChanges,
   formatMcpSourceFileResponse,
@@ -385,10 +400,16 @@ export interface LocalMcpProductClient {
     readonly statement: string;
     readonly parameters: readonly (string | number | boolean | null)[];
   }): Promise<ProjectDatabaseQueryResult>;
+  executeDatabaseSql(
+    input: ProjectDatabaseSqlRequest & { readonly projectId: string },
+  ): Promise<ProjectDatabaseSqlResult>;
+  resetDatabase(
+    input: ProjectDatabaseResetRequest & { readonly projectId: string },
+  ): Promise<ProjectDatabaseResetResult>;
   createDatabaseAccess(input: {
     readonly projectId: string;
     readonly environment: "dev" | "prod";
-    readonly mode: "read" | "write";
+    readonly mode: DatabaseAccessMode;
     readonly ttlSeconds: number;
     readonly label: string | null;
   }): Promise<import("@ohmyhost/contracts/database-access").ProjectDatabaseAccessCredential>;
@@ -1282,20 +1303,143 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
   registerProductTool(
     server,
     dependencies,
-    "database_access_create",
-    "Issue a time-bound PostgreSQL credential for this project's own Dev or Prod database. The credential URI and password are RETURNED EXACTLY ONCE: never write them into files, notes, source, commit messages or later messages; keep credentials out of command arguments, logs and feedback. PGCF declares transport=wss and websocket_url; its URI is not a public TCP endpoint. The secret-free psql_command uses the local database psql helper. Mode read (default) is read-only; mode write joins the restricted runtime role and requires confirmed: true. Neither mode can change schema, and schema changes stay in GitHub migrations. The login gets no implicit row bypass, but its holder can set ohmyhost.request_claims and so act as any application user: treat a credential as read (or write) access to all application rows. The lifetime is 5 minutes to 24 hours (3600 seconds by default) and at most three credentials are active per environment. Database compute wakes and is metered normally. The credential can be revoked before expiry.",
+    "database_sql",
+    "Execute full PostgreSQL SQL (DDL, DML, DO blocks, extensions, EXPLAIN, SELECT) on the selected Dev or Prod environment using mode 'read' (read-only role), 'write' (runtime role, requires confirmed: true), or 'admin' (migration/schema-owner role with automatic post-DDL runtime grant sync, requires confirmed: true). Supports multi-statement scripts inside one atomic transaction (default) or transaction: false for write/admin statements like CREATE INDEX CONCURRENTLY / VACUUM. Returns per-statement results and structured SQLSTATE diagnostics on errors. Refuses reserved ohmyhost/pgcf modifications.",
     z
       .object({
         project_id: identifier,
         environment: z.enum(["dev", "prod"]),
-        mode: z.enum(["read", "write"]).default("read"),
+        mode: z.enum(["read", "write", "admin"]).default("read"),
+        sql: z.string().min(1).max(DATABASE_SQL_MAX_BYTES),
+        params: z.array(z.unknown()).max(DATABASE_SQL_MAX_PARAMS).default([]),
+        transaction: z.boolean().default(true),
+        max_rows: z
+          .number()
+          .int()
+          .min(1)
+          .max(DATABASE_SQL_MAX_ROWS_LIMIT)
+          .default(DATABASE_SQL_DEFAULT_MAX_ROWS),
+        confirmed: z.literal(true).optional(),
+      })
+      .refine((value) => value.mode === "read" || value.confirmed === true, {
+        message: 'mode "write" or "admin" requires confirmed: true',
+        path: ["confirmed"],
+      })
+      .refine((value) => value.mode !== "read" || value.transaction, {
+        message: 'mode "read" requires transaction: true',
+        path: ["transaction"],
+      })
+      .superRefine((value, context) => {
+        try {
+          parseProjectDatabaseSqlRequest({
+            environment: value.environment,
+            mode: value.mode,
+            sql: value.sql,
+            params: value.params,
+            transaction: value.transaction,
+            max_rows: value.max_rows,
+          });
+        } catch (error) {
+          context.addIssue({
+            code: "custom",
+            path: ["sql"],
+            message: error instanceof Error ? error.message : "Invalid SQL request",
+          });
+        }
+      }),
+    (client, input) => {
+      const request = parseProjectDatabaseSqlRequest({
+        environment: input.environment,
+        mode: input.mode,
+        sql: input.sql,
+        params: input.params,
+        transaction: input.transaction,
+        max_rows: input.max_rows,
+      });
+      return client.executeDatabaseSql({
+        projectId: input.project_id,
+        ...request,
+      });
+    },
+    destructiveAnnotations(),
+  );
+  registerProductTool(
+    server,
+    dependencies,
+    "database_reset",
+    "Reset the Dev or Prod PostgreSQL database in place without touching R2 storage, secrets, deployments, or the other isolated environment. By default removes all customer-created schemas and public objects, drops table watches, clears the migration ledger, and revokes active temporary credentials while keeping webhooks and schedules. Set delete_webhooks: true and delete_schedules: true for a full clean-slate reset, or preserve_schemas / clear_migration_ledger: false for selective resets. Refuses shared Dev/Prod databases unless allow_shared: true. Pass confirm_environment equal to environment and confirmed: true.",
+    z
+      .object({
+        project_id: identifier,
+        environment: z.enum(["dev", "prod"]),
+        confirm_environment: z.enum(["dev", "prod"]),
+        allow_shared: z.boolean().default(false),
+        clear_migration_ledger: z.boolean().default(true),
+        revoke_access: z.boolean().default(true),
+        delete_webhooks: z.boolean().default(false),
+        delete_schedules: z.boolean().default(false),
+        preserve_schemas: z.array(z.string()).max(DATABASE_RESET_MAX_PRESERVE_SCHEMAS).default([]),
+        confirmed: z.literal(true),
+      })
+      .refine((value) => value.confirm_environment === value.environment, {
+        message: "confirm_environment must match environment",
+        path: ["confirm_environment"],
+      })
+      .superRefine((value, context) => {
+        try {
+          parseProjectDatabaseResetRequest({
+            environment: value.environment,
+            confirm_environment: value.confirm_environment,
+            allow_shared: value.allow_shared,
+            clear_migration_ledger: value.clear_migration_ledger,
+            revoke_access: value.revoke_access,
+            delete_webhooks: value.delete_webhooks,
+            delete_schedules: value.delete_schedules,
+            preserve_schemas: value.preserve_schemas,
+          });
+        } catch (error) {
+          context.addIssue({
+            code: "custom",
+            path: ["preserve_schemas"],
+            message: error instanceof Error ? error.message : "Invalid database reset request",
+          });
+        }
+      }),
+    (client, input) => {
+      const request = parseProjectDatabaseResetRequest({
+        environment: input.environment,
+        confirm_environment: input.confirm_environment,
+        allow_shared: input.allow_shared,
+        clear_migration_ledger: input.clear_migration_ledger,
+        revoke_access: input.revoke_access,
+        delete_webhooks: input.delete_webhooks,
+        delete_schedules: input.delete_schedules,
+        preserve_schemas: input.preserve_schemas,
+      });
+      return client.resetDatabase({
+        projectId: input.project_id,
+        ...request,
+      });
+    },
+    destructiveAnnotations(),
+  );
+  registerProductTool(
+    server,
+    dependencies,
+    "database_access_create",
+    "Issue a time-bound PostgreSQL credential for this project's own Dev or Prod database. The credential URI and password are RETURNED EXACTLY ONCE: never write them into files, notes, source, commit messages or later messages; keep credentials out of command arguments, logs and feedback. PGCF declares transport=wss and websocket_url; its URI is not a public TCP endpoint. The secret-free psql_command uses the local database psql helper. Mode read (default) is read-only; mode write joins the restricted runtime role and requires confirmed: true; mode admin joins the migration/schema-owner role with full DDL access and requires confirmed: true (on revoke, owned objects are reassigned to the migration role). The login gets no implicit row bypass, but its holder can set ohmyhost.request_claims and so act as any application user: treat a credential as read (or write) access to all application rows. The lifetime is 5 minutes to 24 hours (3600 seconds by default) and at most three credentials are active per environment. Database compute wakes and is metered normally. The credential can be revoked before expiry.",
+    z
+      .object({
+        project_id: identifier,
+        environment: z.enum(["dev", "prod"]),
+        mode: z.enum(["read", "write", "admin"]).default("read"),
         ttl_seconds: z.number().int().min(300).max(86400).default(3600),
         label: z.string().min(1).max(64).optional(),
         confirmed: z.literal(true).optional(),
       })
       // Schema-level, so a missing confirmation names the field instead of a transport error.
-      .refine((value) => value.mode !== "write" || value.confirmed === true, {
-        message: 'mode "write" requires confirmed: true',
+      .refine((value) => value.mode === "read" || value.confirmed === true, {
+        message: 'mode "write" or "admin" requires confirmed: true',
         path: ["confirmed"],
       }),
     (client, input) => {
@@ -4211,6 +4355,7 @@ interface SafeFailure {
   readonly frameworkDiagnostic?: FrameworkConversionDiagnostic;
   readonly retryAfterSeconds?: number;
   readonly requestId?: string;
+  readonly sqlDiagnostic?: ReturnType<typeof parseSafeProblem>["sqlDiagnostic"];
 }
 
 /** The stable, credential-free error of one tool call. */
@@ -4228,6 +4373,7 @@ function toolError(
       error: {
         ...renderChatProblem(safe.code, safe),
         ...(safe.suggestedAction === undefined ? {} : { suggested_action: safe.suggestedAction }),
+        ...(safe.sqlDiagnostic === undefined ? {} : { sql_diagnostic: safe.sqlDiagnostic }),
         ...(actingAs !== undefined && ACCOUNT_SENSITIVE_PROBLEMS.has(safe.code)
           ? { acting_as: actingAs }
           : {}),
@@ -4290,6 +4436,7 @@ function safeFailure(error: unknown, commandPrefix: string): SafeFailure {
       requestId,
       retryAfterSeconds,
       frameworkDiagnostic,
+      sqlDiagnostic,
       invalidFields,
       workspaceChoices,
     } = parseSafeProblem(error);
@@ -4300,6 +4447,7 @@ function safeFailure(error: unknown, commandPrefix: string): SafeFailure {
       requestId,
       ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
       ...(frameworkDiagnostic === undefined ? {} : { frameworkDiagnostic }),
+      ...(sqlDiagnostic === undefined ? {} : { sqlDiagnostic }),
       ...(issues === undefined ? {} : { issues }),
       ...(workspaceChoices === undefined ? {} : { workspaceChoices }),
     };

@@ -27,6 +27,7 @@ import {
   deleteProjectDatabaseWebhook,
   disableManagedMailReceiving,
   disconnectGithubOrganization,
+  executeProjectDatabaseSql,
   getBillingCheckout,
   getBillingRecharge,
   getCloudflareDnsAuthorizationStatus,
@@ -63,6 +64,7 @@ import {
   queryProjectDatabase,
   quoteContainerJobRun,
   replayProjectDatabaseWebhookDelivery,
+  resetProjectDatabase,
   retryManagedMailMessage,
   revokeOrganizationMcpConnection,
   revokeProjectDatabaseAccess,
@@ -81,9 +83,9 @@ import {
   writeProjectDatabase,
 } from "./sdk.gen.js";
 export const remoteMcpContractSha256 =
-  "472041bedb1e920194f1ff4a0880e41c6622d51419acde354ce2cd9cf90798d4";
+  "b85fea92dfffe58be4a94b425aadd17dec420eac40944405286fe4f538f324cb";
 export const remoteMcpContractVersion = "0.0.0";
-export const remoteMcpReleaseVersion = "0.1.99";
+export const remoteMcpReleaseVersion = "0.1.100";
 export interface RemoteMcpOperation {
   operationId: string;
   method: string;
@@ -19230,6 +19232,363 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     inputSchema: {
       type: "object",
       additionalProperties: false,
+      required: ["project_id", "environment", "sql", "confirmed"],
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: { type: "string", enum: ["dev", "prod"] },
+        mode: {
+          type: "string",
+          enum: ["read", "write", "admin"],
+          default: "read",
+          description:
+            "read runs as the read-only role, write runs as the application runtime role, and admin runs as the migration/schema-owner role with post-DDL grant sync.",
+        },
+        sql: {
+          type: "string",
+          minLength: 1,
+          maxLength: 262144,
+          description:
+            "One or more PostgreSQL statements (at most 256 KiB UTF-8, LF line endings).",
+        },
+        params: {
+          type: "array",
+          maxItems: 100,
+          description:
+            "Positional parameters ($1, $2, ...) for a single parameterized SQL statement.",
+          items: {
+            oneOf: [
+              { type: "string" },
+              { type: "number" },
+              { type: "boolean" },
+              { type: "null" },
+              { type: "array", items: {} },
+              { type: "object", additionalProperties: true },
+            ],
+          },
+        },
+        transaction: {
+          type: "boolean",
+          default: true,
+          description:
+            "Wrap execution in an explicit transaction (required for read mode; set false only for write/admin statements like CREATE INDEX CONCURRENTLY).",
+        },
+        max_rows: {
+          type: "integer",
+          minimum: 1,
+          maximum: 1000,
+          default: 200,
+          description: "Maximum rows returned per statement.",
+        },
+        confirmed: { type: "boolean", const: true },
+      },
+    },
+    operationId: "executeProjectDatabaseSql",
+    method: "POST",
+    path: "/v1/projects/{project_id}/database/sql",
+    summary: "Execute PostgreSQL SQL on Dev or Prod",
+    description:
+      "Executes arbitrary PostgreSQL SQL on the selected environment (`dev` or `prod`) under `read`, `write`, or `admin` role privileges. In `admin` mode, successfully executed DDL automatically synchronizes grants for runtime (`ohmyho_rw_`) and read-only (`ohmyho_ro_`) roles across `public` and customer-created schemas. Connection credentials are never returned. Write and admin executions record metadata-only audit events (`sql_sha256` and outcome, never raw SQL or rows).",
+    disposition: "named",
+    toolNames: ["database_sql"],
+    requestBody: {
+      required: true,
+      content: {
+        "application/json": {
+          schema: {
+            type: "object",
+            additionalProperties: false,
+            required: ["environment", "sql"],
+            properties: {
+              environment: { type: "string", enum: ["dev", "prod"] },
+              mode: {
+                type: "string",
+                enum: ["read", "write", "admin"],
+                default: "read",
+                description:
+                  "read runs as the read-only role, write runs as the application runtime role, and admin runs as the migration/schema-owner role with post-DDL grant sync.",
+              },
+              sql: {
+                type: "string",
+                minLength: 1,
+                maxLength: 262144,
+                description:
+                  "One or more PostgreSQL statements (at most 256 KiB UTF-8, LF line endings).",
+              },
+              params: {
+                type: "array",
+                maxItems: 100,
+                description:
+                  "Positional parameters ($1, $2, ...) for a single parameterized SQL statement.",
+                items: {
+                  oneOf: [
+                    { type: "string" },
+                    { type: "number" },
+                    { type: "boolean" },
+                    { type: "null" },
+                    { type: "array", items: {} },
+                    { type: "object", additionalProperties: true },
+                  ],
+                },
+              },
+              transaction: {
+                type: "boolean",
+                default: true,
+                description:
+                  "Wrap execution in an explicit transaction (required for read mode; set false only for write/admin statements like CREATE INDEX CONCURRENTLY).",
+              },
+              max_rows: {
+                type: "integer",
+                minimum: 1,
+                maximum: 1000,
+                default: 200,
+                description: "Maximum rows returned per statement.",
+              },
+            },
+          },
+        },
+      },
+    },
+    parameters: [
+      {
+        name: "X-Request-Id",
+        in: "header",
+        description: "Optional caller-provided correlation identifier.",
+        required: false,
+        schema: { type: "string", minLength: 1, maxLength: 128 },
+      },
+      {
+        name: "project_id",
+        in: "path",
+        description: "Project identifier.",
+        required: true,
+        schema: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+      },
+    ],
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["environment", "mode", "transaction", "statements", "duration_ms"],
+      properties: {
+        environment: { type: "string", enum: ["dev", "prod"] },
+        mode: { type: "string", enum: ["read", "write", "admin"] },
+        transaction: { type: "boolean" },
+        statements: {
+          type: "array",
+          items: {
+            type: "object",
+            additionalProperties: false,
+            required: ["index", "command", "row_count", "columns", "rows", "truncated"],
+            properties: {
+              index: { type: "integer", minimum: 0 },
+              command: { type: "string" },
+              row_count: { type: ["integer", "null"], minimum: 0 },
+              columns: { type: "array", items: { type: "string" } },
+              rows: {
+                type: "array",
+                maxItems: 1000,
+                items: { type: "object", additionalProperties: true },
+              },
+              truncated: { type: "boolean" },
+            },
+          },
+        },
+        duration_ms: { type: "integer", minimum: 0 },
+      },
+    },
+  },
+  {
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project_id", "environment", "confirm_environment", "confirmed"],
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "Target environment whose PostgreSQL database will be reset.",
+        },
+        confirm_environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "Must match environment exactly to confirm the destructive reset.",
+        },
+        allow_shared: {
+          type: "boolean",
+          default: false,
+          description: "Explicit opt-in required when Dev and Prod share one physical database.",
+        },
+        clear_migration_ledger: {
+          type: "boolean",
+          default: true,
+          description:
+            "Truncate ohmyhost.schema_migrations so migrations can be re-applied from scratch.",
+        },
+        revoke_access: {
+          type: "boolean",
+          default: true,
+          description:
+            "Revoke active temporary direct PostgreSQL credentials in the target scope before resetting.",
+        },
+        delete_webhooks: {
+          type: "boolean",
+          default: false,
+          description: "Delete PostgreSQL event webhooks configured on the target database.",
+        },
+        delete_schedules: {
+          type: "boolean",
+          default: false,
+          description: "Delete scheduled SQL jobs configured for the environment runtime role.",
+        },
+        preserve_schemas: {
+          type: "array",
+          maxItems: 16,
+          uniqueItems: true,
+          default: [],
+          description:
+            "Customer-owned schemas (for example public or auth) to keep intact during the reset.",
+          items: {
+            type: "string",
+            pattern:
+              "^(?!pg_)(?!omh_auth_)(?!ohmyhost$)(?!pgcf$)(?!information_schema$)[a-z_][a-z0-9_]{0,62}$",
+          },
+        },
+        confirmed: { type: "boolean", const: true },
+      },
+    },
+    operationId: "resetProjectDatabase",
+    method: "POST",
+    path: "/v1/projects/{project_id}/database/reset",
+    summary: "Reset Dev or Prod PostgreSQL database in place",
+    description:
+      "Resets the selected environment's PostgreSQL database (`dev` or `prod`) in place. By default drops all customer-created schemas and customer-owned objects in `public` (and their watch triggers), clears `ohmyhost.schema_migrations` (`clear_migration_ledger: true`), and revokes active temporary `project_database_access` logins (`revoke_access: true`) while preserving R2 storage, environment secrets, deployments, webhooks, schedules, platform schemas (`ohmyhost`, `pgcf`), and the other isolated environment. Set `delete_webhooks: true` and `delete_schedules: true` for a full clean-slate reset. Refuses shared Dev/Prod databases unless `allow_shared: true`.",
+    disposition: "named",
+    toolNames: ["database_reset"],
+    requestBody: {
+      required: true,
+      content: {
+        "application/json": {
+          schema: {
+            type: "object",
+            additionalProperties: false,
+            required: ["environment", "confirm_environment"],
+            properties: {
+              environment: {
+                type: "string",
+                enum: ["dev", "prod"],
+                description: "Target environment whose PostgreSQL database will be reset.",
+              },
+              confirm_environment: {
+                type: "string",
+                enum: ["dev", "prod"],
+                description: "Must match environment exactly to confirm the destructive reset.",
+              },
+              allow_shared: {
+                type: "boolean",
+                default: false,
+                description:
+                  "Explicit opt-in required when Dev and Prod share one physical database.",
+              },
+              clear_migration_ledger: {
+                type: "boolean",
+                default: true,
+                description:
+                  "Truncate ohmyhost.schema_migrations so migrations can be re-applied from scratch.",
+              },
+              revoke_access: {
+                type: "boolean",
+                default: true,
+                description:
+                  "Revoke active temporary direct PostgreSQL credentials in the target scope before resetting.",
+              },
+              delete_webhooks: {
+                type: "boolean",
+                default: false,
+                description: "Delete PostgreSQL event webhooks configured on the target database.",
+              },
+              delete_schedules: {
+                type: "boolean",
+                default: false,
+                description:
+                  "Delete scheduled SQL jobs configured for the environment runtime role.",
+              },
+              preserve_schemas: {
+                type: "array",
+                maxItems: 16,
+                uniqueItems: true,
+                default: [],
+                description:
+                  "Customer-owned schemas (for example public or auth) to keep intact during the reset.",
+                items: {
+                  type: "string",
+                  pattern:
+                    "^(?!pg_)(?!omh_auth_)(?!ohmyhost$)(?!pgcf$)(?!information_schema$)[a-z_][a-z0-9_]{0,62}$",
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    parameters: [
+      {
+        name: "X-Request-Id",
+        in: "header",
+        description: "Optional caller-provided correlation identifier.",
+        required: false,
+        schema: { type: "string", minLength: 1, maxLength: 128 },
+      },
+      {
+        name: "project_id",
+        in: "path",
+        description: "Project identifier.",
+        required: true,
+        schema: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+      },
+    ],
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: [
+        "environment",
+        "data_mode",
+        "reset_at",
+        "dropped_schemas",
+        "dropped_public_objects",
+        "dropped_watches",
+        "cleared_migrations",
+        "revoked_access_count",
+        "deleted_webhooks",
+        "deleted_schedules",
+        "preserved_schemas",
+      ],
+      properties: {
+        environment: { type: "string", enum: ["dev", "prod"] },
+        data_mode: { type: "string", enum: ["shared", "isolated"] },
+        reset_at: { type: "string", format: "date-time" },
+        dropped_schemas: { type: "array", items: { type: "string" } },
+        dropped_public_objects: { type: "integer", minimum: 0 },
+        dropped_watches: { type: "integer", minimum: 0 },
+        cleared_migrations: { type: "integer", minimum: 0 },
+        revoked_access_count: { type: "integer", minimum: 0 },
+        deleted_webhooks: { type: "integer", minimum: 0 },
+        deleted_schedules: { type: "integer", minimum: 0 },
+        preserved_schemas: { type: "array", items: { type: "string" } },
+      },
+    },
+  },
+  {
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
       required: ["project_id", "environment"],
       properties: {
         idempotency_key: {
@@ -19247,10 +19606,10 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
         environment: { type: "string", enum: ["dev", "prod"] },
         mode: {
           type: "string",
-          enum: ["read", "write"],
+          enum: ["read", "write", "admin"],
           default: "read",
           description:
-            "read joins the read-only role; write joins the restricted runtime role. Neither can change schema.",
+            "read joins the read-only role, write joins the restricted runtime role, and admin joins the migration/schema-owner role with full DDL access.",
         },
         ttl_seconds: {
           type: "integer",
@@ -19273,7 +19632,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     path: "/v1/projects/{project_id}/database/access",
     summary: "Issue one time-bound PostgreSQL credential for Dev or Prod",
     description:
-      "Owner-authorized direct PostgreSQL login for the project's own database, returned exactly once and never retrievable again. Mode read joins the read-only role, mode write joins the same restricted runtime role the application uses; neither can change schema. The login gets no implicit row bypass, but its holder can set ohmyhost.request_claims and so act as any application user; treat a credential as read (or write) access to all application rows. The lifetime is 5 minutes to 24 hours (3600 seconds by default) and PostgreSQL refuses new logins after it; the platform ends remaining sessions within 15 minutes after expiry, at the latest. At most three active credentials exist per project environment. Database compute wakes and is metered normally, and existing credit grace and Stop budgets apply. Revoke the credential as soon as the work is finished and never store the connection URI in files, notes or source.",
+      "Owner-authorized direct PostgreSQL login for the project's own database, returned exactly once and never retrievable again. Mode read joins the read-only role, mode write joins the same restricted runtime role the application uses, and mode admin joins the migration/schema-owner role with full DDL and ownership reassignment on revocation. The login gets no implicit row bypass in read or write mode, though its holder can set ohmyhost.request_claims and so act as any application user; treat a credential as access to all application rows (and schema in admin mode). The lifetime is 5 minutes to 24 hours (3600 seconds by default) and PostgreSQL refuses new logins after it; the platform ends remaining sessions within 15 minutes after expiry, at the latest. At most three active credentials exist per project environment. Database compute wakes and is metered normally, and existing credit grace and Stop budgets apply. Revoke the credential as soon as the work is finished and never store the connection URI in files, notes or source.",
     disposition: "protected-handoff",
     toolNames: [],
     reason:
@@ -19290,10 +19649,10 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
               environment: { type: "string", enum: ["dev", "prod"] },
               mode: {
                 type: "string",
-                enum: ["read", "write"],
+                enum: ["read", "write", "admin"],
                 default: "read",
                 description:
-                  "read joins the read-only role; write joins the restricted runtime role. Neither can change schema.",
+                  "read joins the read-only role, write joins the restricted runtime role, and admin joins the migration/schema-owner role with full DDL access.",
               },
               ttl_seconds: {
                 type: "integer",
@@ -19363,7 +19722,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
       properties: {
         access_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
         environment: { type: "string", enum: ["dev", "prod"] },
-        mode: { type: "string", enum: ["read", "write"] },
+        mode: { type: "string", enum: ["read", "write", "admin"] },
         role_name: {
           type: "string",
           pattern: "^ohmyho_da_[0-7][0-9a-hjkmnp-tv-z]{25}_[0-9a-z]{8}$",
@@ -19485,7 +19844,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
             properties: {
               access_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
               environment: { type: "string", enum: ["dev", "prod"] },
-              mode: { type: "string", enum: ["read", "write"] },
+              mode: { type: "string", enum: ["read", "write", "admin"] },
               role_name: {
                 type: "string",
                 pattern: "^ohmyho_da_[0-7][0-9a-hjkmnp-tv-z]{25}_[0-9a-z]{8}$",
@@ -19591,7 +19950,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
       properties: {
         access_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
         environment: { type: "string", enum: ["dev", "prod"] },
-        mode: { type: "string", enum: ["read", "write"] },
+        mode: { type: "string", enum: ["read", "write", "admin"] },
         role_name: {
           type: "string",
           pattern: "^ohmyho_da_[0-7][0-9a-hjkmnp-tv-z]{25}_[0-9a-z]{8}$",
@@ -31653,6 +32012,213 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
     },
   },
   {
+    name: "database_sql",
+    title: "Execute PostgreSQL statements on Dev or Prod",
+    description:
+      "Execute full PostgreSQL SQL (DDL, DML, DO blocks, extensions, EXPLAIN, SELECT) on the selected Dev or Prod environment using mode 'read' (read-only role), 'write' (runtime role), or 'admin' (migration/schema-owner role with automatic post-DDL runtime grant sync). Supports multi-statement scripts inside one atomic transaction (default) or transaction=false for CREATE INDEX CONCURRENTLY / VACUUM. Returns per-statement results and structured SQLSTATE diagnostics on errors. Refuses reserved ohmyhost/pgcf modifications. Requires `confirmed: true`.",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    operationId: "executeProjectDatabaseSql",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project_id", "environment", "sql", "confirmed"],
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: { type: "string", enum: ["dev", "prod"] },
+        mode: {
+          type: "string",
+          enum: ["read", "write", "admin"],
+          default: "read",
+          description:
+            "read runs as the read-only role, write runs as the application runtime role, and admin runs as the migration/schema-owner role with post-DDL grant sync.",
+        },
+        sql: {
+          type: "string",
+          minLength: 1,
+          maxLength: 262144,
+          description:
+            "One or more PostgreSQL statements (at most 256 KiB UTF-8, LF line endings).",
+        },
+        params: {
+          type: "array",
+          maxItems: 100,
+          description:
+            "Positional parameters ($1, $2, ...) for a single parameterized SQL statement.",
+          items: {
+            oneOf: [
+              { type: "string" },
+              { type: "number" },
+              { type: "boolean" },
+              { type: "null" },
+              { type: "array", items: {} },
+              { type: "object", additionalProperties: true },
+            ],
+          },
+        },
+        transaction: {
+          type: "boolean",
+          default: true,
+          description:
+            "Wrap execution in an explicit transaction (required for read mode; set false only for write/admin statements like CREATE INDEX CONCURRENTLY).",
+        },
+        max_rows: {
+          type: "integer",
+          minimum: 1,
+          maximum: 1000,
+          default: 200,
+          description: "Maximum rows returned per statement.",
+        },
+        confirmed: { type: "boolean", const: true },
+      },
+    },
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["environment", "mode", "transaction", "statements", "duration_ms"],
+      properties: {
+        environment: { type: "string", enum: ["dev", "prod"] },
+        mode: { type: "string", enum: ["read", "write", "admin"] },
+        transaction: { type: "boolean" },
+        statements: {
+          type: "array",
+          items: {
+            type: "object",
+            additionalProperties: false,
+            required: ["index", "command", "row_count", "columns", "rows", "truncated"],
+            properties: {
+              index: { type: "integer", minimum: 0 },
+              command: { type: "string" },
+              row_count: { type: ["integer", "null"], minimum: 0 },
+              columns: { type: "array", items: { type: "string" } },
+              rows: {
+                type: "array",
+                maxItems: 1000,
+                items: { type: "object", additionalProperties: true },
+              },
+              truncated: { type: "boolean" },
+            },
+          },
+        },
+        duration_ms: { type: "integer", minimum: 0 },
+      },
+    },
+  },
+  {
+    name: "database_reset",
+    title: "Reset Dev or Prod PostgreSQL database in place",
+    description:
+      "Reset the Dev or Prod PostgreSQL database in place. By default removes all customer-created schemas and public objects, drops table watches, clears the migration ledger, and revokes active temporary credentials while preserving R2 storage, secrets, deployments, webhooks, schedules, and the other isolated environment. Set delete_webhooks and delete_schedules to true for a full clean-slate reset, use preserve_schemas to keep specific schemas, and pass confirm_environment equal to environment. Refuses shared Dev/Prod databases with database_reset_shared_refused unless allow_shared is true. Requires `confirmed: true`.",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    operationId: "resetProjectDatabase",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project_id", "environment", "confirm_environment", "confirmed"],
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "Target environment whose PostgreSQL database will be reset.",
+        },
+        confirm_environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "Must match environment exactly to confirm the destructive reset.",
+        },
+        allow_shared: {
+          type: "boolean",
+          default: false,
+          description: "Explicit opt-in required when Dev and Prod share one physical database.",
+        },
+        clear_migration_ledger: {
+          type: "boolean",
+          default: true,
+          description:
+            "Truncate ohmyhost.schema_migrations so migrations can be re-applied from scratch.",
+        },
+        revoke_access: {
+          type: "boolean",
+          default: true,
+          description:
+            "Revoke active temporary direct PostgreSQL credentials in the target scope before resetting.",
+        },
+        delete_webhooks: {
+          type: "boolean",
+          default: false,
+          description: "Delete PostgreSQL event webhooks configured on the target database.",
+        },
+        delete_schedules: {
+          type: "boolean",
+          default: false,
+          description: "Delete scheduled SQL jobs configured for the environment runtime role.",
+        },
+        preserve_schemas: {
+          type: "array",
+          maxItems: 16,
+          uniqueItems: true,
+          default: [],
+          description:
+            "Customer-owned schemas (for example public or auth) to keep intact during the reset.",
+          items: {
+            type: "string",
+            pattern:
+              "^(?!pg_)(?!omh_auth_)(?!ohmyhost$)(?!pgcf$)(?!information_schema$)[a-z_][a-z0-9_]{0,62}$",
+          },
+        },
+        confirmed: { type: "boolean", const: true },
+      },
+    },
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: [
+        "environment",
+        "data_mode",
+        "reset_at",
+        "dropped_schemas",
+        "dropped_public_objects",
+        "dropped_watches",
+        "cleared_migrations",
+        "revoked_access_count",
+        "deleted_webhooks",
+        "deleted_schedules",
+        "preserved_schemas",
+      ],
+      properties: {
+        environment: { type: "string", enum: ["dev", "prod"] },
+        data_mode: { type: "string", enum: ["shared", "isolated"] },
+        reset_at: { type: "string", format: "date-time" },
+        dropped_schemas: { type: "array", items: { type: "string" } },
+        dropped_public_objects: { type: "integer", minimum: 0 },
+        dropped_watches: { type: "integer", minimum: 0 },
+        cleared_migrations: { type: "integer", minimum: 0 },
+        revoked_access_count: { type: "integer", minimum: 0 },
+        deleted_webhooks: { type: "integer", minimum: 0 },
+        deleted_schedules: { type: "integer", minimum: 0 },
+        preserved_schemas: { type: "array", items: { type: "string" } },
+      },
+    },
+  },
+  {
     name: "database_access_list",
     title: "List the project's issued database credentials",
     description:
@@ -31712,7 +32278,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
             properties: {
               access_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
               environment: { type: "string", enum: ["dev", "prod"] },
-              mode: { type: "string", enum: ["read", "write"] },
+              mode: { type: "string", enum: ["read", "write", "admin"] },
               role_name: {
                 type: "string",
                 pattern: "^ohmyho_da_[0-7][0-9a-hjkmnp-tv-z]{25}_[0-9a-z]{8}$",
@@ -31798,7 +32364,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
       properties: {
         access_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
         environment: { type: "string", enum: ["dev", "prod"] },
-        mode: { type: "string", enum: ["read", "write"] },
+        mode: { type: "string", enum: ["read", "write", "admin"] },
         role_name: {
           type: "string",
           pattern: "^ohmyho_da_[0-7][0-9a-hjkmnp-tv-z]{25}_[0-9a-z]{8}$",
@@ -34604,6 +35170,56 @@ export interface RemoteOperationInputs {
       NonNullable<Parameters<typeof queryProjectDatabase>[0]>["projectDatabaseQueryRequest"]
     >["parameters"];
   };
+  executeProjectDatabaseSql: {
+    project_id: NonNullable<Parameters<typeof executeProjectDatabaseSql>[0]>["project_id"];
+    environment: NonNullable<
+      NonNullable<Parameters<typeof executeProjectDatabaseSql>[0]>["projectDatabaseSqlRequest"]
+    >["environment"];
+    mode?: NonNullable<
+      NonNullable<Parameters<typeof executeProjectDatabaseSql>[0]>["projectDatabaseSqlRequest"]
+    >["mode"];
+    sql: NonNullable<
+      NonNullable<Parameters<typeof executeProjectDatabaseSql>[0]>["projectDatabaseSqlRequest"]
+    >["sql"];
+    params?: NonNullable<
+      NonNullable<Parameters<typeof executeProjectDatabaseSql>[0]>["projectDatabaseSqlRequest"]
+    >["params"];
+    transaction?: NonNullable<
+      NonNullable<Parameters<typeof executeProjectDatabaseSql>[0]>["projectDatabaseSqlRequest"]
+    >["transaction"];
+    max_rows?: NonNullable<
+      NonNullable<Parameters<typeof executeProjectDatabaseSql>[0]>["projectDatabaseSqlRequest"]
+    >["max_rows"];
+    confirmed: true;
+  };
+  resetProjectDatabase: {
+    project_id: NonNullable<Parameters<typeof resetProjectDatabase>[0]>["project_id"];
+    environment: NonNullable<
+      NonNullable<Parameters<typeof resetProjectDatabase>[0]>["projectDatabaseResetRequest"]
+    >["environment"];
+    confirm_environment: NonNullable<
+      NonNullable<Parameters<typeof resetProjectDatabase>[0]>["projectDatabaseResetRequest"]
+    >["confirm_environment"];
+    allow_shared?: NonNullable<
+      NonNullable<Parameters<typeof resetProjectDatabase>[0]>["projectDatabaseResetRequest"]
+    >["allow_shared"];
+    clear_migration_ledger?: NonNullable<
+      NonNullable<Parameters<typeof resetProjectDatabase>[0]>["projectDatabaseResetRequest"]
+    >["clear_migration_ledger"];
+    revoke_access?: NonNullable<
+      NonNullable<Parameters<typeof resetProjectDatabase>[0]>["projectDatabaseResetRequest"]
+    >["revoke_access"];
+    delete_webhooks?: NonNullable<
+      NonNullable<Parameters<typeof resetProjectDatabase>[0]>["projectDatabaseResetRequest"]
+    >["delete_webhooks"];
+    delete_schedules?: NonNullable<
+      NonNullable<Parameters<typeof resetProjectDatabase>[0]>["projectDatabaseResetRequest"]
+    >["delete_schedules"];
+    preserve_schemas?: NonNullable<
+      NonNullable<Parameters<typeof resetProjectDatabase>[0]>["projectDatabaseResetRequest"]
+    >["preserve_schemas"];
+    confirmed: true;
+  };
   listProjectDatabaseAccess: {
     project_id: NonNullable<Parameters<typeof listProjectDatabaseAccess>[0]>["project_id"];
     environment?: NonNullable<Parameters<typeof listProjectDatabaseAccess>[0]>["environment"];
@@ -35335,6 +35951,48 @@ export async function executeRemoteOperation<K extends RemoteOperationId>(
         },
       };
       return queryProjectDatabase(parameters, { client });
+    }
+    case "executeProjectDatabaseSql": {
+      const value = input as RemoteOperationInputs["executeProjectDatabaseSql"];
+      const parameters: NonNullable<Parameters<typeof executeProjectDatabaseSql>[0]> = {
+        project_id: value["project_id"],
+        projectDatabaseSqlRequest: {
+          environment: value["environment"],
+          ...(value["mode"] === undefined ? {} : { mode: value["mode"] }),
+          sql: value["sql"],
+          ...(value["params"] === undefined ? {} : { params: value["params"] }),
+          ...(value["transaction"] === undefined ? {} : { transaction: value["transaction"] }),
+          ...(value["max_rows"] === undefined ? {} : { max_rows: value["max_rows"] }),
+        },
+      };
+      return executeProjectDatabaseSql(parameters, { client });
+    }
+    case "resetProjectDatabase": {
+      const value = input as RemoteOperationInputs["resetProjectDatabase"];
+      const parameters: NonNullable<Parameters<typeof resetProjectDatabase>[0]> = {
+        project_id: value["project_id"],
+        projectDatabaseResetRequest: {
+          environment: value["environment"],
+          confirm_environment: value["confirm_environment"],
+          ...(value["allow_shared"] === undefined ? {} : { allow_shared: value["allow_shared"] }),
+          ...(value["clear_migration_ledger"] === undefined
+            ? {}
+            : { clear_migration_ledger: value["clear_migration_ledger"] }),
+          ...(value["revoke_access"] === undefined
+            ? {}
+            : { revoke_access: value["revoke_access"] }),
+          ...(value["delete_webhooks"] === undefined
+            ? {}
+            : { delete_webhooks: value["delete_webhooks"] }),
+          ...(value["delete_schedules"] === undefined
+            ? {}
+            : { delete_schedules: value["delete_schedules"] }),
+          ...(value["preserve_schemas"] === undefined
+            ? {}
+            : { preserve_schemas: value["preserve_schemas"] }),
+        },
+      };
+      return resetProjectDatabase(parameters, { client });
     }
     case "listProjectDatabaseAccess": {
       const value = input as RemoteOperationInputs["listProjectDatabaseAccess"];

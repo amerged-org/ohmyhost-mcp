@@ -31,6 +31,19 @@ import {
   isProjectDataChangeKind,
   type ProjectDataChangeKind,
 } from "@ohmyhost/contracts/project-data-changes";
+import type { DatabaseAccessMode } from "@ohmyhost/contracts/database-access";
+import {
+  DATABASE_SQL_DEFAULT_MAX_ROWS,
+  DATABASE_SQL_MAX_PARAMS,
+  DATABASE_SQL_MAX_ROWS_LIMIT,
+  parseProjectDatabaseSqlRequest,
+  type DatabaseSqlMode,
+  type ProjectDatabaseSqlRequest,
+} from "@ohmyhost/contracts/database-sql";
+import {
+  parseProjectDatabaseResetRequest,
+  type ProjectDatabaseResetRequest,
+} from "@ohmyhost/contracts/database-reset";
 import type { ManagedMailCommand, SharedMailCommand } from "@ohmyhost/sdk-ts";
 import type { NativeAuthCommand } from "./native-auth.js";
 import { isNativeAuthRedirectPath } from "@ohmyhost/contracts/native-auth";
@@ -548,10 +561,30 @@ export type ProductCliCommand =
       readonly credentialStore: "native";
     }
   | {
+      readonly kind: "database-sql";
+      readonly projectId: string;
+      readonly environment: "dev" | "prod";
+      readonly mode: DatabaseSqlMode;
+      readonly sql?: string;
+      readonly file?: string;
+      readonly stdin: boolean;
+      readonly parameters: ProjectDatabaseSqlRequest["params"];
+      readonly transaction: boolean;
+      readonly maxRows: number;
+      readonly credentialStore: "native";
+    }
+  | {
+      readonly kind: "database-reset";
+      readonly projectId: string;
+      readonly request: ProjectDatabaseResetRequest;
+      readonly yes: true;
+      readonly credentialStore: "native";
+    }
+  | {
       readonly kind: "database-access-create";
       readonly projectId: string;
       readonly environment: "dev" | "prod";
-      readonly mode: "read" | "write";
+      readonly mode: DatabaseAccessMode;
       readonly ttlSeconds: number;
       readonly label: string | null;
       readonly yes: true;
@@ -762,7 +795,7 @@ export type ProductCliCommand =
       readonly kind: "database-psql";
       readonly projectId: string;
       readonly environment: "dev" | "prod";
-      readonly mode: "read" | "write";
+      readonly mode: DatabaseAccessMode;
       readonly ttlSeconds: number;
       readonly credentialStore: "native";
     }
@@ -1348,6 +1381,8 @@ export type RecognizedCommandLabel =
   | "project handle set"
   | "database write"
   | "database query"
+  | "database sql"
+  | "database reset"
   | "database access create"
   | "database access list"
   | "database access revoke"
@@ -1562,6 +1597,8 @@ export const recognizedCommandLabel = (argv: readonly string[]): RecognizedComma
       return "database compute get";
     if (value === "database" && values[0] === "write") return "database write";
     if (value === "database" && values[0] === "query") return "database query";
+    if (value === "database" && values[0] === "sql") return "database sql";
+    if (value === "database" && values[0] === "reset") return "database reset";
     if (value === "database" && values[0] === "access") {
       if (values[1] === "create") return "database access create";
       if (values[1] === "list") return "database access list";
@@ -3108,7 +3145,7 @@ export const parseProductCliCommand = (argv: readonly string[]): ProductCliComma
       if (
         !isValue(projectId) ||
         (environment !== "dev" && environment !== "prod") ||
-        (mode !== "read" && mode !== "write")
+        (mode !== "read" && mode !== "write" && mode !== "admin")
       )
         throw new InvalidCommandError();
       const label = options["--label"];
@@ -3739,7 +3776,7 @@ export const parseProductCliCommand = (argv: readonly string[]): ProductCliComma
     if (
       !isValue(projectId) ||
       (environment !== "dev" && environment !== "prod") ||
-      (mode !== "read" && mode !== "write")
+      (mode !== "read" && mode !== "write" && mode !== "admin")
     )
       throw new InvalidCommandError();
     return {
@@ -3751,7 +3788,8 @@ export const parseProductCliCommand = (argv: readonly string[]): ProductCliComma
       credentialStore,
     };
   }
-  if (first === "database" && values.shift() === "query") {
+  if (first === "database" && values[0] === "query") {
+    values.shift();
     if (yes || wait || follow || stdin) throw new InvalidCommandError();
     const options = parseOptionalOptions(values, [
       "--project",
@@ -3796,6 +3834,126 @@ export const parseProductCliCommand = (argv: readonly string[]): ProductCliComma
       environment,
       statement,
       parameters: Object.freeze([...parameters]) as readonly (string | number | boolean | null)[],
+      credentialStore,
+    };
+  }
+  if (first === "database" && values[0] === "sql") {
+    values.shift();
+    if (wait || follow || revoke || dryRun) throw new InvalidCommandError();
+    const noTransaction = removeFlag(values, "--no-transaction");
+    const options = parseOptionalOptions(values, [
+      "--project",
+      "--environment",
+      "--mode",
+      "--sql",
+      "--file",
+      "--parameters-json",
+      "--max-rows",
+    ]);
+    const projectId = options["--project"],
+      environment = options["--environment"],
+      mode = options["--mode"] ?? "read",
+      sql = options["--sql"],
+      file = options["--file"];
+    if (
+      !isValue(projectId) ||
+      (environment !== "dev" && environment !== "prod") ||
+      (mode !== "read" && mode !== "write" && mode !== "admin") ||
+      (mode !== "read" && !yes)
+    )
+      throw new InvalidCommandError();
+    const sources = [sql !== undefined, file !== undefined, stdin].filter(Boolean).length;
+    if (sources !== 1) throw new InvalidCommandError();
+    if (sql !== undefined && !isValue(sql)) throw new InvalidCommandError();
+    if (file !== undefined && !isValue(file)) throw new InvalidCommandError();
+    const transaction = !noTransaction;
+    if (mode === "read" && !transaction) throw new InvalidCommandError();
+    let maxRows = DATABASE_SQL_DEFAULT_MAX_ROWS;
+    if (options["--max-rows"] !== undefined) {
+      if (!/^\d+$/u.test(options["--max-rows"])) throw new InvalidCommandError();
+      const parsedMaxRows = Number.parseInt(options["--max-rows"], 10);
+      if (
+        !Number.isSafeInteger(parsedMaxRows) ||
+        parsedMaxRows < 1 ||
+        parsedMaxRows > DATABASE_SQL_MAX_ROWS_LIMIT
+      )
+        throw new InvalidCommandError();
+      maxRows = parsedMaxRows;
+    }
+    let parameters: unknown = [];
+    try {
+      parameters = JSON.parse(options["--parameters-json"] ?? "[]") as unknown;
+    } catch {
+      throw new InvalidCommandError();
+    }
+    if (!Array.isArray(parameters) || parameters.length > DATABASE_SQL_MAX_PARAMS)
+      throw new InvalidCommandError();
+    let validatedParams: ProjectDatabaseSqlRequest["params"];
+    try {
+      const checked = parseProjectDatabaseSqlRequest({
+        environment,
+        mode,
+        sql: sql ?? "SELECT 1",
+        params: sql === undefined ? [] : parameters,
+        transaction,
+        max_rows: maxRows,
+      });
+      validatedParams =
+        sql === undefined ? (parameters as ProjectDatabaseSqlRequest["params"]) : checked.params;
+    } catch {
+      throw new InvalidCommandError();
+    }
+    return {
+      kind: "database-sql",
+      projectId,
+      environment,
+      mode,
+      ...(sql === undefined ? {} : { sql }),
+      ...(file === undefined ? {} : { file }),
+      stdin,
+      parameters: Object.freeze([...validatedParams]),
+      transaction,
+      maxRows,
+      credentialStore,
+    };
+  }
+  if (first === "database" && values[0] === "reset") {
+    values.shift();
+    if (!yes || wait || follow || revoke || stdin || dryRun) throw new InvalidCommandError();
+    const allowShared = removeFlag(values, "--allow-shared");
+    const keepMigrationLedger = removeFlag(values, "--keep-migration-ledger");
+    const keepAccess = removeFlag(values, "--keep-access");
+    const deleteWebhooks = removeFlag(values, "--delete-webhooks");
+    const deleteSchedules = removeFlag(values, "--delete-schedules");
+    const preserveSchemas: string[] = [];
+    for (let index = 0; index < values.length; ) {
+      if (values[index] === "--preserve-schema") {
+        const schema = values[index + 1];
+        if (!isValue(schema)) throw new InvalidCommandError();
+        preserveSchemas.push(schema);
+        values.splice(index, 2);
+      } else {
+        index += 1;
+      }
+    }
+    const options = parseOptions(values, ["--project", "--environment", "--confirm-environment"]);
+    const request = contractValue(() =>
+      parseProjectDatabaseResetRequest({
+        environment: options["--environment"],
+        confirm_environment: options["--confirm-environment"],
+        allow_shared: allowShared,
+        clear_migration_ledger: !keepMigrationLedger,
+        revoke_access: !keepAccess,
+        delete_webhooks: deleteWebhooks,
+        delete_schedules: deleteSchedules,
+        preserve_schemas: preserveSchemas,
+      }),
+    );
+    return {
+      kind: "database-reset",
+      projectId: options["--project"],
+      request,
+      yes: true,
       credentialStore,
     };
   }

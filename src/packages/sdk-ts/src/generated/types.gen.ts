@@ -1457,12 +1457,113 @@ export type ProjectDatabaseQueryResult = {
   truncated: boolean;
 };
 
+export type ProjectDatabaseSqlRequest = {
+  environment: "dev" | "prod";
+  /**
+   * read runs as the read-only role, write runs as the application runtime role, and admin runs as the migration/schema-owner role with post-DDL grant sync.
+   */
+  mode?: "read" | "write" | "admin";
+  /**
+   * One or more PostgreSQL statements (at most 256 KiB UTF-8, LF line endings).
+   */
+  sql: string;
+  /**
+   * Positional parameters ($1, $2, ...) for a single parameterized SQL statement.
+   */
+  params?: Array<
+    | string
+    | number
+    | boolean
+    | null
+    | Array<unknown>
+    | {
+        [key: string]: unknown;
+      }
+  >;
+  /**
+   * Wrap execution in an explicit transaction (required for read mode; set false only for write/admin statements like CREATE INDEX CONCURRENTLY).
+   */
+  transaction?: boolean;
+  /**
+   * Maximum rows returned per statement.
+   */
+  max_rows?: number;
+};
+
+export type ProjectDatabaseSqlStatementResult = {
+  index: number;
+  command: string;
+  row_count: number | null;
+  columns: Array<string>;
+  rows: Array<{
+    [key: string]: unknown;
+  }>;
+  truncated: boolean;
+};
+
+export type ProjectDatabaseSqlResult = {
+  environment: "dev" | "prod";
+  mode: "read" | "write" | "admin";
+  transaction: boolean;
+  statements: Array<ProjectDatabaseSqlStatementResult>;
+  duration_ms: number;
+};
+
+export type ProjectDatabaseResetRequest = {
+  /**
+   * Target environment whose PostgreSQL database will be reset.
+   */
+  environment: "dev" | "prod";
+  /**
+   * Must match environment exactly to confirm the destructive reset.
+   */
+  confirm_environment: "dev" | "prod";
+  /**
+   * Explicit opt-in required when Dev and Prod share one physical database.
+   */
+  allow_shared?: boolean;
+  /**
+   * Truncate ohmyhost.schema_migrations so migrations can be re-applied from scratch.
+   */
+  clear_migration_ledger?: boolean;
+  /**
+   * Revoke active temporary direct PostgreSQL credentials in the target scope before resetting.
+   */
+  revoke_access?: boolean;
+  /**
+   * Delete PostgreSQL event webhooks configured on the target database.
+   */
+  delete_webhooks?: boolean;
+  /**
+   * Delete scheduled SQL jobs configured for the environment runtime role.
+   */
+  delete_schedules?: boolean;
+  /**
+   * Customer-owned schemas (for example public or auth) to keep intact during the reset.
+   */
+  preserve_schemas?: Array<string>;
+};
+
+export type ProjectDatabaseResetResult = {
+  environment: "dev" | "prod";
+  data_mode: "shared" | "isolated";
+  reset_at: string;
+  dropped_schemas: Array<string>;
+  dropped_public_objects: number;
+  dropped_watches: number;
+  cleared_migrations: number;
+  revoked_access_count: number;
+  deleted_webhooks: number;
+  deleted_schedules: number;
+  preserved_schemas: Array<string>;
+};
+
 export type ProjectDatabaseAccessRequest = {
   environment: "dev" | "prod";
   /**
-   * read joins the read-only role; write joins the restricted runtime role. Neither can change schema.
+   * read joins the read-only role, write joins the restricted runtime role, and admin joins the migration/schema-owner role with full DDL access.
    */
-  mode?: "read" | "write";
+  mode?: "read" | "write" | "admin";
   /**
    * Credential lifetime between 5 minutes and 24 hours.
    */
@@ -1476,7 +1577,7 @@ export type ProjectDatabaseAccessRequest = {
 export type ProjectDatabaseAccess = {
   access_id: Ulid;
   environment: "dev" | "prod";
-  mode: "read" | "write";
+  mode: "read" | "write" | "admin";
   role_name: string;
   host: string;
   /**
@@ -1500,7 +1601,7 @@ export type ProjectDatabaseAccess = {
 export type ProjectDatabaseAccessCredential = {
   access_id: Ulid;
   environment: "dev" | "prod";
-  mode: "read" | "write";
+  mode: "read" | "write" | "admin";
   role_name: string;
   host: string;
   /**
@@ -2406,6 +2507,9 @@ export type ProblemDetails = {
     | "compute_storage_shrink_requires_migration"
     | "compute_performance_unavailable"
     | "database_write_pending"
+    | "database_sql_error"
+    | "database_sql_busy"
+    | "database_reset_shared_refused"
     | "database_access_limit"
     | "database_webhook_limit"
     | "database_schedule_limit"
@@ -2487,6 +2591,19 @@ export type ProblemDetails = {
    * Complete example ohmyhost.yaml for the detected framework and package manager.
    */
   valid_example?: string;
+  sql_diagnostic?: DatabaseSqlDiagnostic;
+};
+
+/**
+ * PostgreSQL diagnostic fields when a direct SQL statement fails or times out.
+ */
+export type DatabaseSqlDiagnostic = {
+  sqlstate: string;
+  statement_index: number;
+  message: string;
+  detail?: string;
+  hint?: string;
+  position?: number;
 };
 
 /**
@@ -11745,6 +11862,146 @@ export type QueryProjectDatabaseResponses = {
 
 export type QueryProjectDatabaseResponse =
   QueryProjectDatabaseResponses[keyof QueryProjectDatabaseResponses];
+
+export type ExecuteProjectDatabaseSqlData = {
+  body: ProjectDatabaseSqlRequest;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/database/sql";
+};
+
+export type ExecuteProjectDatabaseSqlErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  402: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  409: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  413: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  422: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type ExecuteProjectDatabaseSqlError =
+  ExecuteProjectDatabaseSqlErrors[keyof ExecuteProjectDatabaseSqlErrors];
+
+export type ExecuteProjectDatabaseSqlResponses = {
+  /**
+   * Per-statement execution summary and bounded rows from PostgreSQL.
+   */
+  200: ProjectDatabaseSqlResult;
+};
+
+export type ExecuteProjectDatabaseSqlResponse =
+  ExecuteProjectDatabaseSqlResponses[keyof ExecuteProjectDatabaseSqlResponses];
+
+export type ResetProjectDatabaseData = {
+  body: ProjectDatabaseResetRequest;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/database/reset";
+};
+
+export type ResetProjectDatabaseErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  402: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  409: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type ResetProjectDatabaseError =
+  ResetProjectDatabaseErrors[keyof ResetProjectDatabaseErrors];
+
+export type ResetProjectDatabaseResponses = {
+  /**
+   * Summary of the in-place PostgreSQL database reset.
+   */
+  200: ProjectDatabaseResetResult;
+};
+
+export type ResetProjectDatabaseResponse =
+  ResetProjectDatabaseResponses[keyof ResetProjectDatabaseResponses];
 
 export type ListProjectDatabaseAccessData = {
   body?: never;

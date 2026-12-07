@@ -36,6 +36,16 @@ import {
   type ProjectDatabaseWriteReceipt,
 } from "@ohmyhost/contracts/database-access";
 import {
+  assertProjectDatabaseSqlResult,
+  type ProjectDatabaseSqlRequest,
+  type ProjectDatabaseSqlResult,
+} from "@ohmyhost/contracts/database-sql";
+import {
+  assertProjectDatabaseResetResult,
+  type ProjectDatabaseResetRequest,
+  type ProjectDatabaseResetResult,
+} from "@ohmyhost/contracts/database-reset";
+import {
   assertDatabaseComputeRead,
   type DatabaseComputeRead,
 } from "@ohmyhost/contracts/database-compute";
@@ -203,6 +213,8 @@ import {
   rollbackDeployment,
   putEnvironmentSecret,
   queryProjectDatabase,
+  executeProjectDatabaseSql,
+  resetProjectDatabase,
   writeProjectDatabase,
   createProjectDatabaseAccess,
   listProjectDatabaseAccess,
@@ -455,6 +467,12 @@ export interface ProductApi {
     readonly statement: string;
     readonly parameters: readonly (string | number | boolean | null)[];
   }): Promise<ProjectDatabaseQueryResult>;
+  executeProjectDatabaseSql(
+    input: ProjectDatabaseSqlRequest & { readonly projectId: string },
+  ): Promise<ProjectDatabaseSqlResult>;
+  resetProjectDatabase(
+    input: ProjectDatabaseResetRequest & { readonly projectId: string },
+  ): Promise<ProjectDatabaseResetResult>;
   createProjectDatabaseAccess(input: {
     readonly projectId: string;
     readonly environment: "dev" | "prod";
@@ -1249,6 +1267,52 @@ export class GeneratedSdkProductApi implements ProductApi {
       },
       { client: this.#client },
     );
+  }
+
+  public async executeProjectDatabaseSql(
+    input: ProjectDatabaseSqlRequest & { readonly projectId: string },
+  ): Promise<ProjectDatabaseSqlResult> {
+    const value = await executeProjectDatabaseSql(
+      {
+        project_id: input.projectId,
+        projectDatabaseSqlRequest: {
+          environment: input.environment,
+          mode: input.mode,
+          sql: input.sql,
+          params: [...input.params] as Array<
+            string | number | boolean | null | Array<unknown> | Record<string, unknown>
+          >,
+          transaction: input.transaction,
+          max_rows: input.max_rows,
+        },
+      },
+      { client: this.#client },
+    );
+    assertProjectDatabaseSqlResult(value);
+    return value;
+  }
+
+  public async resetProjectDatabase(
+    input: ProjectDatabaseResetRequest & { readonly projectId: string },
+  ): Promise<ProjectDatabaseResetResult> {
+    const value = await resetProjectDatabase(
+      {
+        project_id: input.projectId,
+        projectDatabaseResetRequest: {
+          environment: input.environment,
+          confirm_environment: input.confirm_environment,
+          allow_shared: input.allow_shared,
+          clear_migration_ledger: input.clear_migration_ledger,
+          revoke_access: input.revoke_access,
+          delete_webhooks: input.delete_webhooks,
+          delete_schedules: input.delete_schedules,
+          preserve_schemas: [...input.preserve_schemas],
+        },
+      },
+      { client: this.#client },
+    );
+    assertProjectDatabaseResetResult(value);
+    return value;
   }
 
   /** The connection URI exists only in this response; nothing in the CLI persists it. */

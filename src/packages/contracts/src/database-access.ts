@@ -83,7 +83,7 @@ export function assertProjectDatabaseWriteReceipt(
     }
   }
 }
-export type DatabaseAccessMode = "read" | "write";
+export type DatabaseAccessMode = "read" | "write" | "admin";
 export const DATABASE_ACCESS_MIN_TTL_SECONDS = 300;
 export const DATABASE_ACCESS_DEFAULT_TTL_SECONDS = 3600;
 export const DATABASE_ACCESS_MAX_TTL_SECONDS = 86_400;
@@ -151,7 +151,7 @@ export function parseProjectDatabaseAccessRequest(value: unknown): ProjectDataba
       (key) => !["environment", "mode", "ttl_seconds", "label"].includes(key),
     ) ||
     !["dev", "prod"].includes(String(value["environment"])) ||
-    (value["mode"] !== undefined && !["read", "write"].includes(String(value["mode"])))
+    (value["mode"] !== undefined && !["read", "write", "admin"].includes(String(value["mode"])))
   )
     throw new TypeError("Invalid database access request");
   const ttl = value["ttl_seconds"] ?? DATABASE_ACCESS_DEFAULT_TTL_SECONDS;
@@ -227,7 +227,7 @@ function assertAccessFields(value: Record<string, unknown>): void {
     typeof value["access_id"] !== "string" ||
     !/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/u.test(value["access_id"]) ||
     !["dev", "prod"].includes(String(value["environment"])) ||
-    !["read", "write"].includes(String(value["mode"])) ||
+    !["read", "write", "admin"].includes(String(value["mode"])) ||
     typeof value["role_name"] !== "string" ||
     !ACCESS_ROLE_PATTERN.test(value["role_name"]) ||
     typeof value["host"] !== "string" ||

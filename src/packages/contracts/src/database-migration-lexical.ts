@@ -1,3 +1,4 @@
+import { isDatabaseWatchTriggerName } from "./database-events.js";
 import { DatabaseMigrationAdmissionError } from "./database-migration-errors.js";
 
 export interface MigrationSqlToken {
@@ -151,46 +152,369 @@ export function isSqlKeyword(token: MigrationSqlToken | undefined, value: string
   return token?.kind === "word" && token.value === value;
 }
 
-export function rejectMigrationSqlReferences(
-  tokens: readonly MigrationSqlToken[],
-  allowIdentityHelpers = false,
-): void {
+export interface PlatformBoundarySqlOptions {
+  readonly allowManualTransactions?: boolean;
+  readonly allowWatchTriggers?: boolean;
+}
+
+const ROUTINE_KIND_KEYWORDS = new Set(["function", "procedure", "routine", "aggregate"]);
+const DDL_PRIVILEGE_STARTERS = new Set(["drop", "alter", "comment", "grant", "revoke", "security"]);
+
+/** Returns the trigger identifier when the statement creates, alters, or drops a trigger. */
+export function readTriggerStatementName(tokens: readonly MigrationSqlToken[]): string | undefined {
+  let index = 0;
+  if (isSqlKeyword(tokens[0], "create")) {
+    index = 1;
+    if (isSqlKeyword(tokens[index], "or") && isSqlKeyword(tokens[index + 1], "replace")) {
+      index += 2;
+    }
+    if (isSqlKeyword(tokens[index], "constraint")) {
+      index += 1;
+    }
+  } else if (isSqlKeyword(tokens[0], "drop") || isSqlKeyword(tokens[0], "alter")) {
+    index = 1;
+  } else {
+    return undefined;
+  }
+  if (!isSqlKeyword(tokens[index], "trigger")) return undefined;
+  index += 1;
+  if (
+    isSqlKeyword(tokens[0], "drop") &&
+    isSqlKeyword(tokens[index], "if") &&
+    isSqlKeyword(tokens[index + 1], "exists")
+  ) {
+    index += 2;
+  }
+  const name = tokens[index];
+  if (name?.kind !== "word" && name?.kind !== "identifier") return undefined;
+  return name.kind === "word"
+    ? name.text.replace(/[A-Z]/gu, (letter) => letter.toLowerCase())
+    : name.value;
+}
+
+function isRoutineDdlStatement(tokens: readonly MigrationSqlToken[]): boolean {
+  const first = tokens[0]?.kind === "word" ? tokens[0].value : "";
+  if (!DDL_PRIVILEGE_STARTERS.has(first)) return false;
+  for (let index = 1; index < tokens.length; index += 1) {
+    const token = tokens[index];
+    if (token?.kind !== "word") continue;
+    if (token.value === "as" || token.value === "where" || token.value === "using") return false;
+    if (ROUTINE_KIND_KEYWORDS.has(token.value) && !isSqlKeyword(tokens[index - 1], "execute")) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isCreateRoutineHeaderTarget(tokens: readonly MigrationSqlToken[], index: number): boolean {
+  if (!isSqlKeyword(tokens[0], "create")) return false;
+  const prev1 = tokens[index - 1];
+  const prev2 = tokens[index - 2];
+  if (
+    prev1?.kind === "word" &&
+    ROUTINE_KIND_KEYWORDS.has(prev1.value) &&
+    !isSqlKeyword(prev2, "execute")
+  ) {
+    return true;
+  }
+  const prev3 = tokens[index - 3];
+  const prev4 = tokens[index - 4];
+  return (
+    prev1?.kind === "symbol" &&
+    prev1.value === "." &&
+    (prev2?.kind === "word" || prev2?.kind === "identifier") &&
+    prev3?.kind === "word" &&
+    ROUTINE_KIND_KEYWORDS.has(prev3.value) &&
+    !isSqlKeyword(prev4, "execute")
+  );
+}
+
+function unquoteStringToken(token: MigrationSqlToken): string {
+  const raw = token.text;
+  if (raw.startsWith("$")) {
+    const delimiter = DOLLAR_TAG.exec(raw)?.[0] ?? "";
+    return delimiter.length > 0 ? raw.slice(delimiter.length, raw.length - delimiter.length) : raw;
+  }
+  const escaped = /^[eE]'/u.test(raw);
+  const quoteStart = raw.indexOf("'");
+  if (quoteStart < 0) return raw;
+  let out = "";
+  let index = quoteStart + 1;
+  while (index < raw.length) {
+    const ch = raw[index] ?? "";
+    if (escaped && ch === "\\") {
+      const next = raw[index + 1] ?? "";
+      if (next === "n") {
+        out += "\n";
+        index += 2;
+      } else if (next === "r") {
+        out += "\r";
+        index += 2;
+      } else if (next === "t") {
+        out += "\t";
+        index += 2;
+      } else if (next === "b") {
+        out += "\b";
+        index += 2;
+      } else if (next === "f") {
+        out += "\f";
+        index += 2;
+      } else if (next === "x") {
+        const hex = /^[0-9a-fA-F]{1,2}/u.exec(raw.slice(index + 2))?.[0];
+        if (hex) {
+          out += String.fromCodePoint(Number.parseInt(hex, 16));
+          index += 2 + hex.length;
+        } else {
+          out += "x";
+          index += 2;
+        }
+      } else if (next === "u") {
+        const hex = /^[0-9a-fA-F]{4}/u.exec(raw.slice(index + 2))?.[0];
+        if (hex) {
+          out += String.fromCodePoint(Number.parseInt(hex, 16));
+          index += 6;
+        } else {
+          out += "u";
+          index += 2;
+        }
+      } else if (next === "U") {
+        const hex = /^[0-9a-fA-F]{8}/u.exec(raw.slice(index + 2))?.[0];
+        if (hex) {
+          const cp = Number.parseInt(hex, 16);
+          out += cp <= 0x10ffff ? String.fromCodePoint(cp) : "";
+          index += 10;
+        } else {
+          out += "U";
+          index += 2;
+        }
+      } else if (/^[0-7]{1,3}/u.test(raw.slice(index + 1))) {
+        const oct = /^[0-7]{1,3}/u.exec(raw.slice(index + 1))?.[0] ?? "0";
+        out += String.fromCodePoint(Number.parseInt(oct, 8) & 0xff);
+        index += 1 + oct.length;
+      } else {
+        out += next;
+        index += next ? 2 : 1;
+      }
+      continue;
+    }
+    if (ch === "'") {
+      if (raw[index + 1] === "'") {
+        out += "'";
+        index += 2;
+        continue;
+      }
+      const continuation = continuedStringStart(raw, index + 1);
+      if (continuation !== undefined) {
+        index = continuation;
+        continue;
+      }
+      break;
+    }
+    out += ch;
+    index += 1;
+  }
+  return out;
+}
+
+function isExecutableBodyStatement(tokens: readonly MigrationSqlToken[]): boolean {
+  if (isSqlKeyword(tokens[0], "do")) return true;
+  if (!isSqlKeyword(tokens[0], "create")) return false;
+  for (let index = 1; index < tokens.length; index += 1) {
+    if (isSqlKeyword(tokens[index], "function") || isSqlKeyword(tokens[index], "procedure")) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isManualTransactionControl(tokens: readonly MigrationSqlToken[]): boolean {
+  return (
+    isSqlKeyword(tokens[0], "begin") ||
+    (isSqlKeyword(tokens[0], "start") && isSqlKeyword(tokens[1], "transaction")) ||
+    isSqlKeyword(tokens[0], "commit") ||
+    isSqlKeyword(tokens[0], "rollback") ||
+    isSqlKeyword(tokens[0], "end") ||
+    isSqlKeyword(tokens[0], "abort") ||
+    (isSqlKeyword(tokens[0], "prepare") && isSqlKeyword(tokens[1], "transaction")) ||
+    isSqlKeyword(tokens[0], "savepoint") ||
+    isSqlKeyword(tokens[0], "release")
+  );
+}
+
+function assertAllowedReservedCalls(tokens: readonly MigrationSqlToken[]): void {
+  const routineDdl = isRoutineDdlStatement(tokens);
   for (let index = 0; index < tokens.length; index += 1) {
     const token = tokens[index];
     if (token?.kind !== "word" && token?.kind !== "identifier") continue;
-    const value = token.value.toLowerCase();
-    if (value === "pgcf") throw new DatabaseMigrationAdmissionError("unsupported");
-    if (value === "ohmyhost") {
+    const lower = token.value.toLowerCase();
+    if (lower === "pgcf") {
+      const exactSchema = token.kind === "word" || token.value === "pgcf";
+      const member = tokens[index + 2];
+      const exactMember =
+        member !== undefined &&
+        ((member.kind === "word" && (member.value === "emit" || member.value === "capture")) ||
+          (member.kind === "identifier" &&
+            (member.value === "emit" || member.value === "capture")));
       if (
-        allowIdentityHelpers &&
-        token.value === "ohmyhost" &&
-        tokens[index + 1]?.kind === "symbol" &&
-        tokens[index + 1]?.value === "." &&
-        ["user_id", "claims"].includes(tokens[index + 2]?.value ?? "") &&
-        ["word", "identifier"].includes(tokens[index + 2]?.kind ?? "") &&
-        tokens[index + 3]?.kind === "symbol" &&
-        tokens[index + 3]?.value === "(" &&
-        tokens[index + 4]?.kind === "symbol" &&
-        tokens[index + 4]?.value === ")"
-      )
-        continue;
+        routineDdl ||
+        isCreateRoutineHeaderTarget(tokens, index) ||
+        !exactSchema ||
+        tokens[index + 1]?.kind !== "symbol" ||
+        tokens[index + 1]?.value !== "." ||
+        !exactMember ||
+        tokens[index + 3]?.kind !== "symbol" ||
+        tokens[index + 3]?.value !== "("
+      ) {
+        throw new DatabaseMigrationAdmissionError("unsupported");
+      }
+      continue;
+    }
+    if (lower === "ohmyhost") {
+      const exactSchema = token.kind === "word" || token.value === "ohmyhost";
+      const member = tokens[index + 2];
+      const exactMember =
+        member !== undefined &&
+        ((member.kind === "word" && (member.value === "user_id" || member.value === "claims")) ||
+          (member.kind === "identifier" &&
+            (member.value === "user_id" || member.value === "claims")));
+      if (
+        routineDdl ||
+        isCreateRoutineHeaderTarget(tokens, index) ||
+        !exactSchema ||
+        tokens[index + 1]?.kind !== "symbol" ||
+        tokens[index + 1]?.value !== "." ||
+        !exactMember ||
+        tokens[index + 3]?.kind !== "symbol" ||
+        tokens[index + 3]?.value !== "(" ||
+        tokens[index + 4]?.kind !== "symbol" ||
+        tokens[index + 4]?.value !== ")"
+      ) {
+        throw new DatabaseMigrationAdmissionError("unsupported");
+      }
+    }
+  }
+}
+
+function rejectFallbackBodyReferences(body: string): void {
+  if (/\bu&['"]/iu.test(body)) {
+    throw new DatabaseMigrationAdmissionError("unsupported");
+  }
+  const matcher = /(?:\b(?:ohmyhost|pgcf)\b|"ohmyhost"|"pgcf")/giu;
+  for (const match of body.matchAll(matcher)) {
+    const start = match.index ?? 0;
+    const text = match[0];
+    const rest = body.slice(start + text.length);
+    if (text.toLowerCase().replaceAll('"', "") === "ohmyhost") {
+      if (!/^\s*\.\s*(?:user_id|claims)\s*\(\s*\)/u.test(rest)) {
+        throw new DatabaseMigrationAdmissionError("unsupported");
+      }
+    } else if (!/^\s*\.\s*(?:emit|capture)\s*\(/u.test(rest)) {
       throw new DatabaseMigrationAdmissionError("unsupported");
     }
-    const portableAuthTable = tokens[index + 2];
-    if (
-      (value === "auth" &&
-        tokens[index + 1]?.value === "." &&
-        !(
-          portableAuthTable?.kind === "identifier" &&
-          ["account", "rateLimit", "ratelimit", "session", "user", "verification"].includes(
-            portableAuthTable.value,
-          )
-        )) ||
-      (value === "storage" && tokens[index + 1]?.value === ".") ||
-      value === "supabase" ||
-      ((value === "to" || value === "from") &&
-        ["anon", "authenticated", "service_role"].includes(tokens[index + 1]?.value ?? ""))
-    )
-      throw new DatabaseMigrationAdmissionError("provider_specific");
   }
+}
+
+function inspectExecutableBodies(
+  tokens: readonly MigrationSqlToken[],
+  options: PlatformBoundarySqlOptions,
+  insideBody = false,
+): void {
+  if (!insideBody && !isExecutableBodyStatement(tokens)) return;
+  for (const token of tokens) {
+    if (token.kind !== "string") continue;
+    const body = unquoteStringToken(token);
+    if (!/ohmyhost|pgcf|u&['"]/iu.test(body)) continue;
+    if (/\bu&['"]/iu.test(body)) {
+      throw new DatabaseMigrationAdmissionError("unsupported");
+    }
+    try {
+      const inner = readMigrationSql(body);
+      for (const statement of inner) {
+        rejectPlatformBoundarySqlImpl(
+          statement.tokens,
+          {
+            allowManualTransactions: true,
+            ...(options.allowWatchTriggers === undefined
+              ? {}
+              : { allowWatchTriggers: options.allowWatchTriggers }),
+          },
+          true,
+        );
+      }
+    } catch (error) {
+      if (error instanceof DatabaseMigrationAdmissionError && error.reason !== "invalid") {
+        throw error;
+      }
+      rejectFallbackBodyReferences(body);
+    }
+  }
+}
+
+function rejectPlatformBoundarySqlImpl(
+  tokens: readonly MigrationSqlToken[],
+  options: PlatformBoundarySqlOptions,
+  insideBody: boolean,
+): void {
+  if (!options.allowManualTransactions && isManualTransactionControl(tokens)) {
+    throw new DatabaseMigrationAdmissionError(
+      "destructive",
+      "manual transaction control is not allowed",
+    );
+  }
+  if (!options.allowWatchTriggers) {
+    const triggerName = readTriggerStatementName(tokens);
+    const isPlainCreate =
+      isSqlKeyword(tokens[0], "create") &&
+      !(isSqlKeyword(tokens[1], "or") && isSqlKeyword(tokens[2], "replace"));
+    const callsPgcfCapture =
+      isPlainCreate &&
+      tokens.some(
+        (token, index) =>
+          (token.kind === "word" || token.kind === "identifier") &&
+          token.value.toLowerCase() === "pgcf" &&
+          tokens[index + 1]?.kind === "symbol" &&
+          tokens[index + 1]?.value === "." &&
+          (tokens[index + 2]?.kind === "word" || tokens[index + 2]?.kind === "identifier") &&
+          tokens[index + 2]?.value.toLowerCase() === "capture",
+      );
+    if (
+      triggerName !== undefined &&
+      (!isPlainCreate || callsPgcfCapture) &&
+      tokens.some(
+        (token) =>
+          (token.kind === "word" || token.kind === "identifier") &&
+          isDatabaseWatchTriggerName(
+            token.kind === "word"
+              ? token.text.replace(/[A-Z]/gu, (letter) => letter.toLowerCase())
+              : token.value,
+          ),
+      )
+    ) {
+      throw new DatabaseMigrationAdmissionError("unsupported", "reserved watch trigger name");
+    }
+  }
+  assertAllowedReservedCalls(tokens);
+  inspectExecutableBodies(tokens, options, insideBody);
+}
+
+/**
+ * Enforces only platform isolation boundaries: optional manual transaction control rejection,
+ * reserved watch trigger name protection, and reserved ohmyhost/pgcf schema boundaries.
+ */
+export function rejectPlatformBoundarySql(
+  tokens: readonly MigrationSqlToken[],
+  options: PlatformBoundarySqlOptions = {},
+): void {
+  rejectPlatformBoundarySqlImpl(tokens, options, false);
+}
+
+export function rejectMigrationSqlReferences(
+  tokens: readonly MigrationSqlToken[],
+  _allowIdentityHelpers = false,
+): void {
+  void _allowIdentityHelpers;
+  rejectPlatformBoundarySql(tokens, {
+    allowManualTransactions: true,
+    allowWatchTriggers: true,
+  });
 }

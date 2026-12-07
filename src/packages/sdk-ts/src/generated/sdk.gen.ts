@@ -143,6 +143,8 @@ import type {
   DiscoverConnectionResponses,
   EnsureProjectDevShareLinkErrors,
   EnsureProjectDevShareLinkResponses,
+  ExecuteProjectDatabaseSqlErrors,
+  ExecuteProjectDatabaseSqlResponses,
   FeedbackSubmission,
   GetAccountProfileErrors,
   GetAccountProfileResponses,
@@ -332,6 +334,8 @@ import type {
   PrepareManagedMailWebhookResponses,
   ProjectDatabaseAccessRequest,
   ProjectDatabaseQueryRequest,
+  ProjectDatabaseResetRequest,
+  ProjectDatabaseSqlRequest,
   ProjectDatabaseWriteRequest,
   ProjectDataChangeRequest,
   ProjectMailDomainBindingRequest,
@@ -362,6 +366,8 @@ import type {
   ReplayProjectDatabaseWebhookDeliveryResponses,
   ResendNativeAuthInvitationErrors,
   ResendNativeAuthInvitationResponses,
+  ResetProjectDatabaseErrors,
+  ResetProjectDatabaseResponses,
   RestoreManagedSourceErrors,
   RestoreManagedSourceResponses,
   RetireWorkspaceMailDomainErrors,
@@ -7504,6 +7510,116 @@ export const queryProjectDatabase = <ThrowOnError extends boolean = true>(
 };
 
 /**
+ * Execute PostgreSQL SQL on Dev or Prod
+ *
+ * Executes arbitrary PostgreSQL SQL on the selected environment (`dev` or `prod`) under `read`, `write`, or `admin` role privileges. In `admin` mode, successfully executed DDL automatically synchronizes grants for runtime (`ohmyho_rw_`) and read-only (`ohmyho_ro_`) roles across `public` and customer-created schemas. Connection credentials are never returned. Write and admin executions record metadata-only audit events (`sql_sha256` and outcome, never raw SQL or rows).
+ */
+export const executeProjectDatabaseSql = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    projectDatabaseSqlRequest: ProjectDatabaseSqlRequest;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  ExecuteProjectDatabaseSqlResponses,
+  ExecuteProjectDatabaseSqlErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { key: "projectDatabaseSqlRequest", map: "body" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).post<
+    ExecuteProjectDatabaseSqlResponses,
+    ExecuteProjectDatabaseSqlErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/database/sql",
+    ...options,
+    ...params,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+      ...params.headers,
+    },
+  });
+};
+
+/**
+ * Reset Dev or Prod PostgreSQL database in place
+ *
+ * Resets the selected environment's PostgreSQL database (`dev` or `prod`) in place. By default drops all customer-created schemas and customer-owned objects in `public` (and their watch triggers), clears `ohmyhost.schema_migrations` (`clear_migration_ledger: true`), and revokes active temporary `project_database_access` logins (`revoke_access: true`) while preserving R2 storage, environment secrets, deployments, webhooks, schedules, platform schemas (`ohmyhost`, `pgcf`), and the other isolated environment. Set `delete_webhooks: true` and `delete_schedules: true` for a full clean-slate reset. Refuses shared Dev/Prod databases unless `allow_shared: true`.
+ */
+export const resetProjectDatabase = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    projectDatabaseResetRequest: ProjectDatabaseResetRequest;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  ResetProjectDatabaseResponses,
+  ResetProjectDatabaseErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { key: "projectDatabaseResetRequest", map: "body" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).post<
+    ResetProjectDatabaseResponses,
+    ResetProjectDatabaseErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/database/reset",
+    ...options,
+    ...params,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+      ...params.headers,
+    },
+  });
+};
+
+/**
  * List the project's issued database credentials
  *
  * Returns at most the 50 newest credentials with their derived state (active, expired or revoked). Connection URIs and passwords are never returned again; only the credential metadata is readable.
@@ -7556,7 +7672,7 @@ export const listProjectDatabaseAccess = <ThrowOnError extends boolean = true>(
 /**
  * Issue one time-bound PostgreSQL credential for Dev or Prod
  *
- * Owner-authorized direct PostgreSQL login for the project's own database, returned exactly once and never retrievable again. Mode read joins the read-only role, mode write joins the same restricted runtime role the application uses; neither can change schema. The login gets no implicit row bypass, but its holder can set ohmyhost.request_claims and so act as any application user; treat a credential as read (or write) access to all application rows. The lifetime is 5 minutes to 24 hours (3600 seconds by default) and PostgreSQL refuses new logins after it; the platform ends remaining sessions within 15 minutes after expiry, at the latest. At most three active credentials exist per project environment. Database compute wakes and is metered normally, and existing credit grace and Stop budgets apply. Revoke the credential as soon as the work is finished and never store the connection URI in files, notes or source.
+ * Owner-authorized direct PostgreSQL login for the project's own database, returned exactly once and never retrievable again. Mode read joins the read-only role, mode write joins the same restricted runtime role the application uses, and mode admin joins the migration/schema-owner role with full DDL and ownership reassignment on revocation. The login gets no implicit row bypass in read or write mode, though its holder can set ohmyhost.request_claims and so act as any application user; treat a credential as access to all application rows (and schema in admin mode). The lifetime is 5 minutes to 24 hours (3600 seconds by default) and PostgreSQL refuses new logins after it; the platform ends remaining sessions within 15 minutes after expiry, at the latest. At most three active credentials exist per project environment. Database compute wakes and is metered normally, and existing credit grace and Stop budgets apply. Revoke the credential as soon as the work is finished and never store the connection URI in files, notes or source.
  */
 export const createProjectDatabaseAccess = <ThrowOnError extends boolean = true>(
   parameters: {
