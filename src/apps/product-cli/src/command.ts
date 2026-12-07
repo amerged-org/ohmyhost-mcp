@@ -531,6 +531,69 @@ export type ProductCliCommand =
       readonly credentialStore: "native";
     }
   | {
+      readonly kind: "project-prod-share-link";
+      readonly projectId: string;
+      readonly credentialStore: "native";
+    }
+  | {
+      readonly kind: "project-prod-share-rotate";
+      readonly projectId: string;
+      readonly idempotencyKey: string;
+      readonly credentialStore: "native";
+    }
+  | {
+      readonly kind: "project-prod-share-revoke";
+      readonly projectId: string;
+      readonly idempotencyKey: string;
+      readonly credentialStore: "native";
+    }
+  | {
+      readonly kind: "project-prod-access-mode-set";
+      readonly projectId: string;
+      readonly mode: "protected" | "public";
+      readonly idempotencyKey: string;
+      readonly credentialStore: "native";
+    }
+  | {
+      readonly kind: "project-prod-access-create";
+      readonly projectId: string;
+      readonly credentialStore: "native";
+    }
+  | {
+      readonly kind: "project-preview-share-link";
+      readonly projectId: string;
+      readonly environment: "dev" | "prod";
+      readonly credentialStore: "native";
+    }
+  | {
+      readonly kind: "project-preview-share-rotate";
+      readonly projectId: string;
+      readonly environment: "dev" | "prod";
+      readonly idempotencyKey: string;
+      readonly credentialStore: "native";
+    }
+  | {
+      readonly kind: "project-preview-share-revoke";
+      readonly projectId: string;
+      readonly environment: "dev" | "prod";
+      readonly idempotencyKey: string;
+      readonly credentialStore: "native";
+    }
+  | {
+      readonly kind: "project-preview-access-mode-set";
+      readonly projectId: string;
+      readonly environment: "dev" | "prod";
+      readonly mode: "protected" | "public";
+      readonly idempotencyKey: string;
+      readonly credentialStore: "native";
+    }
+  | {
+      readonly kind: "project-preview-access-create";
+      readonly projectId: string;
+      readonly environment: "dev" | "prod";
+      readonly credentialStore: "native";
+    }
+  | {
       readonly kind: "project-flag-status";
       readonly projectId: string;
       readonly credentialStore: "native";
@@ -1372,9 +1435,19 @@ export type RecognizedCommandLabel =
   | "project preview open"
   | "project preview stop"
   | "project preview rotate"
+  | "project preview share-link"
+  | "project preview share-rotate"
+  | "project preview share-revoke"
+  | "project preview access-mode"
+  | "project preview access-create"
   | "project dev-share rotate"
   | "project dev-share revoke"
   | "project dev-access mode"
+  | "project prod-access create"
+  | "project prod-share link"
+  | "project prod-share rotate"
+  | "project prod-share revoke"
+  | "project prod-access mode"
   | "project flag status"
   | "project flag set"
   | "project handle check"
@@ -1565,7 +1638,17 @@ export const recognizedCommandLabel = (argv: readonly string[]): RecognizedComma
     if (
       value === "project" &&
       values[0] === "preview" &&
-      ["get", "open", "stop", "rotate"].includes(values[1] ?? "")
+      [
+        "get",
+        "open",
+        "stop",
+        "rotate",
+        "share-link",
+        "share-rotate",
+        "share-revoke",
+        "access-mode",
+        "access-create",
+      ].includes(values[1] ?? "")
     )
       return `project preview ${values[1]}` as RecognizedCommandLabel;
     if (value === "project" && values[0] === "handle" && values[1] === "check")
@@ -1586,6 +1669,20 @@ export const recognizedCommandLabel = (argv: readonly string[]): RecognizedComma
       return "project dev-access mode";
     if (value === "project" && values[0] === "dev-access" && values[1] === "create")
       return "project dev-access create";
+    if (
+      value === "project" &&
+      values[0] === "prod-share" &&
+      ["link", "rotate", "revoke"].includes(values[1] ?? "")
+    )
+      return values[1] === "link"
+        ? "project prod-share link"
+        : values[1] === "rotate"
+          ? "project prod-share rotate"
+          : "project prod-share revoke";
+    if (value === "project" && values[0] === "prod-access" && values[1] === "mode")
+      return "project prod-access mode";
+    if (value === "project" && values[0] === "prod-access" && values[1] === "create")
+      return "project prod-access create";
     if (value === "project" && values[0] === "flag" && values[1] === "status")
       return "project flag status";
     if (value === "project" && values[0] === "flag" && values[1] === "set")
@@ -2827,14 +2924,52 @@ export const parseProductCliCommand = (argv: readonly string[]): ProductCliComma
       const action = values.shift();
       if (
         !action ||
-        !["get", "open", "stop", "rotate"].includes(action) ||
+        ![
+          "get",
+          "open",
+          "stop",
+          "rotate",
+          "share-link",
+          "share-rotate",
+          "share-revoke",
+          "access-mode",
+          "access-create",
+        ].includes(action) ||
         wait ||
         follow ||
-        stdin ||
-        (action === "stop" || action === "rotate") !== yes
+        stdin
       )
         throw new InvalidCommandError();
-      const changing = action === "stop" || action === "rotate";
+      const changing =
+        action === "stop" ||
+        action === "rotate" ||
+        action === "share-rotate" ||
+        action === "share-revoke" ||
+        action === "access-mode";
+      if (changing !== yes) throw new InvalidCommandError();
+      if (action === "access-mode") {
+        const options = parseOptions(values, [
+          "--project",
+          "--environment",
+          "--mode",
+          "--idempotency-key",
+        ]);
+        const environment = options["--environment"];
+        const mode = options["--mode"];
+        if (
+          (environment !== "dev" && environment !== "prod") ||
+          (mode !== "protected" && mode !== "public")
+        )
+          throw new InvalidCommandError();
+        return {
+          kind: "project-preview-access-mode-set",
+          projectId: options["--project"],
+          environment,
+          mode,
+          idempotencyKey: options["--idempotency-key"],
+          credentialStore,
+        };
+      }
       const options = parseOptions(
         values,
         changing
@@ -2843,6 +2978,31 @@ export const parseProductCliCommand = (argv: readonly string[]): ProductCliComma
       );
       const environment = options["--environment"];
       if (environment !== "dev" && environment !== "prod") throw new InvalidCommandError();
+      if (action === "share-link")
+        return {
+          kind: "project-preview-share-link",
+          projectId: options["--project"],
+          environment,
+          credentialStore,
+        };
+      if (action === "share-rotate" || action === "share-revoke")
+        return {
+          kind:
+            action === "share-rotate"
+              ? "project-preview-share-rotate"
+              : "project-preview-share-revoke",
+          projectId: options["--project"],
+          environment,
+          idempotencyKey: options["--idempotency-key"],
+          credentialStore,
+        };
+      if (action === "access-create")
+        return {
+          kind: "project-preview-access-create",
+          projectId: options["--project"],
+          environment,
+          credentialStore,
+        };
       if (changing)
         return {
           kind: action === "stop" ? "project-preview-stop" : "project-preview-rotate",
@@ -2855,6 +3015,51 @@ export const parseProductCliCommand = (argv: readonly string[]): ProductCliComma
         kind: action === "get" ? "project-preview-get" : "project-preview-open",
         projectId: options["--project"],
         environment,
+        credentialStore,
+      };
+    }
+    if (subcommand === "prod-share") {
+      const action = values.shift();
+      if (action === "link") {
+        if (yes || wait || follow || stdin) throw new InvalidCommandError();
+        const options = parseOptions(values, ["--project"]);
+        return {
+          kind: "project-prod-share-link",
+          projectId: options["--project"],
+          credentialStore,
+        };
+      }
+      if ((action === "rotate" || action === "revoke") && yes && !wait && !follow && !stdin) {
+        const options = parseOptions(values, ["--project", "--idempotency-key"]);
+        return {
+          kind: action === "rotate" ? "project-prod-share-rotate" : "project-prod-share-revoke",
+          projectId: options["--project"],
+          idempotencyKey: options["--idempotency-key"],
+          credentialStore,
+        };
+      }
+      throw new InvalidCommandError();
+    }
+    if (subcommand === "prod-access" && values[0] === "mode") {
+      values.shift();
+      if (!yes || wait || follow || stdin) throw new InvalidCommandError();
+      const options = parseOptions(values, ["--project", "--mode", "--idempotency-key"]);
+      if (options["--mode"] !== "protected" && options["--mode"] !== "public")
+        throw new InvalidCommandError();
+      return {
+        kind: "project-prod-access-mode-set",
+        projectId: options["--project"],
+        mode: options["--mode"],
+        idempotencyKey: options["--idempotency-key"],
+        credentialStore,
+      };
+    }
+    if (subcommand === "prod-access" && values.shift() === "create") {
+      if (yes || wait || follow || stdin) throw new InvalidCommandError();
+      const options = parseOptions(values, ["--project"]);
+      return {
+        kind: "project-prod-access-create",
+        projectId: options["--project"],
         credentialStore,
       };
     }

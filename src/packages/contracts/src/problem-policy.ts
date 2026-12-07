@@ -1324,6 +1324,16 @@ export const PROBLEM_POLICY = {
     action:
       "The user already exists, or the user is not in the state this action needs (for example a pending user cannot be suspended, and only a pending invitation can be resent). Read the user with 'ohmyhost auth user get --project ULID --environment ULID --user UUID --json' and choose the action that matches its status.",
   },
+  preview_not_open: {
+    side: "not_set_up",
+    next_step:
+      "Call preview_open for the selected environment before creating or reading a preview share link or access ticket.",
+    status: 409,
+    retryable: false,
+    title: "Preview is not open",
+    action:
+      "This project has no open live preview in the selected environment. Open one with 'ohmyhost preview open --project ULID --environment dev|prod --json' first, then request the share link or access ticket.",
+  },
 } as const satisfies Readonly<
   Record<
     string,

@@ -242,6 +242,45 @@ export interface LocalMcpProductClient {
     projectId: string;
     idempotencyKey: string;
   }): Promise<import("@ohmyhost/sdk-ts").DevAccessState>;
+  ensureProdShareLink?(projectId: string): Promise<import("@ohmyhost/sdk-ts").ProdAccessState>;
+  setProdAccessMode?(input: {
+    projectId: string;
+    mode: "protected" | "public";
+    idempotencyKey: string;
+  }): Promise<import("@ohmyhost/sdk-ts").ProdAccessState>;
+  rotateProdShareLink?(input: {
+    projectId: string;
+    idempotencyKey: string;
+  }): Promise<import("@ohmyhost/sdk-ts").ProdAccessState>;
+  revokeProdShareLink?(input: {
+    projectId: string;
+    idempotencyKey: string;
+  }): Promise<import("@ohmyhost/sdk-ts").ProdAccessState>;
+  createProdAccessTicket?(projectId: string): Promise<import("@ohmyhost/sdk-ts").ProdAccessTicket>;
+  ensurePreviewShareLink?(input: {
+    projectId: string;
+    environment: "dev" | "prod";
+  }): Promise<import("@ohmyhost/sdk-ts").PreviewAccessState>;
+  setPreviewAccessMode?(input: {
+    projectId: string;
+    environment: "dev" | "prod";
+    mode: "protected" | "public";
+    idempotencyKey: string;
+  }): Promise<import("@ohmyhost/sdk-ts").PreviewAccessState>;
+  rotatePreviewShareLink?(input: {
+    projectId: string;
+    environment: "dev" | "prod";
+    idempotencyKey: string;
+  }): Promise<import("@ohmyhost/sdk-ts").PreviewAccessState>;
+  revokePreviewShareLink?(input: {
+    projectId: string;
+    environment: "dev" | "prod";
+    idempotencyKey: string;
+  }): Promise<import("@ohmyhost/sdk-ts").PreviewAccessState>;
+  createPreviewAccessTicket?(input: {
+    projectId: string;
+    environment: "dev" | "prod";
+  }): Promise<import("@ohmyhost/sdk-ts").PreviewAccessTicket>;
   changeDatabaseCompute(
     input: {
       projectId: string;
@@ -2411,6 +2450,172 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
     "Create an owner-only one-hour single-use access link for the protected Dev site (Paid only). Anonymous Dev HTTP 404 is expected; it does not prove deployment failure. The private redeem_url establishes a browser session for the clean Dev origin. A new ticket invalidates earlier one-time ticket sessions and unused owner tickets but not the persistent share link. This grants no customer application login or Prod access.",
     z.object({ project_id: identifier }),
     (client, input) => client.createDevAccessTicket(input.project_id),
+    { ...mutationAnnotations(), idempotentHint: false },
+  );
+  registerProductTool(
+    server,
+    dependencies,
+    "project_prod_share_link_get",
+    "Owner only: read Prod access mode and ensure the persistent share link for the project's default check.omh.st URL. Returns a null link while Prod is public. Repeated calls return the same link until rotated or revoked. Custom domains are unaffected.",
+    z.object({ project_id: identifier }),
+    (client, input) => {
+      if (!client.ensureProdShareLink) throw new Error("prod_access_unavailable");
+      return client.ensureProdShareLink(input.project_id);
+    },
+    mutationAnnotations(),
+  );
+  registerProductTool(
+    server,
+    dependencies,
+    "project_prod_access_mode_set",
+    "Owner only: set whether the project's default check.omh.st Prod URL is public (default) or requires a share link or single-use ticket. Switching to protected issues a share link and invalidates earlier sessions. Custom domains remain unaffected.",
+    z.object({
+      project_id: identifier,
+      mode: z.enum(["protected", "public"]),
+      idempotency_key: idempotencyKey,
+    }),
+    (client, input) => {
+      if (!client.setProdAccessMode) throw new Error("prod_access_unavailable");
+      return client.setProdAccessMode({
+        projectId: input.project_id,
+        mode: input.mode,
+        idempotencyKey: input.idempotency_key,
+      });
+    },
+    destructiveAnnotations(),
+  );
+  registerProductTool(
+    server,
+    dependencies,
+    "project_prod_share_link_rotate",
+    "Owner only: replace the persistent Prod link and immediately revoke old links and sessions. Repeat the same key after uncertainty.",
+    z.object({ project_id: identifier, idempotency_key: idempotencyKey }),
+    (client, input) => {
+      if (!client.rotateProdShareLink) throw new Error("prod_access_unavailable");
+      return client.rotateProdShareLink({
+        projectId: input.project_id,
+        idempotencyKey: input.idempotency_key,
+      });
+    },
+    destructiveAnnotations(),
+  );
+  registerProductTool(
+    server,
+    dependencies,
+    "project_prod_share_link_revoke",
+    "Owner only: revoke the persistent Prod link and active sessions immediately without changing the Prod access mode. Public Prod stays public; protected Prod needs a new link. Replay the same key after uncertainty to receive the first result without revoking a replacement link.",
+    z.object({ project_id: identifier, idempotency_key: idempotencyKey }),
+    (client, input) => {
+      if (!client.revokeProdShareLink) throw new Error("prod_access_unavailable");
+      return client.revokeProdShareLink({
+        projectId: input.project_id,
+        idempotencyKey: input.idempotency_key,
+      });
+    },
+    destructiveAnnotations(),
+  );
+  registerProductTool(
+    server,
+    dependencies,
+    "project_prod_access_create",
+    "Owner only: create a one-hour single-use entry link for the project's default check.omh.st Prod URL. redeem_url redeems the ticket; issuing a new ticket revokes its unused predecessor.",
+    z.object({ project_id: identifier }),
+    (client, input) => {
+      if (!client.createProdAccessTicket) throw new Error("prod_access_unavailable");
+      return client.createProdAccessTicket(input.project_id);
+    },
+    { ...mutationAnnotations(), idempotentHint: false },
+  );
+  registerProductTool(
+    server,
+    dependencies,
+    "project_preview_share_link_get",
+    "Owner only: read Live Preview access mode for dev or prod and ensure the persistent share link when protected. Returns null share_url when public or when no preview is currently open.",
+    z.object({ project_id: identifier, environment: z.enum(["dev", "prod"]) }),
+    (client, input) => {
+      if (!client.ensurePreviewShareLink) throw new Error("preview_access_unavailable");
+      return client.ensurePreviewShareLink({
+        projectId: input.project_id,
+        environment: input.environment,
+      });
+    },
+    mutationAnnotations(),
+  );
+  registerProductTool(
+    server,
+    dependencies,
+    "project_preview_access_mode_set",
+    "Owner only: set whether live preview URLs in dev or prod are public (default) or require a share link or single-use ticket. Setting protected before opening a live preview keeps future previews protected immediately.",
+    z.object({
+      project_id: identifier,
+      environment: z.enum(["dev", "prod"]),
+      mode: z.enum(["protected", "public"]),
+      idempotency_key: idempotencyKey,
+    }),
+    (client, input) => {
+      if (!client.setPreviewAccessMode) throw new Error("preview_access_unavailable");
+      return client.setPreviewAccessMode({
+        projectId: input.project_id,
+        environment: input.environment,
+        mode: input.mode,
+        idempotencyKey: input.idempotency_key,
+      });
+    },
+    destructiveAnnotations(),
+  );
+  registerProductTool(
+    server,
+    dependencies,
+    "project_preview_share_link_rotate",
+    "Owner only: replace the persistent Live Preview link and immediately revoke old links and sessions. Repeat the same key after uncertainty.",
+    z.object({
+      project_id: identifier,
+      environment: z.enum(["dev", "prod"]),
+      idempotency_key: idempotencyKey,
+    }),
+    (client, input) => {
+      if (!client.rotatePreviewShareLink) throw new Error("preview_access_unavailable");
+      return client.rotatePreviewShareLink({
+        projectId: input.project_id,
+        environment: input.environment,
+        idempotencyKey: input.idempotency_key,
+      });
+    },
+    destructiveAnnotations(),
+  );
+  registerProductTool(
+    server,
+    dependencies,
+    "project_preview_share_link_revoke",
+    "Owner only: revoke the persistent Live Preview share link and active sessions immediately without changing the mode. Repeat the same key after uncertainty.",
+    z.object({
+      project_id: identifier,
+      environment: z.enum(["dev", "prod"]),
+      idempotency_key: idempotencyKey,
+    }),
+    (client, input) => {
+      if (!client.revokePreviewShareLink) throw new Error("preview_access_unavailable");
+      return client.revokePreviewShareLink({
+        projectId: input.project_id,
+        environment: input.environment,
+        idempotencyKey: input.idempotency_key,
+      });
+    },
+    destructiveAnnotations(),
+  );
+  registerProductTool(
+    server,
+    dependencies,
+    "project_preview_access_create",
+    "Owner only: create a one-hour single-use entry link for an active Live Preview in dev or prod. Fails with preview_not_open (409) when no preview is open.",
+    z.object({ project_id: identifier, environment: z.enum(["dev", "prod"]) }),
+    (client, input) => {
+      if (!client.createPreviewAccessTicket) throw new Error("preview_access_unavailable");
+      return client.createPreviewAccessTicket({
+        projectId: input.project_id,
+        environment: input.environment,
+      });
+    },
     { ...mutationAnnotations(), idempotentHint: false },
   );
   registerProductTool(

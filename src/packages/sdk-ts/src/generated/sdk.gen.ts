@@ -95,6 +95,10 @@ import type {
   CreateProjectExportDownloadLinkResponses,
   CreateProjectExportErrors,
   CreateProjectExportResponses,
+  CreateProjectPreviewAccessTicketErrors,
+  CreateProjectPreviewAccessTicketResponses,
+  CreateProjectProdAccessTicketErrors,
+  CreateProjectProdAccessTicketResponses,
   CreateProjectRequest,
   CreateProjectResponses,
   CreateSecretInputRequest,
@@ -143,6 +147,10 @@ import type {
   DiscoverConnectionResponses,
   EnsureProjectDevShareLinkErrors,
   EnsureProjectDevShareLinkResponses,
+  EnsureProjectPreviewShareLinkErrors,
+  EnsureProjectPreviewShareLinkResponses,
+  EnsureProjectProdShareLinkErrors,
+  EnsureProjectProdShareLinkResponses,
   ExecuteProjectDatabaseSqlErrors,
   ExecuteProjectDatabaseSqlResponses,
   FeedbackSubmission,
@@ -388,6 +396,10 @@ import type {
   RevokeProjectDatabaseAccessResponses,
   RevokeProjectDevShareLinkErrors,
   RevokeProjectDevShareLinkResponses,
+  RevokeProjectPreviewShareLinkErrors,
+  RevokeProjectPreviewShareLinkResponses,
+  RevokeProjectProdShareLinkErrors,
+  RevokeProjectProdShareLinkResponses,
   RevokeUserApiKeyErrors,
   RevokeUserApiKeyResponses,
   RevokeWorkspaceMailDomainDnsAuthorizationErrors,
@@ -400,8 +412,12 @@ import type {
   RotateManagedMailWebhookSecretResponses,
   RotateProjectDevShareLinkErrors,
   RotateProjectDevShareLinkResponses,
+  RotateProjectPreviewShareLinkErrors,
+  RotateProjectPreviewShareLinkResponses,
   RotateProjectPreviewTokenErrors,
   RotateProjectPreviewTokenResponses,
+  RotateProjectProdShareLinkErrors,
+  RotateProjectProdShareLinkResponses,
   RunMakeActionErrors,
   RunMakeActionResponses,
   RunProjectDatabaseScheduleErrors,
@@ -419,6 +435,10 @@ import type {
   SetProjectNotesResponses,
   SetProjectPoweredByFlagErrors,
   SetProjectPoweredByFlagResponses,
+  SetProjectPreviewAccessModeErrors,
+  SetProjectPreviewAccessModeResponses,
+  SetProjectProdAccessModeErrors,
+  SetProjectProdAccessModeResponses,
   SharedMailDnsAuthorizationRequest,
   StartContainerJobRunErrors,
   StartContainerJobRunResponses,
@@ -5704,6 +5724,504 @@ export const createProjectDevAccessTicket = <ThrowOnError extends boolean = true
       },
     ],
     url: "/v1/projects/{project_id}/dev-access-tickets",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * Revoke the Prod share link and active sessions
+ */
+export const revokeProjectProdShareLink = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    "Idempotency-Key": string;
+    project_id: Ulid;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  RevokeProjectProdShareLinkResponses,
+  RevokeProjectProdShareLinkErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "headers", key: "Idempotency-Key" },
+          { in: "path", key: "project_id" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).delete<
+    RevokeProjectProdShareLinkResponses,
+    RevokeProjectProdShareLinkErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/prod-share-link",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * Get or create the persistent Prod share link
+ *
+ * Owner-only. Ensures and returns the encrypted persistent share link for the project's default Prod URL when protected; returns null share_url when Prod is public.
+ */
+export const ensureProjectProdShareLink = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  EnsureProjectProdShareLinkResponses,
+  EnsureProjectProdShareLinkErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).post<
+    EnsureProjectProdShareLinkResponses,
+    EnsureProjectProdShareLinkErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/prod-share-link",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * Rotate the persistent Prod share link
+ */
+export const rotateProjectProdShareLink = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    "Idempotency-Key": string;
+    project_id: Ulid;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  RotateProjectProdShareLinkResponses,
+  RotateProjectProdShareLinkErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "headers", key: "Idempotency-Key" },
+          { in: "path", key: "project_id" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).post<
+    RotateProjectProdShareLinkResponses,
+    RotateProjectProdShareLinkErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/prod-share-link:rotate",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * Select public or protected Prod default URL access
+ */
+export const setProjectProdAccessMode = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    "Idempotency-Key": string;
+    project_id: Ulid;
+    setDevAccessModeRequest: SetDevAccessModeRequest;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  SetProjectProdAccessModeResponses,
+  SetProjectProdAccessModeErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "headers", key: "Idempotency-Key" },
+          { in: "path", key: "project_id" },
+          { key: "setDevAccessModeRequest", map: "body" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).put<
+    SetProjectProdAccessModeResponses,
+    SetProjectProdAccessModeErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/prod-access-mode",
+    ...options,
+    ...params,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+      ...params.headers,
+    },
+  });
+};
+
+/**
+ * Create a single-use Prod access ticket
+ */
+export const createProjectProdAccessTicket = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  CreateProjectProdAccessTicketResponses,
+  CreateProjectProdAccessTicketErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).post<
+    CreateProjectProdAccessTicketResponses,
+    CreateProjectProdAccessTicketErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/prod-access-tickets",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * Revoke the Live Preview share link and active sessions
+ */
+export const revokeProjectPreviewShareLink = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    "Idempotency-Key": string;
+    project_id: Ulid;
+    environment: "dev" | "prod";
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  RevokeProjectPreviewShareLinkResponses,
+  RevokeProjectPreviewShareLinkErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "headers", key: "Idempotency-Key" },
+          { in: "path", key: "project_id" },
+          { in: "query", key: "environment" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).delete<
+    RevokeProjectPreviewShareLinkResponses,
+    RevokeProjectPreviewShareLinkErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/preview/share-link",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * Get or create the persistent Live Preview share link
+ */
+export const ensureProjectPreviewShareLink = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    environment: "dev" | "prod";
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  EnsureProjectPreviewShareLinkResponses,
+  EnsureProjectPreviewShareLinkErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { in: "query", key: "environment" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).post<
+    EnsureProjectPreviewShareLinkResponses,
+    EnsureProjectPreviewShareLinkErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/preview/share-link",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * Rotate the persistent Live Preview share link
+ */
+export const rotateProjectPreviewShareLink = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    "Idempotency-Key": string;
+    project_id: Ulid;
+    environment: "dev" | "prod";
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  RotateProjectPreviewShareLinkResponses,
+  RotateProjectPreviewShareLinkErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "headers", key: "Idempotency-Key" },
+          { in: "path", key: "project_id" },
+          { in: "query", key: "environment" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).post<
+    RotateProjectPreviewShareLinkResponses,
+    RotateProjectPreviewShareLinkErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/preview/share-link:rotate",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * Select public or protected Live Preview access
+ */
+export const setProjectPreviewAccessMode = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    "Idempotency-Key": string;
+    project_id: Ulid;
+    environment: "dev" | "prod";
+    setDevAccessModeRequest: SetDevAccessModeRequest;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  SetProjectPreviewAccessModeResponses,
+  SetProjectPreviewAccessModeErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "headers", key: "Idempotency-Key" },
+          { in: "path", key: "project_id" },
+          { in: "query", key: "environment" },
+          { key: "setDevAccessModeRequest", map: "body" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).put<
+    SetProjectPreviewAccessModeResponses,
+    SetProjectPreviewAccessModeErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/preview/access-mode",
+    ...options,
+    ...params,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+      ...params.headers,
+    },
+  });
+};
+
+/**
+ * Create a single-use Live Preview access ticket
+ */
+export const createProjectPreviewAccessTicket = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    environment: "dev" | "prod";
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  CreateProjectPreviewAccessTicketResponses,
+  CreateProjectPreviewAccessTicketErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { in: "query", key: "environment" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).post<
+    CreateProjectPreviewAccessTicketResponses,
+    CreateProjectPreviewAccessTicketErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/preview/access-tickets",
     ...options,
     ...params,
   });

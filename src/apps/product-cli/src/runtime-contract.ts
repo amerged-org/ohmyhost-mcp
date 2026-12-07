@@ -140,6 +140,11 @@ export interface PublicDevAccessTicket {
   readonly expires_at: string;
 }
 
+export interface PublicPreviewAccessTicket extends PublicDevAccessTicket {
+  readonly environment: "dev" | "prod";
+  readonly preview_id: string;
+}
+
 export interface PublicProjectDatabaseQuery {
   readonly environment: "dev" | "prod";
   readonly rows: readonly Readonly<Record<string, unknown>>[];
@@ -554,6 +559,10 @@ export interface PublicDevAccessState {
   readonly share_url: string | null;
 }
 
+export interface PublicPreviewAccessState extends PublicDevAccessState {
+  readonly environment: "dev" | "prod";
+}
+
 export const parseDevAccessState = (value: unknown): PublicDevAccessState => {
   const input = exactRecord(value, ["project_id", "mode", "share_url"]);
   if (
@@ -568,6 +577,39 @@ export const parseDevAccessState = (value: unknown): PublicDevAccessState => {
   )
     throw new ResponseContractError();
   return input as unknown as PublicDevAccessState;
+};
+
+export const parseProdAccessState = (value: unknown): PublicDevAccessState => {
+  const input = exactRecord(value, ["project_id", "mode", "share_url"]);
+  if (
+    !isUlid(input["project_id"]) ||
+    (input["mode"] !== "protected" && input["mode"] !== "public") ||
+    (input["mode"] === "public" && input["share_url"] !== null) ||
+    (input["share_url"] !== null &&
+      (typeof input["share_url"] !== "string" ||
+        !/^https:\/\/(?!dev-)[a-z0-9]+(?:-[a-z0-9]+){0,4}\.(?:dev\.)?check\.omh\.st\/\.ohmyhost\/prod-access\/redeem\?stage=prod&ticket=[A-Za-z0-9_-]{43}$/u.test(
+          input["share_url"],
+        )))
+  )
+    throw new ResponseContractError();
+  return input as unknown as PublicDevAccessState;
+};
+
+export const parsePreviewAccessState = (value: unknown): PublicPreviewAccessState => {
+  const input = exactRecord(value, ["project_id", "environment", "mode", "share_url"]);
+  if (
+    !isUlid(input["project_id"]) ||
+    (input["environment"] !== "dev" && input["environment"] !== "prod") ||
+    (input["mode"] !== "protected" && input["mode"] !== "public") ||
+    (input["mode"] === "public" && input["share_url"] !== null) ||
+    (input["share_url"] !== null &&
+      (typeof input["share_url"] !== "string" ||
+        !/^https:\/\/[a-z2-7]{51}[aq]\.preview(?:\.dev)?\.omh\.st\/\.ohmyhost\/preview-access\/redeem\?ticket=[A-Za-z0-9_-]{43}$/u.test(
+          input["share_url"],
+        )))
+  )
+    throw new ResponseContractError();
+  return input as unknown as PublicPreviewAccessState;
 };
 
 export interface PublicPoweredByFlag {
@@ -630,6 +672,68 @@ export const parseDevAccessTicket = (value: unknown): PublicDevAccessTicket => {
     throw new ResponseContractError();
   }
   return input as unknown as PublicDevAccessTicket;
+};
+
+export const parseProdAccessTicket = (value: unknown): PublicDevAccessTicket => {
+  const input = exactRecord(value, [
+    "ticket_id",
+    "project_id",
+    "environment_id",
+    "origin",
+    "redeem_url",
+    "expires_at",
+  ]);
+  const origin = input["origin"];
+  const redeemUrl = input["redeem_url"];
+  if (
+    !isUlid(input["ticket_id"]) ||
+    !isUlid(input["project_id"]) ||
+    !isUlid(input["environment_id"]) ||
+    typeof origin !== "string" ||
+    !/^https:\/\/(?!dev-)[a-z0-9]+(?:-[a-z0-9]+){0,4}\.(?:dev\.)?check\.omh\.st$/u.test(origin) ||
+    typeof redeemUrl !== "string" ||
+    !/^https:\/\/(?!dev-)[a-z0-9]+(?:-[a-z0-9]+){0,4}\.(?:dev\.)?check\.omh\.st\/\.ohmyhost\/prod-access\/redeem\?stage=prod&ticket=[A-Za-z0-9_-]{43}$/u.test(
+      redeemUrl,
+    ) ||
+    new URL(redeemUrl).origin !== origin ||
+    !isIsoInstant(input["expires_at"])
+  ) {
+    throw new ResponseContractError();
+  }
+  return input as unknown as PublicDevAccessTicket;
+};
+
+export const parsePreviewAccessTicket = (value: unknown): PublicPreviewAccessTicket => {
+  const input = exactRecord(value, [
+    "ticket_id",
+    "project_id",
+    "environment_id",
+    "environment",
+    "preview_id",
+    "origin",
+    "redeem_url",
+    "expires_at",
+  ]);
+  const origin = input["origin"];
+  const redeemUrl = input["redeem_url"];
+  if (
+    !isUlid(input["ticket_id"]) ||
+    !isUlid(input["project_id"]) ||
+    !isUlid(input["environment_id"]) ||
+    (input["environment"] !== "dev" && input["environment"] !== "prod") ||
+    !isUlid(input["preview_id"]) ||
+    typeof origin !== "string" ||
+    !/^https:\/\/[a-z2-7]{51}[aq]\.preview(?:\.dev)?\.omh\.st$/u.test(origin) ||
+    typeof redeemUrl !== "string" ||
+    !/^https:\/\/[a-z2-7]{51}[aq]\.preview(?:\.dev)?\.omh\.st\/\.ohmyhost\/preview-access\/redeem\?ticket=[A-Za-z0-9_-]{43}$/u.test(
+      redeemUrl,
+    ) ||
+    new URL(redeemUrl).origin !== origin ||
+    !isIsoInstant(input["expires_at"])
+  ) {
+    throw new ResponseContractError();
+  }
+  return input as unknown as PublicPreviewAccessTicket;
 };
 
 export const parseOrganization = (

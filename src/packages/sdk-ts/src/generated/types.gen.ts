@@ -2016,6 +2016,45 @@ export type DevAccessTicket = {
   expires_at: string;
 };
 
+export type ProdAccessState = {
+  project_id: Ulid;
+  mode: "protected" | "public";
+  /**
+   * Owner-only persistent bearer link in protected mode; null when public or revoked.
+   */
+  share_url: string | null;
+};
+
+export type ProdAccessTicket = {
+  ticket_id: Ulid;
+  project_id: Ulid;
+  environment_id: Ulid;
+  origin: string;
+  redeem_url: string;
+  expires_at: string;
+};
+
+export type PreviewAccessState = {
+  project_id: Ulid;
+  environment: "dev" | "prod";
+  mode: "protected" | "public";
+  /**
+   * Owner-only persistent bearer link in protected mode while preview is open; null otherwise.
+   */
+  share_url: string | null;
+};
+
+export type PreviewAccessTicket = {
+  ticket_id: Ulid;
+  project_id: Ulid;
+  environment_id: Ulid;
+  environment: "dev" | "prod";
+  preview_id: Ulid;
+  origin: string;
+  redeem_url: string;
+  expires_at: string;
+};
+
 export type PlanDeploymentRequest = {
   commit_sha: GitCommitSha;
   /**
@@ -2577,6 +2616,7 @@ export type ProblemDetails = {
     | "cutover_pending"
     | "project_operation_in_progress"
     | "native_user_conflict"
+    | "preview_not_open"
     | "project_domains_conflict";
   request_id: string;
   retryable: boolean;
@@ -9599,6 +9639,607 @@ export type CreateProjectDevAccessTicketResponses = {
 
 export type CreateProjectDevAccessTicketResponse =
   CreateProjectDevAccessTicketResponses[keyof CreateProjectDevAccessTicketResponses];
+
+export type RevokeProjectProdShareLinkData = {
+  body?: never;
+  headers: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+    /**
+     * Identifies one mutation and its canonical request payload.
+     */
+    "Idempotency-Key": string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/prod-share-link";
+};
+
+export type RevokeProjectProdShareLinkErrors = {
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  409: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type RevokeProjectProdShareLinkError =
+  RevokeProjectProdShareLinkErrors[keyof RevokeProjectProdShareLinkErrors];
+
+export type RevokeProjectProdShareLinkResponses = {
+  /**
+   * Prod share link revoked.
+   */
+  200: ProdAccessState;
+};
+
+export type RevokeProjectProdShareLinkResponse =
+  RevokeProjectProdShareLinkResponses[keyof RevokeProjectProdShareLinkResponses];
+
+export type EnsureProjectProdShareLinkData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/prod-share-link";
+};
+
+export type EnsureProjectProdShareLinkErrors = {
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type EnsureProjectProdShareLinkError =
+  EnsureProjectProdShareLinkErrors[keyof EnsureProjectProdShareLinkErrors];
+
+export type EnsureProjectProdShareLinkResponses = {
+  /**
+   * Current Prod access mode and owner-only share link.
+   */
+  200: ProdAccessState;
+};
+
+export type EnsureProjectProdShareLinkResponse =
+  EnsureProjectProdShareLinkResponses[keyof EnsureProjectProdShareLinkResponses];
+
+export type RotateProjectProdShareLinkData = {
+  body?: never;
+  headers: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+    /**
+     * Identifies one mutation and its canonical request payload.
+     */
+    "Idempotency-Key": string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/prod-share-link:rotate";
+};
+
+export type RotateProjectProdShareLinkErrors = {
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  409: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type RotateProjectProdShareLinkError =
+  RotateProjectProdShareLinkErrors[keyof RotateProjectProdShareLinkErrors];
+
+export type RotateProjectProdShareLinkResponses = {
+  /**
+   * New Prod share link.
+   */
+  200: ProdAccessState;
+};
+
+export type RotateProjectProdShareLinkResponse =
+  RotateProjectProdShareLinkResponses[keyof RotateProjectProdShareLinkResponses];
+
+export type SetProjectProdAccessModeData = {
+  body: SetDevAccessModeRequest;
+  headers: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+    /**
+     * Identifies one mutation and its canonical request payload.
+     */
+    "Idempotency-Key": string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/prod-access-mode";
+};
+
+export type SetProjectProdAccessModeErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  409: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type SetProjectProdAccessModeError =
+  SetProjectProdAccessModeErrors[keyof SetProjectProdAccessModeErrors];
+
+export type SetProjectProdAccessModeResponses = {
+  /**
+   * Updated Prod access mode and share link state.
+   */
+  200: ProdAccessState;
+};
+
+export type SetProjectProdAccessModeResponse =
+  SetProjectProdAccessModeResponses[keyof SetProjectProdAccessModeResponses];
+
+export type CreateProjectProdAccessTicketData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/prod-access-tickets";
+};
+
+export type CreateProjectProdAccessTicketErrors = {
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type CreateProjectProdAccessTicketError =
+  CreateProjectProdAccessTicketErrors[keyof CreateProjectProdAccessTicketErrors];
+
+export type CreateProjectProdAccessTicketResponses = {
+  /**
+   * A single-use Prod access URL returned once.
+   */
+  201: ProdAccessTicket;
+};
+
+export type CreateProjectProdAccessTicketResponse =
+  CreateProjectProdAccessTicketResponses[keyof CreateProjectProdAccessTicketResponses];
+
+export type RevokeProjectPreviewShareLinkData = {
+  body?: never;
+  headers: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+    /**
+     * Identifies one mutation and its canonical request payload.
+     */
+    "Idempotency-Key": string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+  };
+  query: {
+    /**
+     * The concrete project environment to preview.
+     */
+    environment: "dev" | "prod";
+  };
+  url: "/v1/projects/{project_id}/preview/share-link";
+};
+
+export type RevokeProjectPreviewShareLinkErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  409: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type RevokeProjectPreviewShareLinkError =
+  RevokeProjectPreviewShareLinkErrors[keyof RevokeProjectPreviewShareLinkErrors];
+
+export type RevokeProjectPreviewShareLinkResponses = {
+  /**
+   * Live Preview share link revoked.
+   */
+  200: PreviewAccessState;
+};
+
+export type RevokeProjectPreviewShareLinkResponse =
+  RevokeProjectPreviewShareLinkResponses[keyof RevokeProjectPreviewShareLinkResponses];
+
+export type EnsureProjectPreviewShareLinkData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+  };
+  query: {
+    /**
+     * The concrete project environment to preview.
+     */
+    environment: "dev" | "prod";
+  };
+  url: "/v1/projects/{project_id}/preview/share-link";
+};
+
+export type EnsureProjectPreviewShareLinkErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type EnsureProjectPreviewShareLinkError =
+  EnsureProjectPreviewShareLinkErrors[keyof EnsureProjectPreviewShareLinkErrors];
+
+export type EnsureProjectPreviewShareLinkResponses = {
+  /**
+   * Current Live Preview access mode and share link state.
+   */
+  200: PreviewAccessState;
+};
+
+export type EnsureProjectPreviewShareLinkResponse =
+  EnsureProjectPreviewShareLinkResponses[keyof EnsureProjectPreviewShareLinkResponses];
+
+export type RotateProjectPreviewShareLinkData = {
+  body?: never;
+  headers: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+    /**
+     * Identifies one mutation and its canonical request payload.
+     */
+    "Idempotency-Key": string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+  };
+  query: {
+    /**
+     * The concrete project environment to preview.
+     */
+    environment: "dev" | "prod";
+  };
+  url: "/v1/projects/{project_id}/preview/share-link:rotate";
+};
+
+export type RotateProjectPreviewShareLinkErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  409: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type RotateProjectPreviewShareLinkError =
+  RotateProjectPreviewShareLinkErrors[keyof RotateProjectPreviewShareLinkErrors];
+
+export type RotateProjectPreviewShareLinkResponses = {
+  /**
+   * New Live Preview share link.
+   */
+  200: PreviewAccessState;
+};
+
+export type RotateProjectPreviewShareLinkResponse =
+  RotateProjectPreviewShareLinkResponses[keyof RotateProjectPreviewShareLinkResponses];
+
+export type SetProjectPreviewAccessModeData = {
+  body: SetDevAccessModeRequest;
+  headers: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+    /**
+     * Identifies one mutation and its canonical request payload.
+     */
+    "Idempotency-Key": string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+  };
+  query: {
+    /**
+     * The concrete project environment to preview.
+     */
+    environment: "dev" | "prod";
+  };
+  url: "/v1/projects/{project_id}/preview/access-mode";
+};
+
+export type SetProjectPreviewAccessModeErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  409: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type SetProjectPreviewAccessModeError =
+  SetProjectPreviewAccessModeErrors[keyof SetProjectPreviewAccessModeErrors];
+
+export type SetProjectPreviewAccessModeResponses = {
+  /**
+   * Updated Live Preview access mode and share link state.
+   */
+  200: PreviewAccessState;
+};
+
+export type SetProjectPreviewAccessModeResponse =
+  SetProjectPreviewAccessModeResponses[keyof SetProjectPreviewAccessModeResponses];
+
+export type CreateProjectPreviewAccessTicketData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+  };
+  query: {
+    /**
+     * The concrete project environment to preview.
+     */
+    environment: "dev" | "prod";
+  };
+  url: "/v1/projects/{project_id}/preview/access-tickets";
+};
+
+export type CreateProjectPreviewAccessTicketErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  409: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type CreateProjectPreviewAccessTicketError =
+  CreateProjectPreviewAccessTicketErrors[keyof CreateProjectPreviewAccessTicketErrors];
+
+export type CreateProjectPreviewAccessTicketResponses = {
+  /**
+   * A single-use Live Preview access URL returned once.
+   */
+  201: PreviewAccessTicket;
+};
+
+export type CreateProjectPreviewAccessTicketResponse =
+  CreateProjectPreviewAccessTicketResponses[keyof CreateProjectPreviewAccessTicketResponses];
 
 export type PlanProjectDeletionData = {
   body?: never;

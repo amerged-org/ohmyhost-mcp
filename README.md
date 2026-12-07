@@ -1,10 +1,10 @@
-<!-- Generated from the npm registry tarball of @amerged/ohmyhost-mcp@0.1.101; the next release replaces any edit. -->
+<!-- Generated from the npm registry tarball of @amerged/ohmyhost-mcp@0.1.102; the next release replaces any edit. -->
 
 # ohmyho.st MCP server
 
 Use [ohmyho.st](https://ohmyho.st) from your coding agent to preview and deploy apps from local files or GitHub, manage Postgres, email, domains and budgets, and contact support. Codex, Claude Code, Cursor, Hermes and OpenClaw can run the local server over stdio. Clients that support remote MCP can connect to the [hosted endpoint](https://app.ohmyho.st/mcp) with OAuth.
 
-Version 0.1.101 · [npm](https://www.npmjs.com/package/@amerged/ohmyhost-mcp) · Node.js 22 or newer · [release.json](release.json)
+Version 0.1.102 · [npm](https://www.npmjs.com/package/@amerged/ohmyhost-mcp) · Node.js 22 or newer · [release.json](release.json)
 
 This repository mirrors the source published in the npm package `@amerged/ohmyhost-mcp`. Every release replaces it from the registry tarball, so pull requests are not merged here; report a problem through your agent (see Support below).
 
@@ -180,6 +180,16 @@ Keep tokens out of shared or committed MCP configuration; the public configurati
 - `project_handle_check`: Check whether a project address is available.
 - `project_handle_set`: Move a project to an address the customer chose, after confirming it is available.
 - `project_notes_set`: Save shared project notes up to 250 lines or 16,384 UTF-8 bytes.
+- `project_preview_access_create`: Owner only: create a one-hour single-use entry link for an active Live Preview in dev or prod.
+- `project_preview_access_mode_set`: Owner only: set whether live preview URLs in dev or prod are public (default) or require a share link or single-use ticket.
+- `project_preview_share_link_get`: Owner only: read Live Preview access mode for dev or prod and ensure the persistent share link when protected.
+- `project_preview_share_link_revoke`: Owner only: revoke the persistent Live Preview share link and active sessions immediately without changing the mode.
+- `project_preview_share_link_rotate`: Owner only: replace the persistent Live Preview link and immediately revoke old links and sessions.
+- `project_prod_access_create`: Owner only: create a one-hour single-use entry link for the project's default check.omh.st Prod URL.
+- `project_prod_access_mode_set`: Owner only: set whether the project's default check.omh.st Prod URL is public (default) or requires a share link or single-use ticket.
+- `project_prod_share_link_get`: Owner only: read Prod access mode and ensure the persistent share link for the project's default check.omh.st URL.
+- `project_prod_share_link_revoke`: Owner only: revoke the persistent Prod link and active sessions immediately without changing the Prod access mode.
+- `project_prod_share_link_rotate`: Owner only: replace the persistent Prod link and immediately revoke old links and sessions.
 - `project_status`: Get the project's source, existing environment IDs, deployment URLs, custom production domains, Dev access mode, latest operation and cleanup status.
 - `projects_list`: List visible projects and return first-app guidance when the workspace is empty.
 - `promotion_execute`: Execute an explicitly confirmed Dev-to-Prod promotion using the unchanged plan guards.
@@ -228,7 +238,7 @@ The full descriptions and input schemas are in the [tool catalog](https://ohmyho
 
 ## What is here
 
-`src/` holds the TypeScript and JavaScript source of the server and the client code it bundles: `apps/mcp`, the command-line client `apps/product-cli`, the generated REST client `packages/sdk-ts`, `packages/contracts`, `packages/workos-auth-contracts` and the Skills in `packages/agent-skills`, and the loopback PostgreSQL transport `packages/postgres-bridge` with its own `LICENSE` and `NOTICE`. `package.json`, `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES.md` are the package's own. The built `dist/` bundle and the package README are not copied; `release.json` lists their SHA-256 digests, so this repository plus those files is the published tarball. `npm view @amerged/ohmyhost-mcp@0.1.101 dist.integrity` equals `npm.integrity` in `release.json`.
+`src/` holds the TypeScript and JavaScript source of the server and the client code it bundles: `apps/mcp`, the command-line client `apps/product-cli`, the generated REST client `packages/sdk-ts`, `packages/contracts`, `packages/workos-auth-contracts` and the Skills in `packages/agent-skills`, and the loopback PostgreSQL transport `packages/postgres-bridge` with its own `LICENSE` and `NOTICE`. `package.json`, `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES.md` are the package's own. The built `dist/` bundle and the package README are not copied; `release.json` lists their SHA-256 digests, so this repository plus those files is the published tarball. `npm view @amerged/ohmyhost-mcp@0.1.102 dist.integrity` equals `npm.integrity` in `release.json`.
 
 ## Licence
 

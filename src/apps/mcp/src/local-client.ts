@@ -64,10 +64,20 @@ import {
   createProjectDevAccessTicket,
   ensureProjectDevShareLink,
   setProjectDevAccessMode,
-  getProjectPoweredByFlag,
-  setProjectPoweredByFlag,
   rotateProjectDevShareLink,
   revokeProjectDevShareLink,
+  createProjectProdAccessTicket,
+  ensureProjectProdShareLink,
+  setProjectProdAccessMode,
+  rotateProjectProdShareLink,
+  revokeProjectProdShareLink,
+  createProjectPreviewAccessTicket,
+  ensureProjectPreviewShareLink,
+  setProjectPreviewAccessMode,
+  rotateProjectPreviewShareLink,
+  revokeProjectPreviewShareLink,
+  getProjectPoweredByFlag,
+  setProjectPoweredByFlag,
   getProjectPreview,
   openProjectPreview,
   stopProjectPreview,
@@ -169,6 +179,10 @@ import {
   streamOperationEvents,
   type DevAccessTicket,
   type DevAccessState,
+  type ProdAccessTicket,
+  type ProdAccessState,
+  type PreviewAccessTicket,
+  type PreviewAccessState,
   type PoweredByFlag,
   type OrganizationReferral,
   type CloudflareDnsAuthorization,
@@ -195,6 +209,10 @@ import {
   ProductApiAuthenticationError,
   parseDevAccessTicket,
   parseDevAccessState,
+  parseProdAccessTicket,
+  parseProdAccessState,
+  parsePreviewAccessTicket,
+  parsePreviewAccessState,
   parsePoweredByFlag,
   parseOrganizationReferral,
   parseCloudflareDnsAuthorization,
@@ -847,6 +865,136 @@ export class GeneratedSdkLocalMcpClient implements LocalMcpProductClient {
       await createProjectDevAccessTicket({ project_id: projectId }, { client: this.#client }),
     );
     if (ticket.project_id !== projectId) throw new TypeError("Unexpected Dev access project");
+    return ticket;
+  }
+  public async ensureProdShareLink(projectId: string): Promise<ProdAccessState> {
+    const result = parseProdAccessState(
+      await ensureProjectProdShareLink({ project_id: projectId }, { client: this.#client }),
+    );
+    if (result.project_id !== projectId) throw new TypeError("Unexpected Prod share project");
+    return result;
+  }
+  public async setProdAccessMode(input: {
+    projectId: string;
+    mode: "protected" | "public";
+    idempotencyKey: string;
+  }): Promise<ProdAccessState> {
+    return parseProdAccessState(
+      await setProjectProdAccessMode(
+        {
+          project_id: input.projectId,
+          "Idempotency-Key": input.idempotencyKey,
+          setDevAccessModeRequest: { mode: input.mode },
+        },
+        { client: this.#client },
+      ),
+    );
+  }
+  public async rotateProdShareLink(input: {
+    projectId: string;
+    idempotencyKey: string;
+  }): Promise<ProdAccessState> {
+    return parseProdAccessState(
+      await rotateProjectProdShareLink(
+        { project_id: input.projectId, "Idempotency-Key": input.idempotencyKey },
+        { client: this.#client },
+      ),
+    );
+  }
+  public async revokeProdShareLink(input: {
+    projectId: string;
+    idempotencyKey: string;
+  }): Promise<ProdAccessState> {
+    return parseProdAccessState(
+      await revokeProjectProdShareLink(
+        { project_id: input.projectId, "Idempotency-Key": input.idempotencyKey },
+        { client: this.#client },
+      ),
+    );
+  }
+  public async createProdAccessTicket(projectId: string): Promise<ProdAccessTicket> {
+    const ticket = parseProdAccessTicket(
+      await createProjectProdAccessTicket({ project_id: projectId }, { client: this.#client }),
+    );
+    if (ticket.project_id !== projectId) throw new TypeError("Unexpected Prod access project");
+    return ticket;
+  }
+  public async ensurePreviewShareLink(input: {
+    projectId: string;
+    environment: "dev" | "prod";
+  }): Promise<PreviewAccessState> {
+    const result = parsePreviewAccessState(
+      await ensureProjectPreviewShareLink(
+        { project_id: input.projectId, environment: input.environment },
+        { client: this.#client },
+      ),
+    );
+    if (result.project_id !== input.projectId)
+      throw new TypeError("Unexpected Preview share project");
+    return result;
+  }
+  public async setPreviewAccessMode(input: {
+    projectId: string;
+    environment: "dev" | "prod";
+    mode: "protected" | "public";
+    idempotencyKey: string;
+  }): Promise<PreviewAccessState> {
+    return parsePreviewAccessState(
+      await setProjectPreviewAccessMode(
+        {
+          project_id: input.projectId,
+          environment: input.environment,
+          "Idempotency-Key": input.idempotencyKey,
+          setDevAccessModeRequest: { mode: input.mode },
+        },
+        { client: this.#client },
+      ),
+    );
+  }
+  public async rotatePreviewShareLink(input: {
+    projectId: string;
+    environment: "dev" | "prod";
+    idempotencyKey: string;
+  }): Promise<PreviewAccessState> {
+    return parsePreviewAccessState(
+      await rotateProjectPreviewShareLink(
+        {
+          project_id: input.projectId,
+          environment: input.environment,
+          "Idempotency-Key": input.idempotencyKey,
+        },
+        { client: this.#client },
+      ),
+    );
+  }
+  public async revokePreviewShareLink(input: {
+    projectId: string;
+    environment: "dev" | "prod";
+    idempotencyKey: string;
+  }): Promise<PreviewAccessState> {
+    return parsePreviewAccessState(
+      await revokeProjectPreviewShareLink(
+        {
+          project_id: input.projectId,
+          environment: input.environment,
+          "Idempotency-Key": input.idempotencyKey,
+        },
+        { client: this.#client },
+      ),
+    );
+  }
+  public async createPreviewAccessTicket(input: {
+    projectId: string;
+    environment: "dev" | "prod";
+  }): Promise<PreviewAccessTicket> {
+    const ticket = parsePreviewAccessTicket(
+      await createProjectPreviewAccessTicket(
+        { project_id: input.projectId, environment: input.environment },
+        { client: this.#client },
+      ),
+    );
+    if (ticket.project_id !== input.projectId)
+      throw new TypeError("Unexpected Preview access project");
     return ticket;
   }
   public async authorizeCloudflareDns(

@@ -156,13 +156,23 @@ import {
   createCloudflareDnsAuthorization,
   createProjectDevAccessTicket,
   ensureProjectDevShareLink,
+  rotateProjectDevShareLink,
+  revokeProjectDevShareLink,
+  setProjectDevAccessMode,
+  createProjectProdAccessTicket,
+  ensureProjectProdShareLink,
+  rotateProjectProdShareLink,
+  revokeProjectProdShareLink,
+  setProjectProdAccessMode,
+  createProjectPreviewAccessTicket,
+  ensureProjectPreviewShareLink,
+  rotateProjectPreviewShareLink,
+  revokeProjectPreviewShareLink,
+  setProjectPreviewAccessMode,
   getProjectPreview,
   openProjectPreview,
   stopProjectPreview,
   rotateProjectPreviewToken,
-  rotateProjectDevShareLink,
-  revokeProjectDevShareLink,
-  setProjectDevAccessMode,
   getProjectPoweredByFlag,
   setProjectPoweredByFlag,
   createDeployment,
@@ -259,6 +269,10 @@ import {
   type ProviderReconciliationAttempt,
   type CurrentIdentity,
   type DevAccessTicket,
+  type ProdAccessState,
+  type ProdAccessTicket,
+  type PreviewAccessState,
+  type PreviewAccessTicket,
   type ProjectPage,
   type ProjectHandleAvailability,
   type ProjectStatus,
@@ -640,6 +654,39 @@ export interface ProductApi {
     mode: "protected" | "public",
     idempotencyKey: string,
   ): Promise<import("@ohmyhost/sdk-ts").DevAccessState>;
+  createProdAccessTicket?(projectId: string): Promise<ProdAccessTicket>;
+  ensureProdShareLink?(projectId: string): Promise<ProdAccessState>;
+  rotateProdShareLink?(projectId: string, idempotencyKey: string): Promise<ProdAccessState>;
+  revokeProdShareLink?(projectId: string, idempotencyKey: string): Promise<ProdAccessState>;
+  setProdAccessMode?(
+    projectId: string,
+    mode: "protected" | "public",
+    idempotencyKey: string,
+  ): Promise<ProdAccessState>;
+  createPreviewAccessTicket?(
+    projectId: string,
+    environment: "dev" | "prod",
+  ): Promise<PreviewAccessTicket>;
+  ensurePreviewShareLink?(
+    projectId: string,
+    environment: "dev" | "prod",
+  ): Promise<PreviewAccessState>;
+  rotatePreviewShareLink?(
+    projectId: string,
+    environment: "dev" | "prod",
+    idempotencyKey: string,
+  ): Promise<PreviewAccessState>;
+  revokePreviewShareLink?(
+    projectId: string,
+    environment: "dev" | "prod",
+    idempotencyKey: string,
+  ): Promise<PreviewAccessState>;
+  setPreviewAccessMode?(
+    projectId: string,
+    environment: "dev" | "prod",
+    mode: "protected" | "public",
+    idempotencyKey: string,
+  ): Promise<PreviewAccessState>;
   getPoweredByFlag(projectId: string): Promise<import("@ohmyhost/sdk-ts").PoweredByFlag>;
   setPoweredByFlag(
     projectId: string,
@@ -1868,6 +1915,98 @@ export class GeneratedSdkProductApi implements ProductApi {
   }
   public async createDevAccessTicket(projectId: string): Promise<DevAccessTicket> {
     return createProjectDevAccessTicket({ project_id: projectId }, { client: this.#client });
+  }
+  public async ensureProdShareLink(projectId: string): Promise<ProdAccessState> {
+    return ensureProjectProdShareLink({ project_id: projectId }, { client: this.#client });
+  }
+  public async rotateProdShareLink(
+    projectId: string,
+    idempotencyKey: string,
+  ): Promise<ProdAccessState> {
+    return rotateProjectProdShareLink(
+      { project_id: projectId, "Idempotency-Key": idempotencyKey },
+      { client: this.#client },
+    );
+  }
+  public async revokeProdShareLink(
+    projectId: string,
+    idempotencyKey: string,
+  ): Promise<ProdAccessState> {
+    return revokeProjectProdShareLink(
+      { project_id: projectId, "Idempotency-Key": idempotencyKey },
+      { client: this.#client },
+    );
+  }
+  public async setProdAccessMode(
+    projectId: string,
+    mode: "protected" | "public",
+    idempotencyKey: string,
+  ): Promise<ProdAccessState> {
+    return setProjectProdAccessMode(
+      {
+        project_id: projectId,
+        "Idempotency-Key": idempotencyKey,
+        setDevAccessModeRequest: { mode },
+      },
+      { client: this.#client },
+    );
+  }
+  public async createProdAccessTicket(projectId: string): Promise<ProdAccessTicket> {
+    return createProjectProdAccessTicket({ project_id: projectId }, { client: this.#client });
+  }
+  public async ensurePreviewShareLink(
+    projectId: string,
+    environment: "dev" | "prod",
+  ): Promise<PreviewAccessState> {
+    return ensureProjectPreviewShareLink(
+      { project_id: projectId, environment },
+      { client: this.#client },
+    );
+  }
+  public async rotatePreviewShareLink(
+    projectId: string,
+    environment: "dev" | "prod",
+    idempotencyKey: string,
+  ): Promise<PreviewAccessState> {
+    return rotateProjectPreviewShareLink(
+      { project_id: projectId, environment, "Idempotency-Key": idempotencyKey },
+      { client: this.#client },
+    );
+  }
+  public async revokePreviewShareLink(
+    projectId: string,
+    environment: "dev" | "prod",
+    idempotencyKey: string,
+  ): Promise<PreviewAccessState> {
+    return revokeProjectPreviewShareLink(
+      { project_id: projectId, environment, "Idempotency-Key": idempotencyKey },
+      { client: this.#client },
+    );
+  }
+  public async setPreviewAccessMode(
+    projectId: string,
+    environment: "dev" | "prod",
+    mode: "protected" | "public",
+    idempotencyKey: string,
+  ): Promise<PreviewAccessState> {
+    return setProjectPreviewAccessMode(
+      {
+        project_id: projectId,
+        environment,
+        "Idempotency-Key": idempotencyKey,
+        setDevAccessModeRequest: { mode },
+      },
+      { client: this.#client },
+    );
+  }
+  public async createPreviewAccessTicket(
+    projectId: string,
+    environment: "dev" | "prod",
+  ): Promise<PreviewAccessTicket> {
+    return createProjectPreviewAccessTicket(
+      { project_id: projectId, environment },
+      { client: this.#client },
+    );
   }
 
   public async submitFeedback(input: {

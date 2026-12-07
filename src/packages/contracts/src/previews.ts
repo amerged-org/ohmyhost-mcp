@@ -379,6 +379,11 @@ export interface ProductApiPreviewRuntime {
     readonly organizationId: string;
     readonly projectId: string;
   }): Promise<readonly { readonly previewId: string; readonly sequence: number }[]>;
+  listEnvironmentActivePreviews?(input: {
+    readonly organizationId: string;
+    readonly projectId: string;
+    readonly environmentId: string;
+  }): Promise<readonly string[]>;
   /** What the environment's database holds, for the preview's `data`; read only after `get` authorized the scope. */
   readDatabaseState(input: {
     readonly organizationId: string;

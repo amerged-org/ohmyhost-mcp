@@ -17,6 +17,8 @@ import {
   createProjectDataChange,
   createProjectDatabaseTable,
   createProjectDatabaseWatch,
+  createProjectPreviewAccessTicket,
+  createProjectProdAccessTicket,
   deactivateDatabaseWebhookSubscription,
   deleteEnvironmentSecret,
   deleteManagedMailDomain,
@@ -27,6 +29,8 @@ import {
   deleteProjectDatabaseWebhook,
   disableManagedMailReceiving,
   disconnectGithubOrganization,
+  ensureProjectPreviewShareLink,
+  ensureProjectProdShareLink,
   executeProjectDatabaseSql,
   getBillingCheckout,
   getBillingRecharge,
@@ -69,13 +73,19 @@ import {
   revokeOrganizationMcpConnection,
   revokeProjectDatabaseAccess,
   revokeProjectDevShareLink,
+  revokeProjectPreviewShareLink,
+  revokeProjectProdShareLink,
   rotateProjectDevShareLink,
+  rotateProjectPreviewShareLink,
+  rotateProjectProdShareLink,
   runProjectDatabaseSchedule,
   setProjectCreditBudget,
   setProjectDatabaseSchedule,
   setProjectDevAccessMode,
   setProjectNotes,
   setProjectPoweredByFlag,
+  setProjectPreviewAccessMode,
+  setProjectProdAccessMode,
   startContainerJobRun,
   submitFeedback,
   testProjectDatabaseWebhook,
@@ -83,9 +93,9 @@ import {
   writeProjectDatabase,
 } from "./sdk.gen.js";
 export const remoteMcpContractSha256 =
-  "915f578781f28dbd98a70c7a7bed211422f60475dfa6136b58861ac2db3a52d9";
+  "57531f51c2ea6d5a8ae1be74f2eec18fe18b852f7e0a7febf7b77625e174508a";
 export const remoteMcpContractVersion = "0.0.0";
-export const remoteMcpReleaseVersion = "0.1.101";
+export const remoteMcpReleaseVersion = "0.1.102";
 export interface RemoteMcpOperation {
   operationId: string;
   method: string;
@@ -11986,6 +11996,784 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
           format: "uri",
           pattern:
             "^https://dev-[a-z0-9]+(?:-[a-z0-9]+){0,4}\\.(?:dev\\.)?check\\.omh\\.st/\\.ohmyhost/dev-access/redeem\\?stage=dev&ticket=[A-Za-z0-9_-]{43}$",
+        },
+        expires_at: { type: "string", format: "date-time" },
+      },
+    },
+  },
+  {
+    inputSchema: {
+      type: "object",
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+      },
+      required: ["project_id"],
+      additionalProperties: false,
+    },
+    operationId: "ensureProjectProdShareLink",
+    method: "POST",
+    path: "/v1/projects/{project_id}/prod-share-link",
+    summary: "Get or create the persistent Prod share link",
+    description:
+      "Owner-only. Ensures and returns the encrypted persistent share link for the project's default Prod URL when protected; returns null share_url when Prod is public.",
+    disposition: "named",
+    toolNames: ["project_prod_share_link_get"],
+    parameters: [
+      {
+        name: "X-Request-Id",
+        in: "header",
+        description: "Optional caller-provided correlation identifier.",
+        required: false,
+        schema: { type: "string", minLength: 1, maxLength: 128 },
+      },
+      {
+        name: "project_id",
+        in: "path",
+        description: "Project identifier.",
+        required: true,
+        schema: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+      },
+    ],
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project_id", "mode", "share_url"],
+      properties: {
+        project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        mode: { type: "string", enum: ["protected", "public"] },
+        share_url: {
+          description:
+            "Owner-only persistent bearer link in protected mode; null when public or revoked.",
+          oneOf: [
+            {
+              type: "string",
+              format: "uri",
+              pattern:
+                "^https://[a-z0-9]+(?:-[a-z0-9]+){0,4}\\.(?:dev\\.)?check\\.omh\\.st/\\.ohmyhost/prod-access/redeem\\?stage=prod&ticket=[A-Za-z0-9_-]{43}$",
+            },
+            { type: "null" },
+          ],
+        },
+      },
+    },
+  },
+  {
+    inputSchema: {
+      type: "object",
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        idempotency_key: {
+          type: "string",
+          minLength: 1,
+          maxLength: 128,
+          description: "Identifies one mutation and its canonical request payload.",
+          allOf: [{ type: "string", pattern: "^[!-~](?:[ -~]*[!-~])?$" }],
+        },
+      },
+      required: ["project_id", "idempotency_key"],
+      additionalProperties: false,
+    },
+    operationId: "revokeProjectProdShareLink",
+    method: "DELETE",
+    path: "/v1/projects/{project_id}/prod-share-link",
+    summary: "Revoke the Prod share link and active sessions",
+    description: "Revoke the Prod share link and active sessions",
+    disposition: "named",
+    toolNames: ["project_prod_share_link_revoke"],
+    parameters: [
+      {
+        name: "X-Request-Id",
+        in: "header",
+        description: "Optional caller-provided correlation identifier.",
+        required: false,
+        schema: { type: "string", minLength: 1, maxLength: 128 },
+      },
+      {
+        name: "project_id",
+        in: "path",
+        description: "Project identifier.",
+        required: true,
+        schema: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+      },
+      {
+        name: "Idempotency-Key",
+        in: "header",
+        description: "Identifies one mutation and its canonical request payload.",
+        required: true,
+        schema: { type: "string", minLength: 1, maxLength: 128 },
+      },
+    ],
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project_id", "mode", "share_url"],
+      properties: {
+        project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        mode: { type: "string", enum: ["protected", "public"] },
+        share_url: {
+          description:
+            "Owner-only persistent bearer link in protected mode; null when public or revoked.",
+          oneOf: [
+            {
+              type: "string",
+              format: "uri",
+              pattern:
+                "^https://[a-z0-9]+(?:-[a-z0-9]+){0,4}\\.(?:dev\\.)?check\\.omh\\.st/\\.ohmyhost/prod-access/redeem\\?stage=prod&ticket=[A-Za-z0-9_-]{43}$",
+            },
+            { type: "null" },
+          ],
+        },
+      },
+    },
+  },
+  {
+    inputSchema: {
+      type: "object",
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        idempotency_key: {
+          type: "string",
+          minLength: 1,
+          maxLength: 128,
+          description: "Identifies one mutation and its canonical request payload.",
+          allOf: [{ type: "string", pattern: "^[!-~](?:[ -~]*[!-~])?$" }],
+        },
+      },
+      required: ["project_id", "idempotency_key"],
+      additionalProperties: false,
+    },
+    operationId: "rotateProjectProdShareLink",
+    method: "POST",
+    path: "/v1/projects/{project_id}/prod-share-link:rotate",
+    summary: "Rotate the persistent Prod share link",
+    description: "Rotate the persistent Prod share link",
+    disposition: "named",
+    toolNames: ["project_prod_share_link_rotate"],
+    parameters: [
+      {
+        name: "X-Request-Id",
+        in: "header",
+        description: "Optional caller-provided correlation identifier.",
+        required: false,
+        schema: { type: "string", minLength: 1, maxLength: 128 },
+      },
+      {
+        name: "project_id",
+        in: "path",
+        description: "Project identifier.",
+        required: true,
+        schema: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+      },
+      {
+        name: "Idempotency-Key",
+        in: "header",
+        description: "Identifies one mutation and its canonical request payload.",
+        required: true,
+        schema: { type: "string", minLength: 1, maxLength: 128 },
+      },
+    ],
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project_id", "mode", "share_url"],
+      properties: {
+        project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        mode: { type: "string", enum: ["protected", "public"] },
+        share_url: {
+          description:
+            "Owner-only persistent bearer link in protected mode; null when public or revoked.",
+          oneOf: [
+            {
+              type: "string",
+              format: "uri",
+              pattern:
+                "^https://[a-z0-9]+(?:-[a-z0-9]+){0,4}\\.(?:dev\\.)?check\\.omh\\.st/\\.ohmyhost/prod-access/redeem\\?stage=prod&ticket=[A-Za-z0-9_-]{43}$",
+            },
+            { type: "null" },
+          ],
+        },
+      },
+    },
+  },
+  {
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project_id", "idempotency_key", "mode"],
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        idempotency_key: {
+          type: "string",
+          minLength: 1,
+          maxLength: 128,
+          description: "Identifies one mutation and its canonical request payload.",
+          allOf: [{ type: "string", pattern: "^[!-~](?:[ -~]*[!-~])?$" }],
+        },
+        mode: { type: "string", enum: ["protected", "public"] },
+      },
+    },
+    operationId: "setProjectProdAccessMode",
+    method: "PUT",
+    path: "/v1/projects/{project_id}/prod-access-mode",
+    summary: "Select public or protected Prod default URL access",
+    description: "Select public or protected Prod default URL access",
+    disposition: "named",
+    toolNames: ["project_prod_access_mode_set"],
+    requestBody: {
+      required: true,
+      content: {
+        "application/json": {
+          schema: {
+            type: "object",
+            additionalProperties: false,
+            required: ["mode"],
+            properties: { mode: { type: "string", enum: ["protected", "public"] } },
+          },
+        },
+      },
+    },
+    parameters: [
+      {
+        name: "X-Request-Id",
+        in: "header",
+        description: "Optional caller-provided correlation identifier.",
+        required: false,
+        schema: { type: "string", minLength: 1, maxLength: 128 },
+      },
+      {
+        name: "project_id",
+        in: "path",
+        description: "Project identifier.",
+        required: true,
+        schema: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+      },
+      {
+        name: "Idempotency-Key",
+        in: "header",
+        description: "Identifies one mutation and its canonical request payload.",
+        required: true,
+        schema: { type: "string", minLength: 1, maxLength: 128 },
+      },
+    ],
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project_id", "mode", "share_url"],
+      properties: {
+        project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        mode: { type: "string", enum: ["protected", "public"] },
+        share_url: {
+          description:
+            "Owner-only persistent bearer link in protected mode; null when public or revoked.",
+          oneOf: [
+            {
+              type: "string",
+              format: "uri",
+              pattern:
+                "^https://[a-z0-9]+(?:-[a-z0-9]+){0,4}\\.(?:dev\\.)?check\\.omh\\.st/\\.ohmyhost/prod-access/redeem\\?stage=prod&ticket=[A-Za-z0-9_-]{43}$",
+            },
+            { type: "null" },
+          ],
+        },
+      },
+    },
+  },
+  {
+    inputSchema: {
+      type: "object",
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+      },
+      required: ["project_id"],
+      additionalProperties: false,
+    },
+    operationId: "createProjectProdAccessTicket",
+    method: "POST",
+    path: "/v1/projects/{project_id}/prod-access-tickets",
+    summary: "Create a single-use Prod access ticket",
+    description: "Create a single-use Prod access ticket",
+    disposition: "named",
+    toolNames: ["project_prod_access_create"],
+    parameters: [
+      {
+        name: "X-Request-Id",
+        in: "header",
+        description: "Optional caller-provided correlation identifier.",
+        required: false,
+        schema: { type: "string", minLength: 1, maxLength: 128 },
+      },
+      {
+        name: "project_id",
+        in: "path",
+        description: "Project identifier.",
+        required: true,
+        schema: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+      },
+    ],
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["ticket_id", "project_id", "environment_id", "origin", "redeem_url", "expires_at"],
+      properties: {
+        ticket_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        environment_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        origin: {
+          type: "string",
+          format: "uri",
+          pattern: "^https://[a-z0-9]+(?:-[a-z0-9]+){0,4}\\.(?:dev\\.)?check\\.omh\\.st$",
+        },
+        redeem_url: {
+          type: "string",
+          format: "uri",
+          pattern:
+            "^https://[a-z0-9]+(?:-[a-z0-9]+){0,4}\\.(?:dev\\.)?check\\.omh\\.st/\\.ohmyhost/prod-access/redeem\\?stage=prod&ticket=[A-Za-z0-9_-]{43}$",
+        },
+        expires_at: { type: "string", format: "date-time" },
+      },
+    },
+  },
+  {
+    inputSchema: {
+      type: "object",
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "The concrete project environment to preview.",
+        },
+      },
+      required: ["project_id", "environment"],
+      additionalProperties: false,
+    },
+    operationId: "ensureProjectPreviewShareLink",
+    method: "POST",
+    path: "/v1/projects/{project_id}/preview/share-link",
+    summary: "Get or create the persistent Live Preview share link",
+    description: "Get or create the persistent Live Preview share link",
+    disposition: "named",
+    toolNames: ["project_preview_share_link_get"],
+    parameters: [
+      {
+        name: "X-Request-Id",
+        in: "header",
+        description: "Optional caller-provided correlation identifier.",
+        required: false,
+        schema: { type: "string", minLength: 1, maxLength: 128 },
+      },
+      {
+        name: "project_id",
+        in: "path",
+        description: "Project identifier.",
+        required: true,
+        schema: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+      },
+      {
+        name: "environment",
+        in: "query",
+        required: true,
+        description: "The concrete project environment to preview.",
+        schema: { type: "string", enum: ["dev", "prod"] },
+      },
+    ],
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project_id", "environment", "mode", "share_url"],
+      properties: {
+        project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        environment: { type: "string", enum: ["dev", "prod"] },
+        mode: { type: "string", enum: ["protected", "public"] },
+        share_url: {
+          description:
+            "Owner-only persistent bearer link in protected mode while preview is open; null otherwise.",
+          oneOf: [
+            {
+              type: "string",
+              format: "uri",
+              pattern:
+                "^https://[a-z2-7]{51}[aq]\\.preview(?:\\.dev)?\\.omh\\.st/\\.ohmyhost/preview-access/redeem\\?ticket=[A-Za-z0-9_-]{43}$",
+            },
+            { type: "null" },
+          ],
+        },
+      },
+    },
+  },
+  {
+    inputSchema: {
+      type: "object",
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "The concrete project environment to preview.",
+        },
+        idempotency_key: {
+          type: "string",
+          minLength: 1,
+          maxLength: 128,
+          description: "Identifies one mutation and its canonical request payload.",
+          allOf: [{ type: "string", pattern: "^[!-~](?:[ -~]*[!-~])?$" }],
+        },
+      },
+      required: ["project_id", "environment", "idempotency_key"],
+      additionalProperties: false,
+    },
+    operationId: "revokeProjectPreviewShareLink",
+    method: "DELETE",
+    path: "/v1/projects/{project_id}/preview/share-link",
+    summary: "Revoke the Live Preview share link and active sessions",
+    description: "Revoke the Live Preview share link and active sessions",
+    disposition: "named",
+    toolNames: ["project_preview_share_link_revoke"],
+    parameters: [
+      {
+        name: "X-Request-Id",
+        in: "header",
+        description: "Optional caller-provided correlation identifier.",
+        required: false,
+        schema: { type: "string", minLength: 1, maxLength: 128 },
+      },
+      {
+        name: "project_id",
+        in: "path",
+        description: "Project identifier.",
+        required: true,
+        schema: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+      },
+      {
+        name: "environment",
+        in: "query",
+        required: true,
+        description: "The concrete project environment to preview.",
+        schema: { type: "string", enum: ["dev", "prod"] },
+      },
+      {
+        name: "Idempotency-Key",
+        in: "header",
+        description: "Identifies one mutation and its canonical request payload.",
+        required: true,
+        schema: { type: "string", minLength: 1, maxLength: 128 },
+      },
+    ],
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project_id", "environment", "mode", "share_url"],
+      properties: {
+        project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        environment: { type: "string", enum: ["dev", "prod"] },
+        mode: { type: "string", enum: ["protected", "public"] },
+        share_url: {
+          description:
+            "Owner-only persistent bearer link in protected mode while preview is open; null otherwise.",
+          oneOf: [
+            {
+              type: "string",
+              format: "uri",
+              pattern:
+                "^https://[a-z2-7]{51}[aq]\\.preview(?:\\.dev)?\\.omh\\.st/\\.ohmyhost/preview-access/redeem\\?ticket=[A-Za-z0-9_-]{43}$",
+            },
+            { type: "null" },
+          ],
+        },
+      },
+    },
+  },
+  {
+    inputSchema: {
+      type: "object",
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "The concrete project environment to preview.",
+        },
+        idempotency_key: {
+          type: "string",
+          minLength: 1,
+          maxLength: 128,
+          description: "Identifies one mutation and its canonical request payload.",
+          allOf: [{ type: "string", pattern: "^[!-~](?:[ -~]*[!-~])?$" }],
+        },
+      },
+      required: ["project_id", "environment", "idempotency_key"],
+      additionalProperties: false,
+    },
+    operationId: "rotateProjectPreviewShareLink",
+    method: "POST",
+    path: "/v1/projects/{project_id}/preview/share-link:rotate",
+    summary: "Rotate the persistent Live Preview share link",
+    description: "Rotate the persistent Live Preview share link",
+    disposition: "named",
+    toolNames: ["project_preview_share_link_rotate"],
+    parameters: [
+      {
+        name: "X-Request-Id",
+        in: "header",
+        description: "Optional caller-provided correlation identifier.",
+        required: false,
+        schema: { type: "string", minLength: 1, maxLength: 128 },
+      },
+      {
+        name: "project_id",
+        in: "path",
+        description: "Project identifier.",
+        required: true,
+        schema: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+      },
+      {
+        name: "environment",
+        in: "query",
+        required: true,
+        description: "The concrete project environment to preview.",
+        schema: { type: "string", enum: ["dev", "prod"] },
+      },
+      {
+        name: "Idempotency-Key",
+        in: "header",
+        description: "Identifies one mutation and its canonical request payload.",
+        required: true,
+        schema: { type: "string", minLength: 1, maxLength: 128 },
+      },
+    ],
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project_id", "environment", "mode", "share_url"],
+      properties: {
+        project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        environment: { type: "string", enum: ["dev", "prod"] },
+        mode: { type: "string", enum: ["protected", "public"] },
+        share_url: {
+          description:
+            "Owner-only persistent bearer link in protected mode while preview is open; null otherwise.",
+          oneOf: [
+            {
+              type: "string",
+              format: "uri",
+              pattern:
+                "^https://[a-z2-7]{51}[aq]\\.preview(?:\\.dev)?\\.omh\\.st/\\.ohmyhost/preview-access/redeem\\?ticket=[A-Za-z0-9_-]{43}$",
+            },
+            { type: "null" },
+          ],
+        },
+      },
+    },
+  },
+  {
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project_id", "environment", "idempotency_key", "mode"],
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "The concrete project environment to preview.",
+        },
+        idempotency_key: {
+          type: "string",
+          minLength: 1,
+          maxLength: 128,
+          description: "Identifies one mutation and its canonical request payload.",
+          allOf: [{ type: "string", pattern: "^[!-~](?:[ -~]*[!-~])?$" }],
+        },
+        mode: { type: "string", enum: ["protected", "public"] },
+      },
+    },
+    operationId: "setProjectPreviewAccessMode",
+    method: "PUT",
+    path: "/v1/projects/{project_id}/preview/access-mode",
+    summary: "Select public or protected Live Preview access",
+    description: "Select public or protected Live Preview access",
+    disposition: "named",
+    toolNames: ["project_preview_access_mode_set"],
+    requestBody: {
+      required: true,
+      content: {
+        "application/json": {
+          schema: {
+            type: "object",
+            additionalProperties: false,
+            required: ["mode"],
+            properties: { mode: { type: "string", enum: ["protected", "public"] } },
+          },
+        },
+      },
+    },
+    parameters: [
+      {
+        name: "X-Request-Id",
+        in: "header",
+        description: "Optional caller-provided correlation identifier.",
+        required: false,
+        schema: { type: "string", minLength: 1, maxLength: 128 },
+      },
+      {
+        name: "project_id",
+        in: "path",
+        description: "Project identifier.",
+        required: true,
+        schema: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+      },
+      {
+        name: "environment",
+        in: "query",
+        required: true,
+        description: "The concrete project environment to preview.",
+        schema: { type: "string", enum: ["dev", "prod"] },
+      },
+      {
+        name: "Idempotency-Key",
+        in: "header",
+        description: "Identifies one mutation and its canonical request payload.",
+        required: true,
+        schema: { type: "string", minLength: 1, maxLength: 128 },
+      },
+    ],
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project_id", "environment", "mode", "share_url"],
+      properties: {
+        project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        environment: { type: "string", enum: ["dev", "prod"] },
+        mode: { type: "string", enum: ["protected", "public"] },
+        share_url: {
+          description:
+            "Owner-only persistent bearer link in protected mode while preview is open; null otherwise.",
+          oneOf: [
+            {
+              type: "string",
+              format: "uri",
+              pattern:
+                "^https://[a-z2-7]{51}[aq]\\.preview(?:\\.dev)?\\.omh\\.st/\\.ohmyhost/preview-access/redeem\\?ticket=[A-Za-z0-9_-]{43}$",
+            },
+            { type: "null" },
+          ],
+        },
+      },
+    },
+  },
+  {
+    inputSchema: {
+      type: "object",
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "The concrete project environment to preview.",
+        },
+      },
+      required: ["project_id", "environment"],
+      additionalProperties: false,
+    },
+    operationId: "createProjectPreviewAccessTicket",
+    method: "POST",
+    path: "/v1/projects/{project_id}/preview/access-tickets",
+    summary: "Create a single-use Live Preview access ticket",
+    description: "Create a single-use Live Preview access ticket",
+    disposition: "named",
+    toolNames: ["project_preview_access_create"],
+    parameters: [
+      {
+        name: "X-Request-Id",
+        in: "header",
+        description: "Optional caller-provided correlation identifier.",
+        required: false,
+        schema: { type: "string", minLength: 1, maxLength: 128 },
+      },
+      {
+        name: "project_id",
+        in: "path",
+        description: "Project identifier.",
+        required: true,
+        schema: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+      },
+      {
+        name: "environment",
+        in: "query",
+        required: true,
+        description: "The concrete project environment to preview.",
+        schema: { type: "string", enum: ["dev", "prod"] },
+      },
+    ],
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: [
+        "ticket_id",
+        "project_id",
+        "environment_id",
+        "environment",
+        "preview_id",
+        "origin",
+        "redeem_url",
+        "expires_at",
+      ],
+      properties: {
+        ticket_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        environment_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        environment: { type: "string", enum: ["dev", "prod"] },
+        preview_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        origin: {
+          type: "string",
+          format: "uri",
+          pattern: "^https://[a-z2-7]{51}[aq]\\.preview(?:\\.dev)?\\.omh\\.st$",
+        },
+        redeem_url: {
+          type: "string",
+          format: "uri",
+          pattern:
+            "^https://[a-z2-7]{51}[aq]\\.preview(?:\\.dev)?\\.omh\\.st/\\.ohmyhost/preview-access/redeem\\?ticket=[A-Za-z0-9_-]{43}$",
         },
         expires_at: { type: "string", format: "date-time" },
       },
@@ -29689,6 +30477,560 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
     },
   },
   {
+    name: "project_prod_share_link_get",
+    title: "Get or create Prod default URL share link",
+    description:
+      "Owner only: read Prod access mode and ensure the persistent share link for the project's default check.omh.st URL. Returns a null link while Prod is public. Repeated calls return the same link until rotated or revoked. Custom domains are unaffected.",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    operationId: "ensureProjectProdShareLink",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+      },
+      required: ["project_id"],
+      additionalProperties: false,
+    },
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project_id", "mode", "share_url"],
+      properties: {
+        project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        mode: { type: "string", enum: ["protected", "public"] },
+        share_url: {
+          description:
+            "Owner-only persistent bearer link in protected mode; null when public or revoked.",
+          oneOf: [
+            {
+              type: "string",
+              format: "uri",
+              pattern:
+                "^https://[a-z0-9]+(?:-[a-z0-9]+){0,4}\\.(?:dev\\.)?check\\.omh\\.st/\\.ohmyhost/prod-access/redeem\\?stage=prod&ticket=[A-Za-z0-9_-]{43}$",
+            },
+            { type: "null" },
+          ],
+        },
+      },
+    },
+  },
+  {
+    name: "project_prod_share_link_revoke",
+    title: "Revoke Prod share link and active sessions",
+    description:
+      "Owner only: revoke the persistent Prod link and active sessions immediately without changing the Prod access mode. Public Prod stays public; protected Prod needs a new link. Replay the same key after uncertainty to receive the first result without revoking a replacement link.",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    operationId: "revokeProjectProdShareLink",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        idempotency_key: {
+          type: "string",
+          minLength: 1,
+          maxLength: 128,
+          description: "Identifies one mutation and its canonical request payload.",
+          allOf: [{ type: "string", pattern: "^[!-~](?:[ -~]*[!-~])?$" }],
+        },
+      },
+      required: ["project_id", "idempotency_key"],
+      additionalProperties: false,
+    },
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project_id", "mode", "share_url"],
+      properties: {
+        project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        mode: { type: "string", enum: ["protected", "public"] },
+        share_url: {
+          description:
+            "Owner-only persistent bearer link in protected mode; null when public or revoked.",
+          oneOf: [
+            {
+              type: "string",
+              format: "uri",
+              pattern:
+                "^https://[a-z0-9]+(?:-[a-z0-9]+){0,4}\\.(?:dev\\.)?check\\.omh\\.st/\\.ohmyhost/prod-access/redeem\\?stage=prod&ticket=[A-Za-z0-9_-]{43}$",
+            },
+            { type: "null" },
+          ],
+        },
+      },
+    },
+  },
+  {
+    name: "project_prod_share_link_rotate",
+    title: "Rotate the persistent Prod share link",
+    description:
+      "Owner only: replace the persistent Prod link and immediately revoke old links and sessions. Repeat the same key after uncertainty.",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    operationId: "rotateProjectProdShareLink",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        idempotency_key: {
+          type: "string",
+          minLength: 1,
+          maxLength: 128,
+          description: "Identifies one mutation and its canonical request payload.",
+          allOf: [{ type: "string", pattern: "^[!-~](?:[ -~]*[!-~])?$" }],
+        },
+      },
+      required: ["project_id", "idempotency_key"],
+      additionalProperties: false,
+    },
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project_id", "mode", "share_url"],
+      properties: {
+        project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        mode: { type: "string", enum: ["protected", "public"] },
+        share_url: {
+          description:
+            "Owner-only persistent bearer link in protected mode; null when public or revoked.",
+          oneOf: [
+            {
+              type: "string",
+              format: "uri",
+              pattern:
+                "^https://[a-z0-9]+(?:-[a-z0-9]+){0,4}\\.(?:dev\\.)?check\\.omh\\.st/\\.ohmyhost/prod-access/redeem\\?stage=prod&ticket=[A-Za-z0-9_-]{43}$",
+            },
+            { type: "null" },
+          ],
+        },
+      },
+    },
+  },
+  {
+    name: "project_prod_access_mode_set",
+    title: "Select public or protected Prod default URL access",
+    description:
+      "Owner only: set whether the project's default check.omh.st Prod URL is public (default) or requires a share link or single-use ticket. Switching to protected issues a share link and invalidates earlier sessions. Custom domains remain unaffected.",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    operationId: "setProjectProdAccessMode",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project_id", "idempotency_key", "mode"],
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        idempotency_key: {
+          type: "string",
+          minLength: 1,
+          maxLength: 128,
+          description: "Identifies one mutation and its canonical request payload.",
+          allOf: [{ type: "string", pattern: "^[!-~](?:[ -~]*[!-~])?$" }],
+        },
+        mode: { type: "string", enum: ["protected", "public"] },
+      },
+    },
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project_id", "mode", "share_url"],
+      properties: {
+        project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        mode: { type: "string", enum: ["protected", "public"] },
+        share_url: {
+          description:
+            "Owner-only persistent bearer link in protected mode; null when public or revoked.",
+          oneOf: [
+            {
+              type: "string",
+              format: "uri",
+              pattern:
+                "^https://[a-z0-9]+(?:-[a-z0-9]+){0,4}\\.(?:dev\\.)?check\\.omh\\.st/\\.ohmyhost/prod-access/redeem\\?stage=prod&ticket=[A-Za-z0-9_-]{43}$",
+            },
+            { type: "null" },
+          ],
+        },
+      },
+    },
+  },
+  {
+    name: "project_prod_access_create",
+    title: "Create single-use Prod default URL access ticket",
+    description:
+      "Owner only: create a one-hour single-use entry link for the project's default check.omh.st Prod URL. redeem_url redeems the ticket; issuing a new ticket revokes its unused predecessor.",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    operationId: "createProjectProdAccessTicket",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+      },
+      required: ["project_id"],
+      additionalProperties: false,
+    },
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["ticket_id", "project_id", "environment_id", "origin", "redeem_url", "expires_at"],
+      properties: {
+        ticket_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        environment_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        origin: {
+          type: "string",
+          format: "uri",
+          pattern: "^https://[a-z0-9]+(?:-[a-z0-9]+){0,4}\\.(?:dev\\.)?check\\.omh\\.st$",
+        },
+        redeem_url: {
+          type: "string",
+          format: "uri",
+          pattern:
+            "^https://[a-z0-9]+(?:-[a-z0-9]+){0,4}\\.(?:dev\\.)?check\\.omh\\.st/\\.ohmyhost/prod-access/redeem\\?stage=prod&ticket=[A-Za-z0-9_-]{43}$",
+        },
+        expires_at: { type: "string", format: "date-time" },
+      },
+    },
+  },
+  {
+    name: "project_preview_share_link_get",
+    title: "Get or create Live Preview share link",
+    description:
+      "Owner only: read Live Preview access mode for dev or prod and ensure the persistent share link when protected. Returns null share_url when public or when no preview is currently open.",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    operationId: "ensureProjectPreviewShareLink",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "The concrete project environment to preview.",
+        },
+      },
+      required: ["project_id", "environment"],
+      additionalProperties: false,
+    },
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project_id", "environment", "mode", "share_url"],
+      properties: {
+        project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        environment: { type: "string", enum: ["dev", "prod"] },
+        mode: { type: "string", enum: ["protected", "public"] },
+        share_url: {
+          description:
+            "Owner-only persistent bearer link in protected mode while preview is open; null otherwise.",
+          oneOf: [
+            {
+              type: "string",
+              format: "uri",
+              pattern:
+                "^https://[a-z2-7]{51}[aq]\\.preview(?:\\.dev)?\\.omh\\.st/\\.ohmyhost/preview-access/redeem\\?ticket=[A-Za-z0-9_-]{43}$",
+            },
+            { type: "null" },
+          ],
+        },
+      },
+    },
+  },
+  {
+    name: "project_preview_share_link_revoke",
+    title: "Revoke Live Preview share link and active sessions",
+    description:
+      "Owner only: revoke the persistent Live Preview share link and active sessions immediately without changing the mode. Repeat the same key after uncertainty.",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    operationId: "revokeProjectPreviewShareLink",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "The concrete project environment to preview.",
+        },
+        idempotency_key: {
+          type: "string",
+          minLength: 1,
+          maxLength: 128,
+          description: "Identifies one mutation and its canonical request payload.",
+          allOf: [{ type: "string", pattern: "^[!-~](?:[ -~]*[!-~])?$" }],
+        },
+      },
+      required: ["project_id", "environment", "idempotency_key"],
+      additionalProperties: false,
+    },
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project_id", "environment", "mode", "share_url"],
+      properties: {
+        project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        environment: { type: "string", enum: ["dev", "prod"] },
+        mode: { type: "string", enum: ["protected", "public"] },
+        share_url: {
+          description:
+            "Owner-only persistent bearer link in protected mode while preview is open; null otherwise.",
+          oneOf: [
+            {
+              type: "string",
+              format: "uri",
+              pattern:
+                "^https://[a-z2-7]{51}[aq]\\.preview(?:\\.dev)?\\.omh\\.st/\\.ohmyhost/preview-access/redeem\\?ticket=[A-Za-z0-9_-]{43}$",
+            },
+            { type: "null" },
+          ],
+        },
+      },
+    },
+  },
+  {
+    name: "project_preview_share_link_rotate",
+    title: "Rotate the persistent Live Preview share link",
+    description:
+      "Owner only: replace the persistent Live Preview link and immediately revoke old links and sessions. Repeat the same key after uncertainty.",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    operationId: "rotateProjectPreviewShareLink",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "The concrete project environment to preview.",
+        },
+        idempotency_key: {
+          type: "string",
+          minLength: 1,
+          maxLength: 128,
+          description: "Identifies one mutation and its canonical request payload.",
+          allOf: [{ type: "string", pattern: "^[!-~](?:[ -~]*[!-~])?$" }],
+        },
+      },
+      required: ["project_id", "environment", "idempotency_key"],
+      additionalProperties: false,
+    },
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project_id", "environment", "mode", "share_url"],
+      properties: {
+        project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        environment: { type: "string", enum: ["dev", "prod"] },
+        mode: { type: "string", enum: ["protected", "public"] },
+        share_url: {
+          description:
+            "Owner-only persistent bearer link in protected mode while preview is open; null otherwise.",
+          oneOf: [
+            {
+              type: "string",
+              format: "uri",
+              pattern:
+                "^https://[a-z2-7]{51}[aq]\\.preview(?:\\.dev)?\\.omh\\.st/\\.ohmyhost/preview-access/redeem\\?ticket=[A-Za-z0-9_-]{43}$",
+            },
+            { type: "null" },
+          ],
+        },
+      },
+    },
+  },
+  {
+    name: "project_preview_access_mode_set",
+    title: "Select public or protected Live Preview access",
+    description:
+      "Owner only: set whether live preview URLs in dev or prod are public (default) or require a share link or single-use ticket. Setting protected before opening a live preview keeps future previews protected immediately.",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    operationId: "setProjectPreviewAccessMode",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project_id", "environment", "idempotency_key", "mode"],
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "The concrete project environment to preview.",
+        },
+        idempotency_key: {
+          type: "string",
+          minLength: 1,
+          maxLength: 128,
+          description: "Identifies one mutation and its canonical request payload.",
+          allOf: [{ type: "string", pattern: "^[!-~](?:[ -~]*[!-~])?$" }],
+        },
+        mode: { type: "string", enum: ["protected", "public"] },
+      },
+    },
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project_id", "environment", "mode", "share_url"],
+      properties: {
+        project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        environment: { type: "string", enum: ["dev", "prod"] },
+        mode: { type: "string", enum: ["protected", "public"] },
+        share_url: {
+          description:
+            "Owner-only persistent bearer link in protected mode while preview is open; null otherwise.",
+          oneOf: [
+            {
+              type: "string",
+              format: "uri",
+              pattern:
+                "^https://[a-z2-7]{51}[aq]\\.preview(?:\\.dev)?\\.omh\\.st/\\.ohmyhost/preview-access/redeem\\?ticket=[A-Za-z0-9_-]{43}$",
+            },
+            { type: "null" },
+          ],
+        },
+      },
+    },
+  },
+  {
+    name: "project_preview_access_create",
+    title: "Create single-use Live Preview access ticket",
+    description:
+      "Owner only: create a one-hour single-use entry link for an active Live Preview in dev or prod. Fails with preview_not_open (409) when no preview is open.",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    operationId: "createProjectPreviewAccessTicket",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "The concrete project environment to preview.",
+        },
+      },
+      required: ["project_id", "environment"],
+      additionalProperties: false,
+    },
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: [
+        "ticket_id",
+        "project_id",
+        "environment_id",
+        "environment",
+        "preview_id",
+        "origin",
+        "redeem_url",
+        "expires_at",
+      ],
+      properties: {
+        ticket_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        environment_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        environment: { type: "string", enum: ["dev", "prod"] },
+        preview_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        origin: {
+          type: "string",
+          format: "uri",
+          pattern: "^https://[a-z2-7]{51}[aq]\\.preview(?:\\.dev)?\\.omh\\.st$",
+        },
+        redeem_url: {
+          type: "string",
+          format: "uri",
+          pattern:
+            "^https://[a-z2-7]{51}[aq]\\.preview(?:\\.dev)?\\.omh\\.st/\\.ohmyhost/preview-access/redeem\\?ticket=[A-Za-z0-9_-]{43}$",
+        },
+        expires_at: { type: "string", format: "date-time" },
+      },
+    },
+  },
+  {
     name: "delete_plan",
     title: "Plan project deletion",
     description:
@@ -35085,6 +36427,63 @@ export interface RemoteOperationInputs {
       NonNullable<Parameters<typeof setProjectPoweredByFlag>[0]>["setPoweredByFlagRequest"]
     >["enabled"];
   };
+  ensureProjectProdShareLink: {
+    project_id: NonNullable<Parameters<typeof ensureProjectProdShareLink>[0]>["project_id"];
+  };
+  revokeProjectProdShareLink: {
+    project_id: NonNullable<Parameters<typeof revokeProjectProdShareLink>[0]>["project_id"];
+    idempotency_key: NonNullable<
+      Parameters<typeof revokeProjectProdShareLink>[0]
+    >["Idempotency-Key"];
+  };
+  rotateProjectProdShareLink: {
+    project_id: NonNullable<Parameters<typeof rotateProjectProdShareLink>[0]>["project_id"];
+    idempotency_key: NonNullable<
+      Parameters<typeof rotateProjectProdShareLink>[0]
+    >["Idempotency-Key"];
+  };
+  setProjectProdAccessMode: {
+    project_id: NonNullable<Parameters<typeof setProjectProdAccessMode>[0]>["project_id"];
+    idempotency_key: NonNullable<Parameters<typeof setProjectProdAccessMode>[0]>["Idempotency-Key"];
+    mode: NonNullable<
+      NonNullable<Parameters<typeof setProjectProdAccessMode>[0]>["setDevAccessModeRequest"]
+    >["mode"];
+  };
+  createProjectProdAccessTicket: {
+    project_id: NonNullable<Parameters<typeof createProjectProdAccessTicket>[0]>["project_id"];
+  };
+  ensureProjectPreviewShareLink: {
+    project_id: NonNullable<Parameters<typeof ensureProjectPreviewShareLink>[0]>["project_id"];
+    environment: NonNullable<Parameters<typeof ensureProjectPreviewShareLink>[0]>["environment"];
+  };
+  revokeProjectPreviewShareLink: {
+    project_id: NonNullable<Parameters<typeof revokeProjectPreviewShareLink>[0]>["project_id"];
+    environment: NonNullable<Parameters<typeof revokeProjectPreviewShareLink>[0]>["environment"];
+    idempotency_key: NonNullable<
+      Parameters<typeof revokeProjectPreviewShareLink>[0]
+    >["Idempotency-Key"];
+  };
+  rotateProjectPreviewShareLink: {
+    project_id: NonNullable<Parameters<typeof rotateProjectPreviewShareLink>[0]>["project_id"];
+    environment: NonNullable<Parameters<typeof rotateProjectPreviewShareLink>[0]>["environment"];
+    idempotency_key: NonNullable<
+      Parameters<typeof rotateProjectPreviewShareLink>[0]
+    >["Idempotency-Key"];
+  };
+  setProjectPreviewAccessMode: {
+    project_id: NonNullable<Parameters<typeof setProjectPreviewAccessMode>[0]>["project_id"];
+    environment: NonNullable<Parameters<typeof setProjectPreviewAccessMode>[0]>["environment"];
+    idempotency_key: NonNullable<
+      Parameters<typeof setProjectPreviewAccessMode>[0]
+    >["Idempotency-Key"];
+    mode: NonNullable<
+      NonNullable<Parameters<typeof setProjectPreviewAccessMode>[0]>["setDevAccessModeRequest"]
+    >["mode"];
+  };
+  createProjectPreviewAccessTicket: {
+    project_id: NonNullable<Parameters<typeof createProjectPreviewAccessTicket>[0]>["project_id"];
+    environment: NonNullable<Parameters<typeof createProjectPreviewAccessTicket>[0]>["environment"];
+  };
   planProjectDeletion: {
     project_id: NonNullable<Parameters<typeof planProjectDeletion>[0]>["project_id"];
   };
@@ -35844,6 +37243,89 @@ export async function executeRemoteOperation<K extends RemoteOperationId>(
         setPoweredByFlagRequest: { enabled: value["enabled"] },
       };
       return setProjectPoweredByFlag(parameters, { client });
+    }
+    case "ensureProjectProdShareLink": {
+      const value = input as RemoteOperationInputs["ensureProjectProdShareLink"];
+      const parameters: NonNullable<Parameters<typeof ensureProjectProdShareLink>[0]> = {
+        project_id: value["project_id"],
+      };
+      return ensureProjectProdShareLink(parameters, { client });
+    }
+    case "revokeProjectProdShareLink": {
+      const value = input as RemoteOperationInputs["revokeProjectProdShareLink"];
+      const parameters: NonNullable<Parameters<typeof revokeProjectProdShareLink>[0]> = {
+        project_id: value["project_id"],
+        "Idempotency-Key": value["idempotency_key"],
+      };
+      return revokeProjectProdShareLink(parameters, { client });
+    }
+    case "rotateProjectProdShareLink": {
+      const value = input as RemoteOperationInputs["rotateProjectProdShareLink"];
+      const parameters: NonNullable<Parameters<typeof rotateProjectProdShareLink>[0]> = {
+        project_id: value["project_id"],
+        "Idempotency-Key": value["idempotency_key"],
+      };
+      return rotateProjectProdShareLink(parameters, { client });
+    }
+    case "setProjectProdAccessMode": {
+      const value = input as RemoteOperationInputs["setProjectProdAccessMode"];
+      const parameters: NonNullable<Parameters<typeof setProjectProdAccessMode>[0]> = {
+        project_id: value["project_id"],
+        "Idempotency-Key": value["idempotency_key"],
+        setDevAccessModeRequest: { mode: value["mode"] },
+      };
+      return setProjectProdAccessMode(parameters, { client });
+    }
+    case "createProjectProdAccessTicket": {
+      const value = input as RemoteOperationInputs["createProjectProdAccessTicket"];
+      const parameters: NonNullable<Parameters<typeof createProjectProdAccessTicket>[0]> = {
+        project_id: value["project_id"],
+      };
+      return createProjectProdAccessTicket(parameters, { client });
+    }
+    case "ensureProjectPreviewShareLink": {
+      const value = input as RemoteOperationInputs["ensureProjectPreviewShareLink"];
+      const parameters: NonNullable<Parameters<typeof ensureProjectPreviewShareLink>[0]> = {
+        project_id: value["project_id"],
+        environment: value["environment"],
+      };
+      return ensureProjectPreviewShareLink(parameters, { client });
+    }
+    case "revokeProjectPreviewShareLink": {
+      const value = input as RemoteOperationInputs["revokeProjectPreviewShareLink"];
+      const parameters: NonNullable<Parameters<typeof revokeProjectPreviewShareLink>[0]> = {
+        project_id: value["project_id"],
+        environment: value["environment"],
+        "Idempotency-Key": value["idempotency_key"],
+      };
+      return revokeProjectPreviewShareLink(parameters, { client });
+    }
+    case "rotateProjectPreviewShareLink": {
+      const value = input as RemoteOperationInputs["rotateProjectPreviewShareLink"];
+      const parameters: NonNullable<Parameters<typeof rotateProjectPreviewShareLink>[0]> = {
+        project_id: value["project_id"],
+        environment: value["environment"],
+        "Idempotency-Key": value["idempotency_key"],
+      };
+      return rotateProjectPreviewShareLink(parameters, { client });
+    }
+    case "setProjectPreviewAccessMode": {
+      const value = input as RemoteOperationInputs["setProjectPreviewAccessMode"];
+      const parameters: NonNullable<Parameters<typeof setProjectPreviewAccessMode>[0]> = {
+        project_id: value["project_id"],
+        environment: value["environment"],
+        "Idempotency-Key": value["idempotency_key"],
+        setDevAccessModeRequest: { mode: value["mode"] },
+      };
+      return setProjectPreviewAccessMode(parameters, { client });
+    }
+    case "createProjectPreviewAccessTicket": {
+      const value = input as RemoteOperationInputs["createProjectPreviewAccessTicket"];
+      const parameters: NonNullable<Parameters<typeof createProjectPreviewAccessTicket>[0]> = {
+        project_id: value["project_id"],
+        environment: value["environment"],
+      };
+      return createProjectPreviewAccessTicket(parameters, { client });
     }
     case "planProjectDeletion": {
       const value = input as RemoteOperationInputs["planProjectDeletion"];

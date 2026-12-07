@@ -141,6 +141,10 @@ import {
   parseProjectCreditBudget,
   parseDevAccessTicket,
   parseDevAccessState,
+  parseProdAccessTicket,
+  parseProdAccessState,
+  parsePreviewAccessTicket,
+  parsePreviewAccessState,
   parsePoweredByFlag,
   parseOrganizationReferral,
   parseGuardedActionPlan,
@@ -487,6 +491,16 @@ const HELP_USAGE = Object.freeze({
     "ohmyhost project preview stop --project ULID --environment dev|prod --idempotency-key KEY --yes --json",
   "project preview rotate":
     "ohmyhost project preview rotate --project ULID --environment dev|prod --idempotency-key KEY --yes --json",
+  "project preview share-link":
+    "ohmyhost project preview share-link --project ULID --environment dev|prod --json",
+  "project preview share-rotate":
+    "ohmyhost project preview share-rotate --project ULID --environment dev|prod --idempotency-key KEY --yes --json",
+  "project preview share-revoke":
+    "ohmyhost project preview share-revoke --project ULID --environment dev|prod --idempotency-key KEY --yes --json",
+  "project preview access-mode":
+    "ohmyhost project preview access-mode --project ULID --environment dev|prod --mode protected|public --idempotency-key KEY --yes --json",
+  "project preview access-create":
+    "ohmyhost project preview access-create --project ULID --environment dev|prod --json",
   "project dev-access create": "ohmyhost project dev-access create --project ULID --json",
   "project dev-share link": "ohmyhost project dev-share link --project ULID --json",
   "project dev-share rotate":
@@ -495,6 +509,14 @@ const HELP_USAGE = Object.freeze({
     "ohmyhost project dev-share revoke --project ULID --idempotency-key KEY --yes --json",
   "project dev-access mode":
     "ohmyhost project dev-access mode --project ULID --mode protected|public --idempotency-key KEY --yes --json",
+  "project prod-access create": "ohmyhost project prod-access create --project ULID --json",
+  "project prod-share link": "ohmyhost project prod-share link --project ULID --json",
+  "project prod-share rotate":
+    "ohmyhost project prod-share rotate --project ULID --idempotency-key KEY --yes --json",
+  "project prod-share revoke":
+    "ohmyhost project prod-share revoke --project ULID --idempotency-key KEY --yes --json",
+  "project prod-access mode":
+    "ohmyhost project prod-access mode --project ULID --mode protected|public --idempotency-key KEY --yes --json",
   "project flag status": "ohmyhost project flag status --project ULID --json",
   "project flag set":
     "ohmyhost project flag set --project ULID --enabled true|false --idempotency-key KEY --json (shows the small Powered by ohmyho.st flag on the production site; while it shows, this project's custom domain uses no domain credits and also works on Free, and each Paid period bought through Stripe adds 250 credits to the workspace, however many projects show the flag)",
@@ -1452,6 +1474,105 @@ export class ProductCli {
       }
       if (command.kind === "project-dev-access-create")
         return await this.createDevAccessTicket(command, signal);
+      if (command.kind === "project-prod-access-create") {
+        const api = await this.authenticatedApi(command.credentialStore, signal);
+        if (!api.createProdAccessTicket) throw new Error("Prod access unavailable");
+        const ticket = parseProdAccessTicket(await api.createProdAccessTicket(command.projectId));
+        return success("project prod-access create", { status: "succeeded", ticket });
+      }
+      if (
+        command.kind === "project-prod-share-link" ||
+        command.kind === "project-prod-share-rotate" ||
+        command.kind === "project-prod-share-revoke" ||
+        command.kind === "project-prod-access-mode-set"
+      ) {
+        const api = await this.authenticatedApi(command.credentialStore, signal);
+        if (
+          !api.ensureProdShareLink ||
+          !api.rotateProdShareLink ||
+          !api.revokeProdShareLink ||
+          !api.setProdAccessMode
+        )
+          throw new Error("Prod access unavailable");
+        const state = parseProdAccessState(
+          command.kind === "project-prod-share-link"
+            ? await api.ensureProdShareLink(command.projectId)
+            : command.kind === "project-prod-share-rotate"
+              ? await api.rotateProdShareLink(command.projectId, command.idempotencyKey)
+              : command.kind === "project-prod-share-revoke"
+                ? await api.revokeProdShareLink(command.projectId, command.idempotencyKey)
+                : await api.setProdAccessMode(
+                    command.projectId,
+                    command.mode,
+                    command.idempotencyKey,
+                  ),
+        );
+        return success(
+          command.kind === "project-prod-share-link"
+            ? "project prod-share link"
+            : command.kind === "project-prod-share-rotate"
+              ? "project prod-share rotate"
+              : command.kind === "project-prod-share-revoke"
+                ? "project prod-share revoke"
+                : "project prod-access mode",
+          { status: "succeeded", state },
+        );
+      }
+      if (command.kind === "project-preview-access-create") {
+        const api = await this.authenticatedApi(command.credentialStore, signal);
+        if (!api.createPreviewAccessTicket) throw new Error("Preview access unavailable");
+        const ticket = parsePreviewAccessTicket(
+          await api.createPreviewAccessTicket(command.projectId, command.environment),
+        );
+        return success("project preview access-create", { status: "succeeded", ticket });
+      }
+      if (
+        command.kind === "project-preview-share-link" ||
+        command.kind === "project-preview-share-rotate" ||
+        command.kind === "project-preview-share-revoke" ||
+        command.kind === "project-preview-access-mode-set"
+      ) {
+        const api = await this.authenticatedApi(command.credentialStore, signal);
+        if (
+          !api.ensurePreviewShareLink ||
+          !api.rotatePreviewShareLink ||
+          !api.revokePreviewShareLink ||
+          !api.setPreviewAccessMode
+        )
+          throw new Error("Preview access unavailable");
+        const state = parsePreviewAccessState(
+          command.kind === "project-preview-share-link"
+            ? await api.ensurePreviewShareLink(command.projectId, command.environment)
+            : command.kind === "project-preview-share-rotate"
+              ? await api.rotatePreviewShareLink(
+                  command.projectId,
+                  command.environment,
+                  command.idempotencyKey,
+                )
+              : command.kind === "project-preview-share-revoke"
+                ? await api.revokePreviewShareLink(
+                    command.projectId,
+                    command.environment,
+                    command.idempotencyKey,
+                  )
+                : await api.setPreviewAccessMode(
+                    command.projectId,
+                    command.environment,
+                    command.mode,
+                    command.idempotencyKey,
+                  ),
+        );
+        return success(
+          command.kind === "project-preview-share-link"
+            ? "project preview share-link"
+            : command.kind === "project-preview-share-rotate"
+              ? "project preview share-rotate"
+              : command.kind === "project-preview-share-revoke"
+                ? "project preview share-revoke"
+                : "project preview access-mode",
+          { status: "succeeded", state },
+        );
+      }
       if (command.kind === "project-flag-status" || command.kind === "project-flag-set") {
         const api = await this.authenticatedApi(command.credentialStore, signal);
         const flag = parsePoweredByFlag(
@@ -4495,11 +4616,21 @@ const parsedCommandName = (command: ProductCliCommand): CommandLabel => {
   if (command.kind === "project-preview-open") return "project preview open";
   if (command.kind === "project-preview-stop") return "project preview stop";
   if (command.kind === "project-preview-rotate") return "project preview rotate";
+  if (command.kind === "project-preview-share-link") return "project preview share-link";
+  if (command.kind === "project-preview-share-rotate") return "project preview share-rotate";
+  if (command.kind === "project-preview-share-revoke") return "project preview share-revoke";
+  if (command.kind === "project-preview-access-mode-set") return "project preview access-mode";
+  if (command.kind === "project-preview-access-create") return "project preview access-create";
   if (command.kind === "project-dev-access-create") return "project dev-access create";
   if (command.kind === "project-dev-share-link") return "project dev-share link";
   if (command.kind === "project-dev-share-rotate") return "project dev-share rotate";
   if (command.kind === "project-dev-share-revoke") return "project dev-share revoke";
   if (command.kind === "project-dev-access-mode-set") return "project dev-access mode";
+  if (command.kind === "project-prod-access-create") return "project prod-access create";
+  if (command.kind === "project-prod-share-link") return "project prod-share link";
+  if (command.kind === "project-prod-share-rotate") return "project prod-share rotate";
+  if (command.kind === "project-prod-share-revoke") return "project prod-share revoke";
+  if (command.kind === "project-prod-access-mode-set") return "project prod-access mode";
   if (command.kind === "project-flag-status") return "project flag status";
   if (command.kind === "project-flag-set") return "project flag set";
   if (command.kind === "project-handle-check") return "project handle check";
