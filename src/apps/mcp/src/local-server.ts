@@ -130,7 +130,11 @@ import {
   type ProfileRequestInput,
 } from "@ohmyhost/product-cli";
 import { createOhmyhostMcpServer } from "./index.js";
-import { resolveOhmyhostToolUiMeta, toStructuredToolContent } from "@ohmyhost/mcp-apps";
+import {
+  ProjectUiHintCache,
+  resolveOhmyhostToolUiMeta,
+  toStructuredToolContent,
+} from "@ohmyhost/mcp-apps";
 import type { DatabaseTableAnswer, DatabaseTableColumnInput } from "@ohmyhost/product-cli";
 import {
   DATABASE_TABLE_COLUMN_TYPES,
@@ -633,7 +637,7 @@ export interface LocalOhmyhostMcpDependencies {
 
 interface ProjectCreateInput {
   readonly organizationId?: string;
-  readonly name: string;
+  readonly name?: string;
   readonly handle?: string;
   readonly dataMode?: "shared" | "isolated";
   readonly devAccessMode?: "protected" | "public";
@@ -2199,10 +2203,10 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
     server,
     dependencies,
     "project_create",
-    "Create a project with a managed vite-react starter by default. Use unbound for a local checkout. A single workspace is selected automatically. Omit handle to derive one from name; pass handle to choose a free check.omh.st address. A retry without an idempotency key can create another project. Dev is Paid only. The customer API cannot change region later.",
+    "Create a project with a managed vite-react starter by default. Use unbound for a local checkout. A single workspace is selected automatically. Omit name to assign a friendly two-word name automatically; omit handle to derive one from name or pass handle to choose a free check.omh.st address. A retry without an idempotency key can create another project. Dev is Paid only. The customer API cannot change region later.",
     z.object({
       organization_id: identifier.optional(),
-      name: z.string().min(1).max(128),
+      name: z.string().min(1).max(128).optional(),
       handle: z.string().min(3).max(59).optional(),
       data_mode: z.enum(["shared", "isolated"]).optional(),
       dev_access_mode: z.enum(["protected", "public"]).optional(),
@@ -2215,7 +2219,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
     (client, input) =>
       client.createProject({
         ...(input.organization_id === undefined ? {} : { organizationId: input.organization_id }),
-        name: input.name,
+        ...(input.name === undefined ? {} : { name: input.name }),
         ...(input.handle === undefined ? {} : { handle: input.handle }),
         ...(input.data_mode === undefined ? {} : { dataMode: input.data_mode }),
         ...(input.dev_access_mode === undefined ? {} : { devAccessMode: input.dev_access_mode }),
@@ -4244,14 +4248,16 @@ function registerProductTool<Schema extends z.ZodObject<z.ZodRawShape>, Result>(
       client = await dependencies.authenticatedClient(context.mcpReq.signal, selection(parsed));
       const value = await execute(client, call as z.output<Schema>, context.mcpReq.signal);
       const scope = parsed as Record<string, unknown>;
-      const result = toolResult(
-        withChatGuidance(name, value, {
-          starterRequested:
-            scope["source_provider"] === "managed" && scope["template"] === "vite-react",
-          local: true,
-        }),
-        uiMeta !== undefined,
-      );
+      const guided = withChatGuidance(name, value, {
+        starterRequested:
+          scope["source_provider"] === "managed" && scope["template"] === "vite-react",
+        local: true,
+      });
+      const hints = uiHintsForServer(server);
+      hints.rememberFromPayload(guided);
+      const structuredOverride =
+        uiMeta !== undefined ? await hints.enrich(guided, scope) : undefined;
+      const result = toolResult(guided, uiMeta !== undefined, structuredOverride);
       if (
         typeof scope["project_id"] === "string" &&
         identifier.safeParse(scope["project_id"]).success
@@ -4635,11 +4641,28 @@ function credentialFailure(
   }
 }
 
-function toolResult<Result>(result: Result, includeStructuredContent = false): CallToolResult {
+const localServerUiHints = new WeakMap<McpServer, ProjectUiHintCache>();
+
+function uiHintsForServer(server: McpServer): ProjectUiHintCache {
+  let cache = localServerUiHints.get(server);
+  if (!cache) {
+    cache = new ProjectUiHintCache();
+    localServerUiHints.set(server, cache);
+  }
+  return cache;
+}
+
+function toolResult<Result>(
+  result: Result,
+  includeStructuredContent = false,
+  structuredOverride?: Record<string, unknown>,
+): CallToolResult {
   const serialized = JSON.stringify(result);
   return {
     content: [{ type: "text" as const, text: serialized }],
-    ...(includeStructuredContent ? { structuredContent: toStructuredToolContent(result) } : {}),
+    ...(includeStructuredContent
+      ? { structuredContent: structuredOverride ?? toStructuredToolContent(result) }
+      : {}),
     ...(typeof result === "object" &&
     result !== null &&
     "state" in result &&

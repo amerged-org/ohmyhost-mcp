@@ -164,6 +164,10 @@ export type Preview = {
    */
   next_step?: string;
   /**
+   * Human-readable display name of the project shown on preview cards and summaries.
+   */
+  project_name?: string;
+  /**
    * What the app's database holds, for information only (it never delays ready_to_show), or null until a version has been applied and its database recorded.
    */
   data: PreviewData;
@@ -2252,7 +2256,10 @@ export type CreateProjectRequest = {
   data_mode?: ProjectDataMode;
   dev_access_mode?: "protected" | "public";
   region?: HostingRegion;
-  name: string;
+  /**
+   * Optional display name for the project (1 to 128 non-empty characters). When omitted, the server assigns a friendly two-word name automatically and derives a matching check.omh.st handle from it.
+   */
+  name?: string;
   /**
    * Optional check.omh.st handle (one to five lowercase words joined by hyphens, 3 to 59 characters, excluding reserved words). When omitted, the server derives a handle from name and falls back to the generated three-word pool on exhaustion.
    */

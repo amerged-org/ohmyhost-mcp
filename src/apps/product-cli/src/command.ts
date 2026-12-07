@@ -449,7 +449,7 @@ export type ProductCliCommand =
   | {
       readonly kind: "project-create";
       readonly organizationId?: string;
-      readonly name: string;
+      readonly name?: string;
       readonly handle?: string;
       readonly dataMode?: "shared" | "isolated";
       readonly devAccessMode?: "protected" | "public";
@@ -2982,7 +2982,7 @@ export const parseProductCliCommand = (argv: readonly string[]): ProductCliComma
     const includeDevelopmentEnvironment = options["--include-development-environment"];
     const region = options["--region"];
     if (
-      !options["--name"] ||
+      (options["--name"] !== undefined && options["--name"].trim().length === 0) ||
       (dataMode !== undefined && dataMode !== "shared" && dataMode !== "isolated") ||
       (devAccessMode !== undefined &&
         devAccessMode !== "protected" &&
@@ -2998,7 +2998,7 @@ export const parseProductCliCommand = (argv: readonly string[]): ProductCliComma
       ...(options["--organization"] === undefined
         ? {}
         : { organizationId: options["--organization"] }),
-      name: options["--name"],
+      ...(options["--name"] === undefined ? {} : { name: options["--name"] }),
       ...(options["--handle"] === undefined ? {} : { handle: options["--handle"] }),
       ...(dataMode === undefined ? {} : { dataMode }),
       ...(devAccessMode === undefined ? {} : { devAccessMode }),

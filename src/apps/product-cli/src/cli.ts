@@ -467,7 +467,7 @@ const HELP_USAGE = Object.freeze({
   "feedback submit":
     "ohmyhost feedback submit --organization ULID --kind bug|issue|feature_request --title TITLE --description REDACTED_REPORT [--project ULID] [--environment ULID] [--operation ULID] [--error-code CODE] [--client-version VERSION] --idempotency-key KEY --json",
   "project create":
-    "ohmyhost project create --name NAME [--handle HANDLE] [--organization ULID] [--include-development-environment true|false] [--data-mode shared|isolated] [--dev-access-mode protected|public] [--region us|eu] [--idempotency-key KEY] --json (Omit --handle to derive one from --name with a generated fallback; pass --handle to claim a free check.omh.st address. A single workspace is selected automatically. Retrying without a key may create another project. Dev defaults to included on Paid and is unavailable on Free. Data mode defaults to shared. The region defaults to US and cannot change later)",
+    "ohmyhost project create [--name NAME] [--handle HANDLE] [--organization ULID] [--include-development-environment true|false] [--data-mode shared|isolated] [--dev-access-mode protected|public] [--region us|eu] [--idempotency-key KEY] --json (Omit --name to assign a friendly two-word name automatically; omit --handle to derive one from name with a generated fallback; pass --handle to claim a free check.omh.st address. A single workspace is selected automatically. Retrying without a key may create another project. Dev defaults to included on Paid and is unavailable on Free. Data mode defaults to shared. The region defaults to US and cannot change later)",
   "project data plan":
     "ohmyhost project data plan --project ULID --change isolate_prod_keeps_data|isolate_dev_keeps_data|share_prod_keeps_data|reset_dev --json (shared is the optional creation default; review which data is kept or deleted; no data is copied)",
   "project data change":
@@ -2312,7 +2312,7 @@ export class ProductCli {
     const accepted = parseProjectCreateAccepted(
       await api.createProject({
         ...(command.organizationId === undefined ? {} : { organizationId: command.organizationId }),
-        name: command.name,
+        ...(command.name === undefined ? {} : { name: command.name }),
         ...(command.handle === undefined ? {} : { handle: command.handle }),
         ...(command.dataMode === undefined ? {} : { dataMode: command.dataMode }),
         ...(command.devAccessMode === undefined ? {} : { devAccessMode: command.devAccessMode }),

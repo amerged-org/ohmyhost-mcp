@@ -83,9 +83,9 @@ import {
   writeProjectDatabase,
 } from "./sdk.gen.js";
 export const remoteMcpContractSha256 =
-  "b85fea92dfffe58be4a94b425aadd17dec420eac40944405286fe4f538f324cb";
+  "915f578781f28dbd98a70c7a7bed211422f60475dfa6136b58861ac2db3a52d9";
 export const remoteMcpContractVersion = "0.0.0";
-export const remoteMcpReleaseVersion = "0.1.100";
+export const remoteMcpReleaseVersion = "0.1.101";
 export interface RemoteMcpOperation {
   operationId: string;
   method: string;
@@ -1175,6 +1175,13 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
           type: "string",
           description: "Retry guidance when the managed starter is still being prepared.",
         },
+        project_name: {
+          type: "string",
+          minLength: 1,
+          maxLength: 128,
+          description:
+            "Human-readable display name of the project shown on preview cards and summaries.",
+        },
         data: {
           oneOf: [
             { type: "null" },
@@ -1400,6 +1407,13 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
         next_step: {
           type: "string",
           description: "Retry guidance when the managed starter is still being prepared.",
+        },
+        project_name: {
+          type: "string",
+          minLength: 1,
+          maxLength: 128,
+          description:
+            "Human-readable display name of the project shown on preview cards and summaries.",
         },
         data: {
           oneOf: [
@@ -1640,6 +1654,13 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
           type: "string",
           description: "Retry guidance when the managed starter is still being prepared.",
         },
+        project_name: {
+          type: "string",
+          minLength: 1,
+          maxLength: 128,
+          description:
+            "Human-readable display name of the project shown on preview cards and summaries.",
+        },
         data: {
           oneOf: [
             { type: "null" },
@@ -1878,6 +1899,13 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
         next_step: {
           type: "string",
           description: "Retry guidance when the managed starter is still being prepared.",
+        },
+        project_name: {
+          type: "string",
+          minLength: 1,
+          maxLength: 128,
+          description:
+            "Human-readable display name of the project shown on preview cards and summaries.",
         },
         data: {
           oneOf: [
@@ -9617,7 +9645,6 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
       type: "object",
       description: "Phase 1 project creation request. The server assigns resource identifiers.",
       additionalProperties: false,
-      required: ["name"],
       properties: {
         idempotency_key: {
           type: "string",
@@ -9661,7 +9688,14 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
           description:
             "Chosen at project creation and immutable through customer operations. us (default) or eu places new build resources and, when no storage is already assigned, new file buckets. Existing buckets, source repositories and historical artifacts retain their recorded locations independently of a platform-authorized project-region migration. New PGCF application databases follow the selected project region; existing owner-authorized migrations target US1. Read database compute for the actual database region. storage.jurisdiction must match the project's recorded storage location, or this region when no storage custody exists. Project context reports the authoritative storage jurisdiction. Prices are identical in both project regions.",
         },
-        name: { type: "string", minLength: 1, maxLength: 128, pattern: "^\\S(?:.*\\S)?$" },
+        name: {
+          type: "string",
+          minLength: 1,
+          maxLength: 128,
+          pattern: "^\\S(?:.*\\S)?$",
+          description:
+            "Optional display name for the project (1 to 128 non-empty characters). When omitted, the server assigns a friendly two-word name automatically and derives a matching check.omh.st handle from it.",
+        },
         handle: {
           type: "string",
           minLength: 3,
@@ -9671,6 +9705,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
             "Optional check.omh.st handle (one to five lowercase words joined by hyphens, 3 to 59 characters, excluding reserved words). When omitted, the server derives a handle from name and falls back to the generated three-word pool on exhaustion.",
         },
       },
+      required: [],
     },
     operationId: "createProject",
     method: "POST",
@@ -9689,7 +9724,6 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
             description:
               "Phase 1 project creation request. The server assigns resource identifiers.",
             additionalProperties: false,
-            required: ["name"],
             properties: {
               include_development_environment: {
                 type: "boolean",
@@ -9730,7 +9764,14 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
                 description:
                   "Chosen at project creation and immutable through customer operations. us (default) or eu places new build resources and, when no storage is already assigned, new file buckets. Existing buckets, source repositories and historical artifacts retain their recorded locations independently of a platform-authorized project-region migration. New PGCF application databases follow the selected project region; existing owner-authorized migrations target US1. Read database compute for the actual database region. storage.jurisdiction must match the project's recorded storage location, or this region when no storage custody exists. Project context reports the authoritative storage jurisdiction. Prices are identical in both project regions.",
               },
-              name: { type: "string", minLength: 1, maxLength: 128, pattern: "^\\S(?:.*\\S)?$" },
+              name: {
+                type: "string",
+                minLength: 1,
+                maxLength: 128,
+                pattern: "^\\S(?:.*\\S)?$",
+                description:
+                  "Optional display name for the project (1 to 128 non-empty characters). When omitted, the server assigns a friendly two-word name automatically and derives a matching check.omh.st handle from it.",
+              },
               handle: {
                 type: "string",
                 minLength: 3,

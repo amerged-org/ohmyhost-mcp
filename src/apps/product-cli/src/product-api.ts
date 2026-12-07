@@ -281,7 +281,7 @@ import type { ManagedSourceApi } from "./source-publisher.js";
 
 export interface ProjectCreateInput {
   readonly organizationId?: string;
-  readonly name: string;
+  readonly name?: string;
   readonly handle?: string;
   readonly dataMode?: "shared" | "isolated";
   readonly devAccessMode?: "protected" | "public";
@@ -1926,7 +1926,7 @@ export class GeneratedSdkProductApi implements ProductApi {
         ...(input.idempotencyKey === undefined ? {} : { "Idempotency-Key": input.idempotencyKey }),
         createProjectRequest: {
           ...(input.organizationId === undefined ? {} : { organization_id: input.organizationId }),
-          name: input.name,
+          ...(input.name === undefined ? {} : { name: input.name }),
           ...(input.handle === undefined ? {} : { handle: input.handle }),
           ...(input.dataMode === undefined ? {} : { data_mode: input.dataMode }),
           ...(input.devAccessMode === undefined ? {} : { dev_access_mode: input.devAccessMode }),

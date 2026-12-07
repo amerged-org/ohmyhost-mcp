@@ -227,3 +227,168 @@ export function toStructuredToolContent(value: unknown): Record<string, unknown>
   }
   return { data: value };
 }
+
+const UI_HINT_ULID_RE = /^[0-9A-HJKMNP-TV-Z]{26}$/u;
+
+export interface ProjectUiHint {
+  readonly name?: string | undefined;
+  readonly region?: string | undefined;
+}
+
+function asNonIdTitle(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  if (!trimmed || UI_HINT_ULID_RE.test(trimmed)) return undefined;
+  return trimmed;
+}
+
+function asRegionText(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  return trimmed || undefined;
+}
+
+/** Per-server-instance cache that enriches UI structuredContent with project titles without changing tool text output. */
+export class ProjectUiHintCache {
+  private readonly entries = new Map<string, ProjectUiHint>();
+
+  remember(projectId: string, hint: ProjectUiHint): void {
+    if (!UI_HINT_ULID_RE.test(projectId) || (!hint.name && !hint.region)) return;
+    const prev = this.entries.get(projectId);
+    const merged: ProjectUiHint = {
+      ...(prev?.name || hint.name ? { name: hint.name ?? prev?.name } : {}),
+      ...(prev?.region || hint.region ? { region: hint.region ?? prev?.region } : {}),
+    };
+    this.entries.delete(projectId);
+    this.entries.set(projectId, merged);
+    if (this.entries.size > 200) {
+      const oldest = this.entries.keys().next().value;
+      if (oldest !== undefined) this.entries.delete(oldest);
+    }
+  }
+
+  rememberFromPayload(value: unknown): void {
+    if (value === null || typeof value !== "object" || Array.isArray(value)) return;
+    const record = value as Record<string, unknown>;
+    const recordId =
+      typeof record["project_id"] === "string"
+        ? record["project_id"]
+        : typeof record["id"] === "string"
+          ? record["id"]
+          : undefined;
+    const nestedProject =
+      record["project"] !== null &&
+      typeof record["project"] === "object" &&
+      !Array.isArray(record["project"])
+        ? (record["project"] as Record<string, unknown>)
+        : null;
+    const directName =
+      asNonIdTitle(record["project_name"]) ??
+      asNonIdTitle(record["name"]) ??
+      asNonIdTitle(nestedProject?.["name"]);
+    const directRegion = asRegionText(record["region"]) ?? asRegionText(nestedProject?.["region"]);
+    if (recordId && (directName || directRegion)) {
+      this.remember(recordId, {
+        ...(directName ? { name: directName } : {}),
+        ...(directRegion ? { region: directRegion } : {}),
+      });
+    }
+    for (const collectionKey of ["items", "projects"] as const) {
+      const candidate = record[collectionKey];
+      const list = Array.isArray(candidate)
+        ? candidate
+        : candidate !== null &&
+            typeof candidate === "object" &&
+            !Array.isArray(candidate) &&
+            Array.isArray((candidate as Record<string, unknown>)["items"])
+          ? ((candidate as Record<string, unknown>)["items"] as unknown[])
+          : null;
+      if (!list) continue;
+      for (const item of list) {
+        if (item === null || typeof item !== "object" || Array.isArray(item)) continue;
+        const row = item as Record<string, unknown>;
+        const id =
+          typeof row["id"] === "string"
+            ? row["id"]
+            : typeof row["project_id"] === "string"
+              ? row["project_id"]
+              : undefined;
+        const name = asNonIdTitle(row["name"] ?? row["project_name"]);
+        const region = asRegionText(row["region"]);
+        if (id && (name || region)) {
+          this.remember(id, {
+            ...(name ? { name } : {}),
+            ...(region ? { region } : {}),
+          });
+        }
+      }
+    }
+  }
+
+  async prefetch(
+    input: unknown,
+    fetchProject?: (projectId: string) => Promise<ProjectUiHint | null>,
+  ): Promise<void> {
+    if (!fetchProject) return;
+    const inputObj =
+      input !== null && typeof input === "object" && !Array.isArray(input)
+        ? (input as Record<string, unknown>)
+        : null;
+    const rawProjectId = inputObj?.["project_id"];
+    if (typeof rawProjectId !== "string" || !UI_HINT_ULID_RE.test(rawProjectId)) return;
+    if (this.entries.has(rawProjectId)) return;
+    try {
+      const fetched = await fetchProject(rawProjectId);
+      if (fetched && (fetched.name || fetched.region)) {
+        this.remember(rawProjectId, fetched);
+      }
+    } catch {
+      /* Non-fatal: UI cards fall back cleanly when project lookup is unavailable. */
+    }
+  }
+
+  async enrich(
+    payload: unknown,
+    input?: unknown,
+    fetchProject?: (projectId: string) => Promise<ProjectUiHint | null>,
+  ): Promise<Record<string, unknown>> {
+    const base = toStructuredToolContent(payload);
+    this.rememberFromPayload(base);
+    if (
+      asNonIdTitle(base["project_name"]) ||
+      asNonIdTitle(base["name"]) ||
+      (base["project"] !== null &&
+        typeof base["project"] === "object" &&
+        !Array.isArray(base["project"]) &&
+        asNonIdTitle((base["project"] as Record<string, unknown>)["name"]))
+    ) {
+      return base;
+    }
+    const inputObj =
+      input !== null && typeof input === "object" && !Array.isArray(input)
+        ? (input as Record<string, unknown>)
+        : null;
+    const rawProjectId = base["project_id"] ?? inputObj?.["project_id"];
+    if (typeof rawProjectId !== "string" || !UI_HINT_ULID_RE.test(rawProjectId)) {
+      return base;
+    }
+    let hint = this.entries.get(rawProjectId);
+    if (!hint && fetchProject) {
+      try {
+        const fetched = await fetchProject(rawProjectId);
+        if (fetched && (fetched.name || fetched.region)) {
+          this.remember(rawProjectId, fetched);
+          hint = this.entries.get(rawProjectId);
+        }
+      } catch {
+        return base;
+      }
+    }
+    if (!hint?.name && !hint?.region) return base;
+    return {
+      ...base,
+      ...(hint.name ? { project_name: hint.name } : {}),
+      ...(base["region"] === undefined && hint.region ? { project_region: hint.region } : {}),
+    };
+  }
+}

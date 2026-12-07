@@ -129,6 +129,8 @@ export interface PreviewView {
   readonly retry_after_seconds: number | null;
   /** Present when the managed starter is still being prepared after opening a preview. */
   readonly next_step?: string;
+  /** Optional display name of the project shown on preview cards without needing a second lookup. */
+  readonly project_name?: string;
   /** Null until a source has been applied; then what the app's database needs. */
   readonly data: PreviewDataView | null;
 }
@@ -145,9 +147,14 @@ export function parsePreviewView(
   const row = value as Record<string, unknown>;
   const ulid = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/u;
   const starterPending = Object.hasOwn(row, "next_step");
+  const hasProjectName = Object.hasOwn(row, "project_name");
   if (
     Object.keys(row).sort().join(",") !==
-      `applied_source,data,environment,expires_at,failure,id,${starterPending ? "next_step," : ""}project_id,ready_to_show,retry_after_seconds,source,status,url` ||
+      `applied_source,data,environment,expires_at,failure,id,${starterPending ? "next_step," : ""}project_id,${hasProjectName ? "project_name," : ""}ready_to_show,retry_after_seconds,source,status,url` ||
+    (hasProjectName &&
+      (typeof row["project_name"] !== "string" ||
+        row["project_name"].trim().length === 0 ||
+        [...row["project_name"]].length > 128)) ||
     (starterPending &&
       (row["next_step"] !== MANAGED_STARTER_PREVIEW_NEXT_STEP ||
         row["source"] !== null ||
