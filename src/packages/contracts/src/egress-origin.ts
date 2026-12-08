@@ -8,6 +8,13 @@ const IPV4_LITERAL = /^\d{1,3}(?:\.\d{1,3}){3}$/u;
 // The platform supplies the mail, storage and connection origins. Customers never declare them.
 const PLATFORM_GATEWAY_NAME =
   /(?:^|\.)ohmyho-(?:mail|storage)-gateway-[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9-]*\.workers\.dev$/u;
+// Authenticated app-to-jobs gateway origins: customers declare the environment's jobs origin in
+// runtime.egress.allow so WFP management permits the matching job-files origin and injects OHMYHOST_JOBS_BASE_URL
+// and OHMYHOST_JOBS_TOKEN.
+const CUSTOMER_ALLOWED_PLATFORM_ORIGINS = new Set([
+  "https://jobs.ohmyho.st",
+  "https://jobs.dev.ohmyho.st",
+]);
 
 /**
  * The one DNS rule for an egress origin, shared by every validator that accepts one: `https://` with no port, path,
@@ -36,9 +43,10 @@ export function isDnsEgressOrigin(value: unknown): value is string {
   );
 }
 
-/** A customer-authored egress origin: the DNS rule, and never a platform or Cloudflare API host. */
+/** A customer-authored egress origin: the DNS rule, and never a platform or Cloudflare API host (except the jobs gateway). */
 export function isCustomerEgressOrigin(value: unknown): value is string {
   if (!isDnsEgressOrigin(value)) return false;
+  if (CUSTOMER_ALLOWED_PLATFORM_ORIGINS.has(value)) return true;
   const { hostname } = new URL(value);
   return (
     !PLATFORM_GATEWAY_NAME.test(hostname) &&
