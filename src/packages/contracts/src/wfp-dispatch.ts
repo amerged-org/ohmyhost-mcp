@@ -8,6 +8,12 @@ export const WFP_DISPATCH_LIMITS = Object.freeze({
   cpuMs: 50,
   subRequests: 10,
 });
+
+/** Scheduled cron runs for Paid workspaces with available credit; WFP CPU metering still applies. */
+export const WFP_SCHEDULED_PAID_DISPATCH_LIMITS = Object.freeze({
+  cpuMs: 30_000,
+  subRequests: 1_000,
+});
 export const WFP_EGRESS_CONTEXT_VERSION = 1 as const;
 
 /** The trusted `EGRESS_CONTEXT` parameter the dispatcher hands the outbound policy Worker. */
