@@ -266,7 +266,7 @@ export const PROBLEM_POLICY = {
   compute_performance_paid_required: {
     side: "not_set_up",
     next_step:
-      "Check organization_account_get for coverage and show the user the requirement. Use billing_checkout_create only if they request Paid access.",
+      "Check organization_account_get for coverage and show the user the requirement. Share billing_plans.paid to jump to Stripe Checkout, or use billing_checkout_create only if they request Paid access.",
     status: 403,
     retryable: false,
     action:
@@ -278,7 +278,7 @@ export const PROBLEM_POLICY = {
   compute_paid_required: {
     side: "not_set_up",
     next_step:
-      "Check organization_account_get for coverage and database_compute_get for the current size. Use billing_checkout_create only if the user requests Paid access.",
+      "Check organization_account_get for coverage and database_compute_get for the current size. Share billing_plans.paid to jump to Stripe Checkout, or use billing_checkout_create only if the user requests Paid access.",
     status: 403,
     retryable: false,
     action:
@@ -888,7 +888,7 @@ export const PROBLEM_POLICY = {
   insufficient_organization_credits: {
     side: "not_set_up",
     next_step:
-      "Use organization_credits_get to show the available credits. Start billing_checkout_create only if the user asks to buy credits.",
+      "Use organization_credits_get to show the available credits and share billing_plans.topup (one-time credits, Free or Paid) or billing_plans.paid (Paid plan) to jump to Stripe Checkout. Start billing_checkout_create only if the user asks to buy credits.",
     say_to_user: "The workspace needs more credits to continue.",
     status: 402,
     retryable: false,
@@ -912,7 +912,7 @@ export const PROBLEM_POLICY = {
   paid_plan_required: {
     side: "not_set_up",
     next_step:
-      "Read organization_account_get and explain which action requires Paid access. Start billing_checkout_create only if the user asks to upgrade.",
+      "Read organization_account_get and explain which action requires Paid access. Share billing_plans.paid to jump to Stripe Checkout, or start billing_checkout_create only if the user asks to upgrade.",
     say_to_user: "This action requires a Paid workspace.",
     status: 402,
     retryable: false,
@@ -1263,7 +1263,7 @@ export const PROBLEM_POLICY = {
   database_migrate_paid_required: {
     side: "not_set_up",
     next_step:
-      "Dev is a Paid environment. Apply the migration files to Prod with environment prod, or read organization_account_get and start billing_checkout_create only if the user asks to upgrade.",
+      "Dev is a Paid environment. Apply the migration files to Prod with environment prod, or read organization_account_get and share billing_plans.paid to jump to Stripe Checkout (or start billing_checkout_create only if the user asks to upgrade).",
     say_to_user:
       "The Dev database needs a Paid workspace. This workspace can apply the migration files to Prod only.",
     status: 409,

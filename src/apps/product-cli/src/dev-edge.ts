@@ -251,27 +251,46 @@ export async function buildLocalEdgeWorkerEnv(options: {
   let bridgeOrigin: string;
   try {
     const parsed = new URL(rawOrigin);
-    if (parsed.protocol !== "https:") throw new Error();
+    if (
+      parsed.protocol !== "https:" ||
+      parsed.port !== "" ||
+      parsed.username !== "" ||
+      parsed.password !== "" ||
+      parsed.pathname !== "/" ||
+      parsed.search !== "" ||
+      parsed.hash !== "" ||
+      (parsed.origin !== DEFAULT_API_ORIGIN && parsed.origin !== DEV_API_ORIGIN)
+    ) {
+      throw new Error();
+    }
     bridgeOrigin = parsed.origin;
   } catch {
-    throw new DevLocalError("dev_env_invalid", "OHMYHOST_API_ORIGIN must be a valid https origin.");
+    throw new DevLocalError(
+      "dev_env_invalid",
+      "OHMYHOST_API_ORIGIN must be https://app.ohmyho.st or https://dev.app.ohmyho.st.",
+    );
   }
   const envSelector =
     options.environment ??
     (options.env["OHMYHOST_ENVIRONMENT"] === "dev" || options.env["OHMYHOST_ENVIRONMENT"] === "prod"
       ? options.env["OHMYHOST_ENVIRONMENT"]
       : "default");
-  const jurisdiction =
-    options.aiJurisdiction ?? (options.env["OHMYHOST_AI_JURISDICTION"] === "eu" ? "eu" : "any");
+  const rawJurisdiction = options.env["OHMYHOST_AI_JURISDICTION"]?.trim();
+  const explicitJurisdiction =
+    rawJurisdiction === "eu" || rawJurisdiction === "any" ? rawJurisdiction : undefined;
   const fetcher = options.fetch ?? globalThis.fetch.bind(globalThis);
 
   let environmentId = options.env["OHMYHOST_ENVIRONMENT_ID"]?.trim() ?? "";
+  let resolvedAiJurisdiction: "any" | "eu" | undefined;
+  let capabilityTokens: Record<"storage" | "mail" | "ai" | "browser" | "jobs", string> | null =
+    null;
   if (environmentId === "") {
     const resolveUrl = `${bridgeOrigin}/v1/projects/${projectId}/environments/${envSelector}/runtime/resolve`;
     const res = await fetcher(
       new Request(resolveUrl, {
         method: "GET",
         headers: { authorization: `Bearer ${token}`, accept: "application/json" },
+        redirect: "manual",
       }),
     );
     if (!res.ok) {
@@ -280,7 +299,11 @@ export async function buildLocalEdgeWorkerEnv(options: {
         `Failed to resolve cloud runtime environment (HTTP ${res.status}). Check OHMYHOST_API_TOKEN and OHMYHOST_PROJECT_ID.`,
       );
     }
-    const body = (await res.json()) as { environment_id?: unknown };
+    const body = (await res.json()) as {
+      environment_id?: unknown;
+      ai_jurisdiction?: unknown;
+      capability_tokens?: unknown;
+    };
     if (typeof body.environment_id !== "string" || !ULID.test(body.environment_id)) {
       throw new DevLocalError(
         "dev_env_invalid",
@@ -288,7 +311,26 @@ export async function buildLocalEdgeWorkerEnv(options: {
       );
     }
     environmentId = body.environment_id;
+    if (body.ai_jurisdiction === "any" || body.ai_jurisdiction === "eu") {
+      resolvedAiJurisdiction = body.ai_jurisdiction;
+    }
+    const rawTokens = body.capability_tokens;
+    if (typeof rawTokens === "object" && rawTokens !== null && !Array.isArray(rawTokens)) {
+      const record = rawTokens as Record<string, unknown>;
+      const keys = ["storage", "mail", "ai", "browser", "jobs"] as const;
+      if (keys.every((k) => typeof record[k] === "string" && API_TOKEN.test(record[k]))) {
+        capabilityTokens = {
+          storage: record["storage"] as string,
+          mail: record["mail"] as string,
+          ai: record["ai"] as string,
+          browser: record["browser"] as string,
+          jobs: record["jobs"] as string,
+        };
+      }
+    }
   }
+  const jurisdiction =
+    options.aiJurisdiction ?? explicitJurisdiction ?? resolvedAiJurisdiction ?? "eu";
 
   const base = `${bridgeOrigin}/v1/projects/${projectId}/environments/${envSelector}/runtime`;
   const authHeaders = (extra?: Record<string, string>) => ({
@@ -302,6 +344,7 @@ export async function buildLocalEdgeWorkerEnv(options: {
           method: "POST",
           headers: authHeaders({ "content-type": "application/json" }),
           body: JSON.stringify(["object", Object.entries(input as Record<string, unknown>)]),
+          redirect: "manual",
         }),
       );
       if (!res.ok) throw new Error(`database_bridge_http_${res.status}`);
@@ -313,18 +356,78 @@ export async function buildLocalEdgeWorkerEnv(options: {
           method: "POST",
           headers: authHeaders({ "content-type": "application/json" }),
           body: JSON.stringify(statements),
+          redirect: "manual",
         }),
       );
       if (!res.ok) throw new Error(`database_bridge_http_${res.status}`);
       return res.json();
     },
+    async hashPassword(password: string) {
+      return callBridgePassword(
+        `${base}/database/hash-password`,
+        ["string", password],
+        (value): value is string => typeof value === "string",
+      );
+    },
+    async verifyPassword(input: { readonly password: string; readonly hash: string }) {
+      return callBridgePassword(
+        `${base}/database/verify-password`,
+        [
+          "object",
+          [
+            ["hash", ["string", input.hash]],
+            ["password", ["string", input.password]],
+          ],
+        ],
+        (value): value is boolean => typeof value === "boolean",
+      );
+    },
   });
+
+  async function callBridgePassword<T extends string | boolean>(
+    url: string,
+    encodedPayload: unknown,
+    isExpected: (value: unknown) => value is T,
+  ): Promise<T | { status: 503; code: "password_hash_unavailable"; retry_after_seconds: number }> {
+    const unavailable = {
+      status: 503 as const,
+      code: "password_hash_unavailable" as const,
+      retry_after_seconds: 60,
+    };
+    let res: Response;
+    try {
+      res = await fetcher(
+        new Request(url, {
+          method: "POST",
+          headers: authHeaders({ "content-type": "application/json" }),
+          body: JSON.stringify(encodedPayload),
+          redirect: "manual",
+        }),
+      );
+    } catch {
+      return unavailable;
+    }
+    if (!res.ok) {
+      if (res.status === 400) throw new TypeError("password_hash_input_invalid");
+      if (res.status === 403 || res.status === 404) throw new Error("project_database_unavailable");
+      return unavailable;
+    }
+    try {
+      const wire = (await res.json()) as unknown;
+      if (Array.isArray(wire) && wire[0] === "string" && isExpected(wire[1])) return wire[1];
+      if (Array.isArray(wire) && wire[0] === "boolean" && isExpected(wire[1])) return wire[1];
+    } catch {
+      // Fall through to unavailable sentinel.
+    }
+    return unavailable;
+  }
   const authBinding = Object.freeze({
     async validateSession({ cookie }: { readonly cookie: string }) {
       const res = await fetcher(
         new Request(`${base}/native-auth/session`, {
           method: "POST",
           headers: authHeaders({ cookie }),
+          redirect: "manual",
         }),
       );
       if (!res.ok) throw new Error("auth_unavailable");
@@ -344,16 +447,16 @@ export async function buildLocalEdgeWorkerEnv(options: {
     OHMYHOST_DATABASE: databaseBinding,
     OHMYHOST_AUTH: authBinding,
     OHMYHOST_STORAGE_GATEWAY_URL: `${base}/storage`,
-    OHMYHOST_STORAGE_KEY: token,
+    OHMYHOST_STORAGE_KEY: capabilityTokens?.storage ?? token,
     OHMYHOST_MAIL_GATEWAY_URL: `${base}/mail`,
-    OHMYHOST_MAIL_KEY: token,
+    OHMYHOST_MAIL_KEY: capabilityTokens?.mail ?? token,
     OHMYHOST_AI_BASE_URL: `${base}/ai/${jurisdiction}/v1`,
-    OHMYHOST_AI_KEY: token,
+    OHMYHOST_AI_KEY: capabilityTokens?.ai ?? token,
     OHMYHOST_BROWSER_BASE_URL: `${base}/browser/v1`,
     OHMYHOST_BROWSER_GATEWAY_URL: `${base}/browser`,
-    OHMYHOST_BROWSER_KEY: token,
+    OHMYHOST_BROWSER_KEY: capabilityTokens?.browser ?? token,
     OHMYHOST_JOBS_BASE_URL: `${base}/jobs`,
-    OHMYHOST_JOBS_TOKEN: token,
+    OHMYHOST_JOBS_TOKEN: capabilityTokens?.jobs ?? token,
   };
   return { workerEnv, bridgeOrigin };
 }

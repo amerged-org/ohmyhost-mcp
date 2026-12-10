@@ -8,12 +8,12 @@
     "source": "github"
   },
   "websiteUrl": "https://ohmyho.st",
-  "version": "0.1.106",
+  "version": "0.1.107",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@amerged/ohmyhost-mcp",
-      "version": "0.1.106",
+      "version": "0.1.107",
       "transport": {
         "type": "stdio"
       },

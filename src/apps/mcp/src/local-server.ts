@@ -1054,7 +1054,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
     server,
     dependencies,
     "billing_checkout_create",
-    "Owner-only. Create or resume a hosted Checkout and return its payment URL. Paid is USD 10 per month. Each top-up pack costs USD 10 before tax. A purchase grants 100 credits per dollar through USD 100 and 125 per dollar above it. Monthly Paid credits expire at period end and top-up credits have no expiry. An existing active, overdue, unpaid or paused subscription cannot be replaced here. Top-ups require active Paid access. The same offer, pack count and idempotency key identify the original checkout. Available at zero credits.",
+    "Owner-only. Create or resume a hosted Checkout and return its payment URL. Paid is USD 10 per month. Each top-up pack costs USD 10 before tax and is available on both Free and Paid workspaces. A purchase grants 100 credits per dollar through USD 100 and 125 per dollar above it. Monthly Paid credits expire at period end; top-up credits never expire and do not activate Paid features. An existing active, overdue, unpaid or paused subscription cannot be replaced here. The same offer, pack count and idempotency key identify the original checkout. Available at zero credits.",
     z.object({
       organization_id: identifier,
       offer: z.enum(["topup", "paid"]),
@@ -4449,14 +4449,21 @@ function registerProductTool<Schema extends z.ZodObject<z.ZodRawShape>, Result>(
     // The login name chooses the account; it is never part of what the tool sends.
     const { profile_name: login, ...call } = parsed;
     let client: LocalMcpProductClient | undefined;
+    const scope = parsed as Record<string, unknown>;
+    const envOrigin = resolveProductCliEnvironment(dependencies.environment).apiOrigin;
     try {
       client = await dependencies.authenticatedClient(context.mcpReq.signal, selection(parsed));
       const value = await execute(client, call as z.output<Schema>, context.mcpReq.signal);
-      const scope = parsed as Record<string, unknown>;
+      const organizationId =
+        typeof scope["organization_id"] === "string"
+          ? scope["organization_id"]
+          : (client.actingAs?.()?.profile?.organization_id ?? null);
       const guided = withChatGuidance(name, value, {
         starterRequested:
           scope["source_provider"] === "managed" && scope["template"] === "vite-react",
         local: true,
+        billingOrigin: envOrigin,
+        organizationId,
       });
       const hints = uiHintsForServer(server);
       hints.rememberFromPayload(guided);
@@ -4479,7 +4486,11 @@ function registerProductTool<Schema extends z.ZodObject<z.ZodRawShape>, Result>(
         });
       return result;
     } catch (error) {
-      return toolError(error, dependencies, client?.actingAs?.());
+      const organizationId =
+        typeof scope["organization_id"] === "string"
+          ? scope["organization_id"]
+          : (client?.actingAs?.()?.profile?.organization_id ?? null);
+      return toolError(error, dependencies, client?.actingAs?.(), organizationId);
     }
   };
   server.registerTool(
@@ -4574,15 +4585,18 @@ function toolError(
   error: unknown,
   dependencies: LocalOhmyhostMcpDependencies,
   actingAs?: IdentityReport["context"],
+  organizationId?: string | null,
 ): CallToolResult {
-  const safe = safeFailure(
-    error,
-    resolveProductCliEnvironment(dependencies.environment).commandPrefix,
-  );
+  const env = resolveProductCliEnvironment(dependencies.environment);
+  const safe = safeFailure(error, env.commandPrefix);
   return {
     ...toolResult({
       error: {
-        ...renderChatProblem(safe.code, safe),
+        ...renderChatProblem(safe.code, {
+          ...safe,
+          billingOrigin: env.apiOrigin,
+          organizationId: organizationId ?? actingAs?.profile?.organization_id ?? null,
+        }),
         ...(safe.suggestedAction === undefined ? {} : { suggested_action: safe.suggestedAction }),
         ...(safe.sqlDiagnostic === undefined ? {} : { sql_diagnostic: safe.sqlDiagnostic }),
         ...(actingAs !== undefined && ACCOUNT_SENSITIVE_PROBLEMS.has(safe.code)

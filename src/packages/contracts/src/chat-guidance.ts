@@ -148,6 +148,49 @@ function argumentIssueReason(issue: ToolInputIssue): string {
   }
 }
 
+const BILLING_ORG_ULID = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/u;
+const BILLING_PROBLEM_CODES = new Set([
+  "insufficient_organization_credits",
+  "paid_plan_required",
+  "compute_paid_required",
+  "compute_performance_paid_required",
+  "database_migrate_paid_required",
+]);
+
+export interface BillingLinks {
+  readonly billing_url: string;
+  readonly billing_plans: {
+    readonly paid: string;
+    readonly topup: string;
+  };
+}
+
+export function billingLinks(origin: string, organizationId?: string | null): BillingLinks {
+  const base = new URL(origin);
+  if (
+    base.protocol !== "https:" ||
+    base.username ||
+    base.password ||
+    base.pathname !== "/" ||
+    base.search ||
+    base.hash
+  )
+    throw new TypeError("Invalid billing origin");
+  const org =
+    typeof organizationId === "string" && BILLING_ORG_ULID.test(organizationId)
+      ? organizationId
+      : null;
+  const orgQuery = org ? `?organization=${org}` : "";
+  const orgAmp = org ? `&organization=${org}` : "";
+  return {
+    billing_url: `${base.origin}/billing${orgQuery}`,
+    billing_plans: {
+      paid: `${base.origin}/billing?plan=paid${orgAmp}`,
+      topup: `${base.origin}/billing?plan=topup&packs=1${orgAmp}`,
+    },
+  };
+}
+
 export function renderChatProblem(
   code: string,
   facts: {
@@ -159,6 +202,8 @@ export function renderChatProblem(
     readonly issues?: readonly ChatArgumentIssue[];
     readonly workspaceChoices?: readonly WorkspaceChoice[] | null;
     readonly frameworkDiagnostic?: FrameworkConversionDiagnostic | null;
+    readonly billingOrigin?: string;
+    readonly organizationId?: string | null;
   } = {},
 ) {
   const policy = Object.hasOwn(PROBLEM_POLICY, code)
@@ -235,6 +280,9 @@ export function renderChatProblem(
         }),
     ...(diagnostic?.code === "source_syntax_error"
       ? { path: diagnostic.path, line: diagnostic.line, column: diagnostic.column }
+      : {}),
+    ...(facts.billingOrigin && BILLING_PROBLEM_CODES.has(code)
+      ? billingLinks(facts.billingOrigin, facts.organizationId)
       : {}),
   };
 }
@@ -539,16 +587,45 @@ export function parseOperationWork(value: unknown): OperationWork {
 export function withChatGuidance(
   tool: string,
   value: unknown,
-  options: { starterRequested?: boolean; local?: boolean } = {},
+  options: {
+    starterRequested?: boolean;
+    local?: boolean;
+    billingOrigin?: string;
+    organizationId?: string | null;
+  } = {},
 ): unknown {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return value;
   let result = value as ChatResult;
   let guidance: ChatGuidance | null;
   switch (tool) {
+    case "organization_account_get":
+    case "organization_credits_get": {
+      if (!options.billingOrigin || typeof result["organization_id"] !== "string") return value;
+      const orgId = BILLING_ORG_ULID.test(result["organization_id"])
+        ? result["organization_id"]
+        : options.organizationId;
+      return {
+        ...result,
+        ...billingLinks(options.billingOrigin, orgId),
+        next_step:
+          tool === "organization_account_get"
+            ? "Share billing_plans.paid ($10/month Paid plan) or billing_plans.topup ($10 per 1,000-credit pack, available on Free and Paid; adjust packs=1..100) so the user can open billing and jump straight to Stripe Checkout."
+            : "Share billing_plans.topup ($10 per 1,000-credit pack, available on Free and Paid; adjust packs=1..100) or billing_plans.paid ($10/month Paid plan) so the user can open billing and jump straight to Stripe Checkout.",
+      };
+    }
     case "preview_get":
-    case "preview_open":
+    case "preview_open": {
       guidance = previewGuidance(result);
+      const failure = result["failure"];
+      if (
+        options.billingOrigin &&
+        typeof failure === "object" &&
+        failure !== null &&
+        (failure as Record<string, unknown>)["code"] === "admission_credits"
+      )
+        result = { ...result, ...billingLinks(options.billingOrigin, options.organizationId) };
       break;
+    }
     case "source_changes":
     case "source_upload_commit":
       guidance = sourceSaveGuidance(result);

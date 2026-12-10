@@ -93,9 +93,9 @@ import {
   writeProjectDatabase,
 } from "./sdk.gen.js";
 export const remoteMcpContractSha256 =
-  "57531f51c2ea6d5a8ae1be74f2eec18fe18b852f7e0a7febf7b77625e174508a";
+  "d4f49cf937a637088d372667838857019a713767da93092cbf25e2af685b4703";
 export const remoteMcpContractVersion = "0.0.0";
-export const remoteMcpReleaseVersion = "0.1.106";
+export const remoteMcpReleaseVersion = "0.1.107";
 export interface RemoteMcpOperation {
   operationId: string;
   method: string;
@@ -7964,7 +7964,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     path: "/v1/organizations/{organization_id}/billing/checkouts",
     summary: "Create or resume an owner's hosted Stripe Checkout",
     description:
-      "Returns a human payment URL, never charges a saved card. Paid is USD 10/month; each top-up pack is USD 10 before tax; a purchase grants 100 credits per dollar up to USD 100 and 125 credits per dollar for the part above, so 10 packs grant 10000 and 20 packs grant 22500 credits. Top-ups require active Paid access and never expire, also after the workspace returns to Free. Monthly Paid credits expire at billing-period end without rollover. Retry the same offer, packs and Idempotency-Key after uncertainty. Browser return is not payment proof; read this checkout and the organization balance. A conflicting or existing subscription returns billing_purchase_conflict (409); read the original checkout or request an owner billing portal URL instead of another purchase. Works at zero credits.",
+      "Returns a human payment URL, never charges a saved card. Paid is USD 10/month; each top-up pack is USD 10 before tax and is available on both Free and Paid workspaces; a purchase grants 100 credits per dollar up to USD 100 and 125 credits per dollar for the part above, so 10 packs grant 10000 and 20 packs grant 22500 credits. Top-ups never expire and do not activate Paid features. Monthly Paid credits expire at billing-period end without rollover. Retry the same offer, packs and Idempotency-Key after uncertainty. Browser return is not payment proof; read this checkout and the organization balance. A conflicting or existing subscription returns billing_purchase_conflict (409); read the original checkout or request an owner billing portal URL instead of another purchase. Works at zero credits.",
     disposition: "named",
     toolNames: ["billing_checkout_create"],
     requestBody: {
@@ -28857,7 +28857,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
     name: "billing_checkout_create",
     title: "Create or resume an owner's hosted Stripe Checkout",
     description:
-      "Owner-only. Create or resume a hosted Checkout and return its payment URL. Paid is USD 10 per month. Each top-up pack costs USD 10 before tax. A purchase grants 100 credits per dollar through USD 100 and 125 per dollar above it. Monthly Paid credits expire at period end and top-up credits have no expiry. An existing active, overdue, unpaid or paused subscription cannot be replaced here. Top-ups require active Paid access. The same offer, pack count and idempotency key identify the original checkout. Available at zero credits.",
+      "Owner-only. Create or resume a hosted Checkout and return its payment URL. Paid is USD 10 per month. Each top-up pack costs USD 10 before tax and is available on both Free and Paid workspaces. A purchase grants 100 credits per dollar through USD 100 and 125 per dollar above it. Monthly Paid credits expire at period end; top-up credits have no expiry and do not activate Paid features. An existing active, overdue, unpaid or paused subscription cannot be replaced here. The same offer, pack count and idempotency key identify the original checkout. Available at zero credits.",
     annotations: {
       readOnlyHint: false,
       destructiveHint: true,
