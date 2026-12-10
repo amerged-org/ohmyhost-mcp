@@ -10,6 +10,7 @@ export interface OhmyhostSkillResource {
   readonly skillName: string;
   readonly relativePath: string;
   readonly uri: string;
+  readonly version: string;
   readonly title: string;
   readonly description: string;
   readonly mimeType: "text/markdown" | "text/plain";

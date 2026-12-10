@@ -16,6 +16,7 @@ export function createOhmyhostMcpServer(name = "ohmyhost", instructions?: string
         title: resource.title,
         description: resource.description,
         mimeType: resource.mimeType,
+        _meta: { version: resource.version },
       },
       async (uri) => ({
         contents: [
@@ -23,6 +24,7 @@ export function createOhmyhostMcpServer(name = "ohmyhost", instructions?: string
             uri: uri.href,
             mimeType: resource.mimeType,
             text: resource.text,
+            _meta: { version: resource.version },
           },
         ],
       }),

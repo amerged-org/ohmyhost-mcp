@@ -669,7 +669,8 @@ const HELP_USAGE = Object.freeze({
     "ohmyhost mail workspace dns-revoke --organization ULID --mail-domain ULID --expected-revision N --idempotency-key KEY --yes --json",
   "mail workspace dns-status":
     "ohmyhost mail workspace dns-status --organization ULID --mail-domain ULID --json",
-  "mail binding get": "ohmyhost mail binding get --project ULID --environment PROD_ULID --json",
+  "mail binding get":
+    "ohmyhost mail binding get --project ULID --environment ENVIRONMENT_ULID --json",
   "mail binding set":
     "ohmyhost mail binding set --project ULID --environment PROD_ULID --mail-domain ULID --sending true --sender-addresses contact@mail.example.com,contracts@mail.example.com --default-from contracts@mail.example.com [--reply-to owner@example.com] --expected-revision N --idempotency-key KEY --json",
   "mail binding detach":

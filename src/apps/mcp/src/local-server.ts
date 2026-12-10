@@ -795,6 +795,7 @@ const LOCAL_SERVER_INSTRUCTIONS =
   "A local agent signs in with ohmyhost login --json (one link, one code, also in a container), a chat with the remote tools uses identity_get, and CI uses OHMYHOST_TOKEN; a private value never enters chat or tool arguments: a local agent whose customer has no terminal asks for the protected 24-hour form with secret_form_request and reads secret_form_status, and a customer at a terminal uses the CLI's standard input (secret_set_command). " +
   "If the user has no workspace, ohmyho.st creates My workspace right after their first verified sign-in. " +
   "Read the resource skill://ohmyhost/ohmyhost-get-started/SKILL.md and verify the chosen access with identity_get; read project_context_get before acting on a project. " +
+  `Current ohmyho.st client release is ${mcpPackage.version}. If any loaded local Skill or client is older than ${mcpPackage.version} or https://ohmyho.st/client-release.json, tell the customer it is outdated, prefer live skill://ohmyhost/* MCP resources, and update CLI/MCP (npm install --global @amerged/ohmyhost-cli@latest @amerged/ohmyhost-mcp@latest) and Skills (npx skills add amerged-org/ohmyhost-docs --all). ` +
   "This server is also ohmyho.st support: report a bug, issue or feature request with feedback_submit, give the user the receipt ID and follow up with feedback_status (https://docs.ohmyho.st/support).";
 
 export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDependencies) {
