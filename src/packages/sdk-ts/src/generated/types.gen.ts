@@ -2617,6 +2617,7 @@ export type ProblemDetails = {
     | "project_operation_in_progress"
     | "native_user_conflict"
     | "preview_not_open"
+    | "managed_source_pending"
     | "project_domains_conflict";
   request_id: string;
   retryable: boolean;
@@ -3947,6 +3948,10 @@ export type GetProjectPreviewErrors = {
    * The resource does not exist or is not visible to the authenticated principal.
    */
   404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  409: ProblemDetails;
   /**
    * The request failed.
    */

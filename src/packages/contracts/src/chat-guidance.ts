@@ -303,7 +303,7 @@ export const CHAT_MAIN_PATH_INSTRUCTIONS =
 export const PREVIEW_OPEN_DESCRIPTION =
   "Open a private live preview on Free or Paid. Waits briefly for a managed starter. If it is still pending, retry preview_open after retry_after_seconds. Share the link when ready_to_show is true. Links last up to 24 hours. Preview does not save app data.";
 export const PREVIEW_GET_DESCRIPTION =
-  "Read the private live preview for the specified project and environment. Returns its private link, state, saved and applied versions, expiry, failure details, database readiness and ready_to_show. Links last at most 24 hours. Database readiness is reported independently of ready_to_show. Preview does not persist application data.";
+  "Read the private live preview for the specified project and environment, returning HTTP 409 preview_not_open if no preview is open yet. When open, returns its private link, state, saved and applied versions, expiry, failure details, database readiness and ready_to_show. Links last at most 24 hours. Database readiness is reported independently of ready_to_show. Preview does not persist application data.";
 
 /** The question the user answers before database files are applied; the platform never chooses where. */
 function previewDataGuidance(view: ChatResult): ChatGuidance | null {

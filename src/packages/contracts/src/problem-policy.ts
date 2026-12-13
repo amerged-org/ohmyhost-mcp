@@ -1327,12 +1327,22 @@ export const PROBLEM_POLICY = {
   preview_not_open: {
     side: "not_set_up",
     next_step:
-      "Call preview_open for the selected environment before creating or reading a preview share link or access ticket.",
+      "Call preview_open for the selected environment before reading the preview status or creating or reading a preview share link or access ticket.",
     status: 409,
     retryable: false,
     title: "Preview is not open",
     action:
-      "This project has no open live preview in the selected environment. Open one with 'ohmyhost preview open --project ULID --environment dev|prod --json' first, then request the share link or access ticket.",
+      "This project has no open live preview in the selected environment. Open one with 'ohmyhost preview open --project ULID --environment dev|prod --json' first, then read the preview or request a share link or access ticket.",
+  },
+  managed_source_pending: {
+    side: "not_set_up",
+    next_step:
+      "Call source_get to check the pending initialization status, wait until status becomes ready, and only then read source files, history, or diff. If needed, run source_initialize after generation synchronization.",
+    status: 409,
+    retryable: true,
+    title: "Managed source is still initializing",
+    action:
+      "This project's managed source is still initializing. Check status with 'ohmyhost source status --project ULID --json' until status is ready, or run 'ohmyhost source initialize --project ULID --template empty|vite-react --expected-source-generation N --idempotency-key KEY --json' if no source initialization is running.",
   },
 } as const satisfies Readonly<
   Record<

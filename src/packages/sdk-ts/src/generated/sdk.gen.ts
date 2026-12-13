@@ -983,7 +983,7 @@ export const stopProjectPreview = <ThrowOnError extends boolean = true>(
 /**
  * Read the preview for a project environment
  *
- * Requires project write permission to retrieve the private capability URL. Free projects have Prod; Paid projects can also have Dev.
+ * Requires project write permission to retrieve the private capability URL. Free projects have Prod; Paid projects can also have Dev. Returns 409 preview_not_open when no preview is open in the selected environment.
  */
 export const getProjectPreview = <ThrowOnError extends boolean = true>(
   parameters: {

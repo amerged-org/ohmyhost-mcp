@@ -93,9 +93,9 @@ import {
   writeProjectDatabase,
 } from "./sdk.gen.js";
 export const remoteMcpContractSha256 =
-  "d4f49cf937a637088d372667838857019a713767da93092cbf25e2af685b4703";
+  "f6c3d5abc870e7a37df1214be01047ef41dea918d70a5130b5091cd1cdfdb280";
 export const remoteMcpContractVersion = "0.0.0";
-export const remoteMcpReleaseVersion = "0.1.109";
+export const remoteMcpReleaseVersion = "0.1.110";
 export interface RemoteMcpOperation {
   operationId: string;
   method: string;
@@ -1030,7 +1030,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     path: "/v1/projects/{project_id}/preview",
     summary: "Read the preview for a project environment",
     description:
-      "Requires project write permission to retrieve the private capability URL. Free projects have Prod; Paid projects can also have Dev.",
+      "Requires project write permission to retrieve the private capability URL. Free projects have Prod; Paid projects can also have Dev. Returns 409 preview_not_open when no preview is open in the selected environment.",
     disposition: "named",
     toolNames: ["preview_get"],
     parameters: [
