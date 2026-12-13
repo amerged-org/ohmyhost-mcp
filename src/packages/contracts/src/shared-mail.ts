@@ -110,11 +110,13 @@ export function assertSharedMailResponse(value: unknown, input: SharedMailRespon
       "application_domain_identity",
     ]);
     for (const k of ["mail_domain_id", "organization_id", "project_id", "environment_id"]) id(v[k]);
+    // The sender binding is project-wide: a read through any environment (Dev included) returns the binding with
+    // the environment it is stored on; writes must name that environment exactly.
     if (
       !("projectId" in input) ||
       !("environmentId" in input) ||
       v["project_id"] !== input.projectId ||
-      v["environment_id"] !== input.environmentId ||
+      (input.action !== "binding_get" && v["environment_id"] !== input.environmentId) ||
       ("mailDomainId" in input && v["mail_domain_id"] !== input.mailDomainId)
     )
       invalid();

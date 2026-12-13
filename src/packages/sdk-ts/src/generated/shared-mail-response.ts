@@ -1,5 +1,5 @@
 // Generated from packages/contracts/src/shared-mail.ts by scripts/generate-sdk-ts.mjs.
-// Canonical SHA-256: e41c81ea147aa68b9aa3d034683e9ce0820a7ead342df48ac69ea392dea9b394
+// Canonical SHA-256: f2a7c10c75d09c806cc7e1856d79bad49c8b2c5429388c34bb4066bcf5ebcbc0
 export interface SharedMailResponseContext {
   readonly action: string;
   readonly organizationId?: string;
@@ -112,11 +112,13 @@ export function assertSharedMailResponse(value: unknown, input: SharedMailRespon
       "application_domain_identity",
     ]);
     for (const k of ["mail_domain_id", "organization_id", "project_id", "environment_id"]) id(v[k]);
+    // The sender binding is project-wide: a read through any environment (Dev included) returns the binding with
+    // the environment it is stored on; writes must name that environment exactly.
     if (
       !("projectId" in input) ||
       !("environmentId" in input) ||
       v["project_id"] !== input.projectId ||
-      v["environment_id"] !== input.environmentId ||
+      (input.action !== "binding_get" && v["environment_id"] !== input.environmentId) ||
       ("mailDomainId" in input && v["mail_domain_id"] !== input.mailDomainId)
     )
       invalid();

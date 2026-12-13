@@ -146,7 +146,7 @@ export async function readMergedLocalEnv(
 /**
  * Local parity mirror of `apps/wfp-dispatch/src/outbound.ts`:
  * allows the W57 Cloud Runtime Bridge origin and declared `runtime.egress.allow` origins,
- * refuses Neon hosts, unlisted origins, and redirects with the exact hosted error text.
+ * refuses platform gateway hosts, unlisted origins, and redirects with the exact hosted error text.
  */
 export function createLocalEdgeEgressFetch(options: {
   readonly allowedOrigins: readonly string[];
@@ -162,13 +162,6 @@ export function createLocalEdgeEgressFetch(options: {
       target = new URL(request.url);
     } catch {
       return new Response("Outbound request blocked: the request URL is invalid.", {
-        status: 403,
-        headers: { "cache-control": "no-store", "content-type": "text/plain; charset=utf-8" },
-      });
-    }
-    const host = target.hostname.toLowerCase().replace(/\.+$/u, "");
-    if (["neon.tech", "neon.com"].some((d) => host === d || host.endsWith(`.${d}`))) {
-      return new Response("Outbound request blocked: this database provider is unavailable.", {
         status: 403,
         headers: { "cache-control": "no-store", "content-type": "text/plain; charset=utf-8" },
       });
