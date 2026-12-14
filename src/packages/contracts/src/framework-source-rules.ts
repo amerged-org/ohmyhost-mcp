@@ -849,11 +849,13 @@ function runtimeModeAdmitted(
   crons: boolean,
 ): boolean {
   const mode = configuration.runtime.mode;
+  const hasSubrequests = configuration.runtime.subrequests !== undefined;
   if (framework === "astro")
     return (
       mode === "edge" ||
       (mode === "static" &&
         !crons &&
+        !hasSubrequests &&
         configuration.storage === undefined &&
         configuration.database?.enabled !== true &&
         configuration.mail?.enabled !== true &&
@@ -863,11 +865,15 @@ function runtimeModeAdmitted(
     );
   if (framework === "nextjs") return mode === "edge";
   if (framework === "vite-static")
-    return mode === (viteCompanionRequired(configuration) ? "edge" : "static");
+    return (
+      mode === (viteCompanionRequired(configuration) ? "edge" : "static") &&
+      (mode === "edge" || !hasSubrequests)
+    );
   return (
     mode === "edge" ||
     (mode === "static" &&
       !crons &&
+      !hasSubrequests &&
       configuration.storage === undefined &&
       configuration.ai?.enabled !== true &&
       configuration.browser?.enabled !== true)

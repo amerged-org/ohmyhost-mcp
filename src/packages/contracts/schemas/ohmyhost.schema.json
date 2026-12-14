@@ -111,6 +111,12 @@
           "maxLength": 256,
           "pattern": "^/"
         },
+        "subrequests": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 250,
+          "description": "Maximum subrequests per HTTP request (external fetch calls and binding RPCs such as OHMYHOST_DATABASE). Defaults to 50; maximum 250."
+        },
         "browser": {
           "$ref": "#/$defs/browser"
         },

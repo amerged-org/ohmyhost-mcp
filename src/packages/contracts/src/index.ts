@@ -49,6 +49,7 @@ export interface OhmyhostConfig {
   readonly runtime: Readonly<{
     mode: OhmyhostRuntimeMode;
     healthcheck: string;
+    subrequests?: number;
     egress: Readonly<{ allow: readonly string[] }>;
     browser?: BrowserPolicy;
   }>;
@@ -121,6 +122,9 @@ function normalizeConfiguration(input: OhmyhostConfig): OhmyhostConfig {
     runtime: Object.freeze({
       mode: input.runtime.mode,
       healthcheck: normalizeHealthcheck(input.runtime.healthcheck),
+      ...(input.runtime.subrequests === undefined
+        ? {}
+        : { subrequests: input.runtime.subrequests }),
       egress: Object.freeze({
         allow: normalizeEgressOrigins(input.runtime.egress?.allow),
       }),

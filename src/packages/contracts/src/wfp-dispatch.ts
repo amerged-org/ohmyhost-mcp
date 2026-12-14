@@ -4,10 +4,34 @@
  * code under looser limits than the live request path, and the egress context has one shape for
  * the one outbound policy Worker that parses it.
  */
+export const WFP_HTTP_SUBREQUESTS_MIN = 1;
+export const WFP_HTTP_SUBREQUESTS_DEFAULT = 50;
+export const WFP_HTTP_SUBREQUESTS_MAX = 250;
+
 export const WFP_DISPATCH_LIMITS = Object.freeze({
   cpuMs: 50,
-  subRequests: 10,
+  subRequests: WFP_HTTP_SUBREQUESTS_DEFAULT,
 });
+
+export function isValidWfpHttpSubRequests(value: unknown): value is number {
+  return (
+    typeof value === "number" &&
+    Number.isSafeInteger(value) &&
+    value >= WFP_HTTP_SUBREQUESTS_MIN &&
+    value <= WFP_HTTP_SUBREQUESTS_MAX
+  );
+}
+
+export function resolveWfpHttpDispatchLimits(subRequests?: number) {
+  if (subRequests === undefined) return WFP_DISPATCH_LIMITS;
+  if (!isValidWfpHttpSubRequests(subRequests)) {
+    throw new TypeError("Invalid HTTP subrequests limit");
+  }
+  return Object.freeze({
+    cpuMs: WFP_DISPATCH_LIMITS.cpuMs,
+    subRequests,
+  });
+}
 
 /** Scheduled cron runs for Paid workspaces with available credit; WFP CPU metering still applies. */
 export const WFP_SCHEDULED_PAID_DISPATCH_LIMITS = Object.freeze({
@@ -185,10 +209,22 @@ export function isRuntimeLogExcerpt(value: unknown): value is string {
 }
 
 export function dispatchRuntimeLimit(error: unknown) {
+  if (!(error instanceof Error)) return null;
+  if (
+    /^(?:Too many subrequests|Too many API requests by single worker invocation)\.?$/iu.test(
+      error.message,
+    )
+  ) {
+    return {
+      code: "RUNTIME_RESOURCE_LIMIT_EXCEEDED",
+      status: 503,
+      message:
+        "Runtime resource limit exceeded: the Worker exceeded its HTTP subrequest limit (default 50; configure runtime.subrequests up to 250 in ohmyhost.yaml).",
+    } as const;
+  }
   // Dynamic dispatch can relay application exceptions. These messages only support the
   // generic fallback. CPU attribution requires a provider outcome such as exceededCpu.
   if (
-    !(error instanceof Error) ||
     !/^(?:Worker exceeded resource limits|Worker exceeded (?:the )?CPU time limit|CPU time limit exceeded)\.?$/u.test(
       error.message,
     )

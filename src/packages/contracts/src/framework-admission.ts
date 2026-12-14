@@ -533,10 +533,11 @@ const FRAMEWORK_CONVERSION_DETAILS = Object.freeze({
         text: {
           nextjs: "runtime.mode: edge",
           "vite-static":
-            "runtime.mode: edge with src/ohmyhost/companion.ts when database, auth, mail, ai, browser, storage or functions.crons is set, and static otherwise",
+            "runtime.mode: edge with src/ohmyhost/companion.ts when database, auth, mail, ai, browser, storage, functions.crons or runtime.subrequests is set, and static otherwise",
           "tanstack-start":
-            "runtime.mode: edge, or static without functions.crons, storage, ai and browser",
-          astro: "runtime.mode: static for prerendered sites, or edge with the Cloudflare adapter",
+            "runtime.mode: edge, or static without functions.crons, storage, ai, browser and runtime.subrequests",
+          astro:
+            "runtime.mode: static for prerendered sites (without runtime.subrequests), or edge with the Cloudflare adapter",
         },
       },
     },
