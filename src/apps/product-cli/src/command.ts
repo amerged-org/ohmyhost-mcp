@@ -400,6 +400,12 @@ export type ProductCliCommand =
   | { readonly kind: "version" }
   | { readonly kind: "whoami"; readonly credentialStore: "native" }
   | {
+      readonly kind: "doctor";
+      readonly credentialStore: "native";
+      readonly projectId?: string;
+      readonly environment?: string;
+    }
+  | {
       readonly kind: "organization-create";
       readonly signupSource?: string;
       readonly name: string;
@@ -1392,6 +1398,7 @@ export type RecognizedCommandLabel =
   | "help"
   | "version"
   | "whoami"
+  | "doctor"
   | "credits account"
   | "referral link"
   | "credits balance"
@@ -1570,6 +1577,7 @@ export const recognizedCommandLabel = (argv: readonly string[]): RecognizedComma
       value === "help" ||
       value === "version" ||
       value === "whoami" ||
+      value === "doctor" ||
       value === "init" ||
       value === "login" ||
       value === "logout"
@@ -2208,6 +2216,29 @@ export const parseProductCliCommand = (argv: readonly string[]): ProductCliComma
     values.length === 0
   ) {
     return { kind: "whoami", credentialStore };
+  }
+  if (first === "doctor") {
+    if (dryRun || revoke || yes || wait || follow || stdin) throw new InvalidCommandError();
+    const options = parseOptionalOptions(values, ["--project", "--environment"]);
+    const projectId = options["--project"];
+    const environment = options["--environment"];
+    if (projectId !== undefined && !ORGANIZATION_ULID.test(projectId)) {
+      throw new InvalidCommandError();
+    }
+    if (
+      environment !== undefined &&
+      environment !== "dev" &&
+      environment !== "prod" &&
+      !ORGANIZATION_ULID.test(environment)
+    ) {
+      throw new InvalidCommandError();
+    }
+    return {
+      kind: "doctor",
+      credentialStore,
+      ...(projectId === undefined ? {} : { projectId }),
+      ...(environment === undefined ? {} : { environment }),
+    };
   }
   if (first === "init") {
     if (revoke || yes || wait || follow || stdin) throw new InvalidCommandError();

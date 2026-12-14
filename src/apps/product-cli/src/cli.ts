@@ -348,6 +348,7 @@ export interface ProductCliDependencies {
   readonly waitUntil: (instant: Date, signal: AbortSignal) => Promise<void>;
   readonly lifecycleTimeoutMs: number;
   readonly requestTimeoutMs?: number;
+  readonly publicReleaseFetch?: typeof globalThis.fetch;
   readonly createCorrelationId: () => string;
   readonly diagnosticSink: DiagnosticSink;
   readonly operationEventSink?: { write(value: string): void };
@@ -405,6 +406,8 @@ const HELP_USAGE = Object.freeze({
     "ohmyhost logout [--profile-name NAME] [--revoke] --json (removes only the selected saved login)",
   whoami:
     "ohmyhost whoami [--profile-name NAME] --json (the effective user, organization and saved login)",
+  doctor:
+    "ohmyhost doctor [--project ULID] [--environment dev|prod|ULID] [--profile-name NAME] --json (read-only health check: CLI version vs live release, credentials, API connectivity, workspace, and local project link)",
   "profile list":
     "ohmyhost profile list --json (saved logins on this computer: name, user and organization, never a token; pass --profile-name NAME or set OHMYHOST_PROFILE to choose one)",
   "connection begin":
@@ -1170,6 +1173,7 @@ export class ProductCli {
         });
       }
       if (command.kind === "whoami") return await this.getCurrentIdentity(command, signal);
+      if (command.kind === "doctor") return await this.runDoctor(command, signal);
       if (
         command.kind === "token-create" ||
         command.kind === "token-list" ||
@@ -1923,6 +1927,203 @@ export class ProductCli {
       organizations:
         selection.outcome === "choice_required" ? selection.organizations.map(publicWorkspace) : [],
       next_action: this.workspaceAction(selection),
+    });
+  }
+
+  private async runDoctor(
+    command: Extract<ProductCliCommand, { kind: "doctor" }>,
+    signal: AbortSignal,
+  ): Promise<CliResult> {
+    const fetchFn = this.dependencies.publicReleaseFetch ?? globalThis.fetch;
+    let latestClientVersion: string | null = null;
+    try {
+      const response = await fetchFn("https://ohmyho.st/client-release.json", {
+        signal: boundedSignal(signal, 3_000),
+      });
+      if (response.ok) {
+        const body: unknown = await response.json();
+        if (
+          typeof body === "object" &&
+          body !== null &&
+          "version" in body &&
+          typeof body.version === "string"
+        ) {
+          latestClientVersion = body.version;
+        }
+      }
+    } catch {
+      latestClientVersion = null;
+    }
+
+    const cliVersionCheck =
+      latestClientVersion === null
+        ? {
+            status: "warn" as const,
+            installed: CLI_VERSION,
+            latest: null,
+            detail: "Unable to read https://ohmyho.st/client-release.json",
+          }
+        : latestClientVersion === CLI_VERSION
+          ? {
+              status: "ok" as const,
+              installed: CLI_VERSION,
+              latest: latestClientVersion,
+              detail: "Matches latest published client release",
+            }
+          : {
+              status: "warn" as const,
+              installed: CLI_VERSION,
+              latest: latestClientVersion,
+              detail: `Installed ${CLI_VERSION} differs from published ${latestClientVersion}`,
+            };
+
+    let hasCredential = this.dependencies.apiToken !== undefined;
+    if (!hasCredential) {
+      try {
+        hasCredential = (await this.store(command.credentialStore).read()) !== undefined;
+      } catch {
+        hasCredential = false;
+      }
+    }
+    const credentialsCheck = hasCredential
+      ? {
+          status: "ok" as const,
+          source: this.dependencies.apiToken !== undefined ? "environment_token" : "profile",
+          detail: "Credential present (value omitted)",
+        }
+      : {
+          status: "fail" as const,
+          source: "none",
+          detail: "Not signed in and OHMYHOST_API_TOKEN is unset",
+        };
+
+    const linkDirectory = join(
+      this.dependencies.sourceDirectory ?? process.cwd(),
+      this.dependencies.sourceMetadataDirectory ?? ".ohmyhost",
+    );
+    const links = await readProjectLinks(linkDirectory, this.dependencies.productApiOrigin);
+    const preferredProjectId = command.projectId ?? this.dependencies.linkedProjectId;
+    const matchedLink =
+      preferredProjectId !== undefined
+        ? links.links.find((link) => link.project_id === preferredProjectId)
+        : links.links.length === 1
+          ? links.links[0]
+          : undefined;
+    const localProjectLinkCheck =
+      matchedLink !== undefined
+        ? {
+            status: "ok" as const,
+            linked_projects: links.links.length,
+            project_id: matchedLink.project_id,
+            organization_id: matchedLink.organization_id,
+            provider: matchedLink.version === 3 ? matchedLink.source.provider : "github",
+          }
+        : {
+            status: links.links.length > 0 ? ("warn" as const) : ("skip" as const),
+            linked_projects: links.links.length,
+            project_id: this.dependencies.linkedProjectId ?? null,
+            detail:
+              links.links.length > 0
+                ? "Multiple linked projects in directory; pass --project ULID"
+                : "No local .ohmyhost project link for this API origin",
+          };
+
+    let api: ProductApi | undefined;
+    let apiIdentityCheck: Readonly<Record<string, unknown>>;
+    if (!hasCredential) {
+      apiIdentityCheck = {
+        status: "skip",
+        detail: "Skipped until authenticated",
+      };
+    } else {
+      try {
+        api = await this.authenticatedApi(command.credentialStore, signal);
+        const identity = parseCurrentIdentity(await api.getCurrentIdentity());
+        apiIdentityCheck = {
+          status: identity.organization_ids.length > 0 ? "ok" : "warn",
+          actor_id: identity.actor_id,
+          organization_ids: identity.organization_ids,
+          detail:
+            identity.organization_ids.length > 0
+              ? "API reachable and workspace active"
+              : "Authenticated, but no active workspace selected yet",
+        };
+      } catch {
+        apiIdentityCheck = {
+          status: "fail",
+          detail: "Failed to authenticate or read /v1/me",
+        };
+      }
+    }
+
+    const targetProjectId =
+      command.projectId ?? matchedLink?.project_id ?? this.dependencies.linkedProjectId;
+    let projectContextCheck: Readonly<Record<string, unknown>>;
+    if (api === undefined || apiIdentityCheck["status"] === "fail") {
+      projectContextCheck = {
+        status: "skip",
+        project_id: targetProjectId ?? null,
+        detail: "Skipped until API authentication succeeds",
+      };
+    } else if (targetProjectId === undefined) {
+      projectContextCheck = {
+        status: "skip",
+        project_id: null,
+        detail: "No linked or specified --project ULID",
+      };
+    } else {
+      try {
+        const context = await api.getProjectContext(targetProjectId);
+        assertProjectContext(context);
+        projectContextCheck = {
+          status: "ok",
+          project_id: context.project_id,
+          credit_access: context.credit_access,
+          notes_version: context.notes.version,
+        };
+      } catch {
+        projectContextCheck = {
+          status: "fail",
+          project_id: targetProjectId,
+          detail: "Failed to read project context",
+        };
+      }
+    }
+
+    const ok =
+      credentialsCheck.status === "ok" &&
+      apiIdentityCheck["status"] === "ok" &&
+      projectContextCheck["status"] !== "fail";
+
+    const nextAction =
+      credentialsCheck.status === "fail"
+        ? this.loginAction()
+        : apiIdentityCheck["status"] === "fail"
+          ? `Check OHMYHOST_API_TOKEN or re-authenticate via '${this.dependencies.commandPrefix} login --json'.`
+          : apiIdentityCheck["status"] === "warn"
+            ? `Run '${this.dependencies.commandPrefix} whoami --json' to bind or create a workspace.`
+            : projectContextCheck["status"] === "fail"
+              ? `Verify --project ${String(targetProjectId)} exists in this workspace using '${this.dependencies.commandPrefix} project list --json'.`
+              : cliVersionCheck.status === "warn" && latestClientVersion !== null
+                ? `Update CLI/MCP to ${latestClientVersion} from https://ohmyho.st/client-release.json.`
+                : "Environment looks healthy and ready.";
+
+    return success("doctor", {
+      status: "succeeded",
+      ok,
+      cli_version: CLI_VERSION,
+      latest_client_version: latestClientVersion,
+      api_origin: this.dependencies.productApiOrigin,
+      ...(command.environment === undefined ? {} : { requested_environment: command.environment }),
+      context: this.context(),
+      checks: {
+        cli_version: cliVersionCheck,
+        credentials: credentialsCheck,
+        api_identity: apiIdentityCheck,
+        local_project_link: localProjectLinkCheck,
+        project_context: projectContextCheck,
+      },
+      next_action: nextAction,
     });
   }
 
