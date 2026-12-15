@@ -147,9 +147,10 @@ function escapeInlineScript(source: string): string {
 
 function renderViewHtml(
   view: ViewDefinition,
-  options: { readonly chatGpt: boolean; readonly version: string },
+  options: { readonly chatGpt: boolean; readonly local: boolean; readonly version: string },
 ): string {
   const host = options.chatGpt ? "chatgpt" : "standard";
+  const flavor = options.local ? "local" : "remote";
   const safeVersion = escapeHtmlAttr(options.version);
   const safeTitle = escapeHtmlAttr(view.title);
   return [
@@ -158,7 +159,7 @@ function renderViewHtml(
     "<head>",
     '<meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width,initial-scale=1">',
-    `<meta name="omh-view" data-view-id="${view.id}" data-host="${host}" data-version="${safeVersion}">`,
+    `<meta name="omh-view" data-view-id="${view.id}" data-host="${host}" data-flavor="${flavor}" data-version="${safeVersion}">`,
     `<title>ohmyho.st · ${safeTitle}</title>`,
     `<style>${MCP_APP_RUNTIME_CSS}</style>`,
     "</head>",
@@ -172,9 +173,11 @@ function renderViewHtml(
 
 export function listOhmyhostUiResources(options?: {
   readonly chatGpt?: boolean;
+  readonly local?: boolean;
   readonly version?: string;
 }): readonly OhmyhostUiResource[] {
   const chatGpt = options?.chatGpt === true;
+  const local = options?.local === true;
   const version = options?.version ?? "0.1.0";
   return VIEW_DEFINITIONS.map((view) => ({
     id: view.id,
@@ -183,7 +186,7 @@ export function listOhmyhostUiResources(options?: {
     title: view.title,
     description: view.description,
     mimeType: MCP_APP_MIME_TYPE,
-    html: renderViewHtml(view, { chatGpt, version }),
+    html: renderViewHtml(view, { chatGpt, local, version }),
     meta: {
       ui: {
         csp: {

@@ -49,6 +49,7 @@ import type { NativeAuthCommand } from "./native-auth.js";
 import { isNativeAuthRedirectPath } from "@ohmyhost/contracts/native-auth";
 import {
   normalizeRequestedUserApiKeyPermissions,
+  parseUserApiKeyExpiry,
   USER_API_KEY_ID,
 } from "@ohmyhost/contracts/user-api-keys";
 import { WORKOS_USER_API_KEY_PATTERN } from "@ohmyhost/workos-auth-contracts/user-api-keys";
@@ -298,6 +299,8 @@ export type ProductCliCommand =
       readonly idempotencyKey: string;
       readonly outputPath: string;
       readonly permissions?: readonly string[];
+      /** A UTC instant with milliseconds; absent means the token never expires. */
+      readonly expiresAt?: string;
       readonly credentialStore: "native";
     }
   | {
@@ -310,6 +313,13 @@ export type ProductCliCommand =
       readonly kind: "token-revoke";
       readonly organizationId: string;
       readonly keyId: string;
+      readonly credentialStore: "native";
+    }
+  | {
+      readonly kind: "token-expire";
+      readonly organizationId: string;
+      readonly keyId: string;
+      readonly expiresAt: string;
       readonly credentialStore: "native";
     }
   | {
@@ -1414,6 +1424,7 @@ export type RecognizedCommandLabel =
   | "token create"
   | "token list"
   | "token revoke"
+  | "token expire"
   | "feedback submit"
   | "feedback status"
   | "project create"
@@ -1616,7 +1627,7 @@ export const recognizedCommandLabel = (argv: readonly string[]): RecognizedComma
     if (value === "budget" && values[0] === "get") return "budget get";
     if (value === "budget" && values[0] === "set") return "budget set";
     if (value === "operation" && values[0] === "reconcile") return "operation reconcile";
-    if (value === "token" && ["create", "list", "revoke"].includes(values[0] ?? ""))
+    if (value === "token" && ["create", "list", "revoke", "expire"].includes(values[0] ?? ""))
       return `token ${values[0]}` as RecognizedCommandLabel;
     if (
       value === "export" &&
@@ -2298,10 +2309,19 @@ export const parseProductCliCommand = (argv: readonly string[]): ProductCliComma
     const options = parseOptionalOptions(
       values,
       sub === "create"
-        ? ["--organization", "--name", "--idempotency-key", "--out", "--permissions"]
+        ? [
+            "--organization",
+            "--name",
+            "--idempotency-key",
+            "--out",
+            "--permissions",
+            "--expires-at",
+          ]
         : sub === "list"
           ? ["--organization", "--after"]
-          : ["--organization", "--key"],
+          : sub === "expire"
+            ? ["--organization", "--key", "--expires-at"]
+            : ["--organization", "--key"],
     );
     const organizationId = options["--organization"];
     if (!organizationId || !/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/u.test(organizationId))
@@ -2312,6 +2332,14 @@ export const parseProductCliCommand = (argv: readonly string[]): ProductCliComma
         outputPath = options["--out"],
         rawPermissions = options["--permissions"];
       let permissions: readonly string[] | undefined;
+      let expiresAt: string | undefined;
+      if (options["--expires-at"] !== undefined) {
+        try {
+          expiresAt = parseUserApiKeyExpiry(options["--expires-at"]);
+        } catch {
+          throw new InvalidCommandError();
+        }
+      }
       if (rawPermissions !== undefined) {
         try {
           permissions = normalizeRequestedUserApiKeyPermissions(
@@ -2338,6 +2366,7 @@ export const parseProductCliCommand = (argv: readonly string[]): ProductCliComma
         idempotencyKey,
         outputPath,
         ...(permissions === undefined ? {} : { permissions }),
+        ...(expiresAt === undefined ? {} : { expiresAt }),
         credentialStore,
       };
     }
@@ -2353,6 +2382,21 @@ export const parseProductCliCommand = (argv: readonly string[]): ProductCliComma
     }
     if (sub === "revoke" && yes && options["--key"] && USER_API_KEY_ID.test(options["--key"]))
       return { kind: "token-revoke", organizationId, keyId: options["--key"], credentialStore };
+    if (sub === "expire" && yes && options["--key"] && USER_API_KEY_ID.test(options["--key"])) {
+      let expiresAt: string;
+      try {
+        expiresAt = parseUserApiKeyExpiry(options["--expires-at"]);
+      } catch {
+        throw new InvalidCommandError();
+      }
+      return {
+        kind: "token-expire",
+        organizationId,
+        keyId: options["--key"],
+        expiresAt,
+        credentialStore,
+      };
+    }
     throw new InvalidCommandError();
   }
   if (first === "feedback" && values[0] === "status") {

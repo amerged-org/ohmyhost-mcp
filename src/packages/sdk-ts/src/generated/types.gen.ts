@@ -2586,6 +2586,7 @@ export type ProblemDetails = {
     | "interactive_login_required"
     | "api_key_creation_uncertain"
     | "api_key_permissions_unavailable"
+    | "api_key_expiry_conflict"
     | "reconciliation_exhausted"
     | "reconciliation_not_pending"
     | "reconciliation_required"
@@ -7466,6 +7467,10 @@ export type CreateUserApiKeyData = {
   body: {
     name: string;
     /**
+     * Optional instant, with an explicit `Z` or numeric UTC offset, at which the token stops working. It must lie in the future. Omit it or send null for a token that stays valid until revoked.
+     */
+    expires_at?: string | null;
+    /**
      * Optional non-empty subset of grantable product permissions to narrow this token (for example `["runtime:use"]` for local development against Dev). Omit to grant the default user-token set. `api-keys:manage` is never grantable.
      */
     permissions?: Array<
@@ -7620,6 +7625,69 @@ export type RevokeUserApiKeyResponses = {
 };
 
 export type RevokeUserApiKeyResponse = RevokeUserApiKeyResponses[keyof RevokeUserApiKeyResponses];
+
+export type ExpireUserApiKeyData = {
+  body: {
+    /**
+     * The instant, with an explicit `Z` or numeric UTC offset, at which the token stops working. It must lie in the future and before the current expiry, if any.
+     */
+    expires_at: string;
+  };
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    organization_id: Ulid;
+    key_id: UserApiKeyId;
+  };
+  query?: never;
+  url: "/v1/organizations/{organization_id}/user-api-keys/{key_id}/expire";
+};
+
+export type ExpireUserApiKeyErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  409: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type ExpireUserApiKeyError = ExpireUserApiKeyErrors[keyof ExpireUserApiKeyErrors];
+
+export type ExpireUserApiKeyResponses = {
+  /**
+   * The token's metadata with its expiry now in force.
+   */
+  200: UserApiKey;
+};
+
+export type ExpireUserApiKeyResponse = ExpireUserApiKeyResponses[keyof ExpireUserApiKeyResponses];
 
 export type SubmitFeedbackData = {
   body: FeedbackSubmission;

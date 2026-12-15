@@ -114,8 +114,10 @@ import {
   type ProjectExportDownloadLink,
 } from "@ohmyhost/contracts/project-exports";
 import {
+  parseUserApiKey,
   parseUserApiKeyCreation,
   parseUserApiKeyPage,
+  type UserApiKey,
   type UserApiKeyCreation,
   type UserApiKeyPage,
 } from "@ohmyhost/contracts/user-api-keys";
@@ -133,6 +135,7 @@ import {
   createUserApiKey,
   listUserApiKeys,
   revokeUserApiKey,
+  expireUserApiKey,
   createBillingCheckout,
   getBillingCheckout,
   createBillingPortal,
@@ -419,9 +422,15 @@ export interface ProductApi {
     name: string;
     idempotencyKey: string;
     permissions?: readonly string[];
+    expiresAt?: string;
   }): Promise<UserApiKeyCreation>;
   listUserApiKeys(input: { organizationId: string; after?: string }): Promise<UserApiKeyPage>;
   revokeUserApiKey(input: { organizationId: string; keyId: string }): Promise<void>;
+  expireUserApiKey(input: {
+    organizationId: string;
+    keyId: string;
+    expiresAt: string;
+  }): Promise<UserApiKey>;
   createBillingCheckout(input: {
     organizationId: string;
     offer: "topup" | "paid";
@@ -1151,6 +1160,7 @@ export class GeneratedSdkProductApi implements ProductApi {
                   Parameters<typeof createUserApiKey>[0]["permissions"]
                 >,
               }),
+          ...(input.expiresAt === undefined ? {} : { expires_at: input.expiresAt }),
           "Idempotency-Key": input.idempotencyKey,
         },
         { client: this.#client },
@@ -1169,6 +1179,14 @@ export class GeneratedSdkProductApi implements ProductApi {
     await revokeUserApiKey(
       { organization_id: input.organizationId, key_id: input.keyId },
       { client: this.#client },
+    );
+  }
+  public async expireUserApiKey(input: Parameters<ProductApi["expireUserApiKey"]>[0]) {
+    return parseUserApiKey(
+      await expireUserApiKey(
+        { organization_id: input.organizationId, key_id: input.keyId, expires_at: input.expiresAt },
+        { client: this.#client },
+      ),
     );
   }
   public createBillingCheckout(input: Parameters<ProductApi["createBillingCheckout"]>[0]) {

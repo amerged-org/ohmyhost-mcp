@@ -81,6 +81,59 @@ export function normalizeRequestedUserApiKeyPermissions(
   }
   return Object.freeze(USER_API_KEY_PERMISSIONS.filter((permission) => seen.has(permission)));
 }
+const EXPIRY_PATTERN =
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?(?:(Z)|([+-])(\d{2}):(\d{2}))$/u;
+
+function utcInstant(year: number, month: number, day: number, ...time: number[]): number {
+  // `Date.UTC` maps the years 0 to 99 to 1900 to 1999; the full-year setter does not.
+  const date = new Date(0);
+  date.setUTCFullYear(year, month, day);
+  date.setUTCHours(time[0] ?? 0, time[1] ?? 0, time[2] ?? 0, time[3] ?? 0);
+  return date.getTime();
+}
+
+/**
+ * Parses a requested user-key deadline: an RFC 3339 instant with an explicit `Z` or numeric UTC offset (a local
+ * time without one is ambiguous and refused). Returns the same instant as a UTC ISO string with milliseconds,
+ * the one form that is stored, compared and sent to the provider. Impossible calendar dates and instants that
+ * a four-digit UTC year cannot represent are refused; whether the instant lies in the future is the caller's
+ * decision, made against its own clock.
+ */
+export function parseUserApiKeyExpiry(value: unknown): string {
+  const match = typeof value === "string" ? EXPIRY_PATTERN.exec(value) : null;
+  if (!match) throw new TypeError("Invalid user key expiry");
+  const [year, month, day, hour, minute, second] = match.slice(1, 7).map(Number) as [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+  ];
+  const offsetHours = Number(match[10] ?? 0),
+    offsetMinutes = Number(match[11] ?? 0);
+  const daysInMonth = new Date(utcInstant(year, month, 0)).getUTCDate();
+  if (
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > daysInMonth ||
+    hour > 23 ||
+    minute > 59 ||
+    second > 59 ||
+    offsetHours > 23 ||
+    offsetMinutes > 59
+  )
+    throw new TypeError("Invalid user key expiry");
+  const offset = (match[9] === "-" ? -1 : 1) * (offsetHours * 60 + offsetMinutes) * 60_000;
+  const millis = Number((match[7] ?? "").padEnd(3, "0") || 0);
+  const instant = utcInstant(year, month - 1, day, hour, minute, second, millis) - offset;
+  const iso = Number.isFinite(instant) ? new Date(instant).toISOString() : "";
+  // Years outside 0000 to 9999 print with a sign and six digits.
+  if (!/^\d{4}-/u.test(iso)) throw new TypeError("Invalid user key expiry");
+  return iso;
+}
+
 const ulid = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/u;
 
 function object(value: unknown, fields: string): Record<string, unknown> {

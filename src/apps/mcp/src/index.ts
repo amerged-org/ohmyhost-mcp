@@ -30,7 +30,10 @@ export function createOhmyhostMcpServer(name = "ohmyhost", instructions?: string
       }),
     );
   }
-  for (const resource of listOhmyhostUiResources({ version: mcpPackage.version })) {
+  for (const resource of listOhmyhostUiResources({
+    version: mcpPackage.version,
+    local: name === "ohmyhost-local",
+  })) {
     server.registerResource(
       resource.name,
       resource.uri,

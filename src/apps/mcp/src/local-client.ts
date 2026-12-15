@@ -52,7 +52,7 @@ import {
   EXPORT_PASSWORD_MIN_CHARACTERS,
   exportPasswordMeetsMinimum,
 } from "@ohmyhost/contracts/project-exports";
-import { parseUserApiKeyPage } from "@ohmyhost/contracts/user-api-keys";
+import { parseUserApiKey, parseUserApiKeyPage } from "@ohmyhost/contracts/user-api-keys";
 import { parseFeedbackReceipt, parseFeedbackStatus } from "@ohmyhost/contracts/feedback";
 import { assertOrganizationCreditUsage } from "@ohmyhost/contracts/credit-pricing";
 import {
@@ -97,6 +97,7 @@ import {
   createUserApiKey,
   listUserApiKeys,
   revokeUserApiKey,
+  expireUserApiKey,
   createBillingCheckout,
   getBillingCheckout,
   createBillingPortal,
@@ -495,6 +496,7 @@ export class GeneratedSdkLocalMcpClient implements LocalMcpProductClient {
                   Parameters<typeof createUserApiKey>[0]["permissions"]
                 >,
               }),
+          ...(input.expiresAt === undefined ? {} : { expires_at: input.expiresAt }),
           "Idempotency-Key": input.idempotencyKey,
         },
         { client: this.#client },
@@ -516,6 +518,14 @@ export class GeneratedSdkLocalMcpClient implements LocalMcpProductClient {
     await revokeUserApiKey(
       { organization_id: input.organizationId, key_id: input.keyId },
       { client: this.#client },
+    );
+  }
+  public async expireUserApiKey(input: Parameters<LocalMcpProductClient["expireUserApiKey"]>[0]) {
+    return parseUserApiKey(
+      await expireUserApiKey(
+        { organization_id: input.organizationId, key_id: input.keyId, expires_at: input.expiresAt },
+        { client: this.#client },
+      ),
     );
   }
   public async getCurrentIdentity(signal: AbortSignal): Promise<IdentityReport> {

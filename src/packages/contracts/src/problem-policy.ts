@@ -951,6 +951,16 @@ export const PROBLEM_POLICY = {
       "Report the platform user-key permission configuration through feedback with this request_id; it affects every token the same way, whatever the integration. Repeated login does not fix it. After the platform confirms the fix, repeat the same create with the same name and Idempotency-Key.",
     title: "Token permissions unavailable",
   },
+  api_key_expiry_conflict: {
+    side: "yours",
+    next_step:
+      "Use identity_get to confirm the account, then ask the user to choose an earlier time on the API Tokens page, or to create a new token if this one already expired.",
+    status: 409,
+    retryable: false,
+    action:
+      "A token's expiry can only move earlier: an expired token stays expired and a later time would extend it. Repeating the same time is safe. Create a new token with the expiry you need instead.",
+    title: "Token expiry cannot be moved",
+  },
   reconciliation_required: {
     side: "ours",
     next_step:

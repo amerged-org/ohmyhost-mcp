@@ -8,6 +8,7 @@ import { parseMakeCredentialSelections } from "@ohmyhost/contracts/connection-ma
 import { isUserSecretName, USER_SECRET_NAME_PATTERN } from "@ohmyhost/contracts/secret-names";
 import {
   normalizeRequestedUserApiKeyPermissions,
+  parseUserApiKeyExpiry,
   USER_API_KEY_PERMISSIONS,
 } from "@ohmyhost/contracts/user-api-keys";
 import { isNativeAuthRedirectPath } from "@ohmyhost/contracts/native-auth";
@@ -326,12 +327,18 @@ export interface LocalMcpProductClient {
     idempotencyKey: string;
     outputPath: string;
     permissions?: readonly string[];
+    expiresAt?: string;
   }): Promise<import("@ohmyhost/product-cli").StoredUserApiKey>;
   listUserApiKeys(input: {
     organizationId: string;
     after?: string;
   }): Promise<import("@ohmyhost/contracts/user-api-keys").UserApiKeyPage>;
   revokeUserApiKey(input: { organizationId: string; keyId: string }): Promise<void>;
+  expireUserApiKey(input: {
+    organizationId: string;
+    keyId: string;
+    expiresAt: string;
+  }): Promise<import("@ohmyhost/contracts/user-api-keys").UserApiKey>;
   planPaidDomain(input: {
     projectId: string;
     hostname: string;
@@ -2050,7 +2057,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
     server,
     dependencies,
     "token_create",
-    "Create your own non-expiring API token after interactive login and save it to the selected private env file. Optionally pass permissions (a non-empty unique subset of grantable product permissions, such as ['runtime:use'] for local development; api-keys:manage is never grantable). Returns metadata and file path only. Existing tokens are never overwritten. Configure the MCP process to load this file; never copy the token into a prompt. Reuse the original Idempotency-Key after uncertain creation. Requires `confirmed: true`.",
+    "Create your own API token after interactive login and save it to the selected private env file. It never expires unless you pass expires_at, an RFC 3339 instant in the future with an explicit Z or UTC offset; after an uncertain result repeat the exact same expires_at. Optionally pass permissions (a non-empty unique subset of grantable product permissions, such as ['runtime:use'] for local development; api-keys:manage is never grantable). Returns metadata and file path only. Existing tokens are never overwritten. Configure the MCP process to load this file; never copy the token into a prompt. Reuse the original Idempotency-Key after uncertain creation. Requires `confirmed: true`.",
     z.object({
       organization_id: identifier,
       name: z.string().min(1).max(64),
@@ -2061,6 +2068,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
         .min(1)
         .max(USER_API_KEY_PERMISSIONS.length)
         .optional(),
+      expires_at: z.string().min(1).max(40).optional(),
       confirmed: z.literal(true),
     }),
     (client, input) => {
@@ -2068,12 +2076,15 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
         input.permissions === undefined
           ? undefined
           : normalizeRequestedUserApiKeyPermissions(input.permissions);
+      const expiresAt =
+        input.expires_at === undefined ? undefined : parseUserApiKeyExpiry(input.expires_at);
       return client.createUserApiKey({
         organizationId: input.organization_id,
         name: input.name,
         idempotencyKey: input.idempotency_key,
         outputPath: input.out_file,
         ...(permissions === undefined ? {} : { permissions }),
+        ...(expiresAt === undefined ? {} : { expiresAt }),
       });
     },
     mutationAnnotations(),
@@ -2113,6 +2124,27 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
       });
       return { revoked: true, key_id: input.key_id };
     },
+    destructiveAnnotations(),
+  );
+
+  registerProductTool(
+    server,
+    dependencies,
+    "token_expire",
+    "Schedule an earlier expiry for one of your own API tokens with `confirmed: true` after interactive login. expires_at is an RFC 3339 instant in the future with an explicit Z or UTC offset. An expiry only ever moves earlier: an expired token or a later time is refused (api_key_expiry_conflict) and repeating the same time is safe. To end a token immediately, revoke it directly instead. Other tokens, the login session and env files are unchanged.",
+    z.object({
+      organization_id: identifier,
+      key_id: z.string().regex(/^api_key_[A-Za-z0-9_]{1,120}$/u),
+      expires_at: z.string().min(1).max(40),
+      confirmed: z.literal(true),
+    }),
+    async (client, input) => ({
+      token: await client.expireUserApiKey({
+        organizationId: input.organization_id,
+        keyId: input.key_id,
+        expiresAt: parseUserApiKeyExpiry(input.expires_at),
+      }),
+    }),
     destructiveAnnotations(),
   );
 

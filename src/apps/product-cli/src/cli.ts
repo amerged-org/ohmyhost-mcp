@@ -64,7 +64,7 @@ import {
   preparePrivateSecretFile,
   PrivateSecretFileError,
 } from "./user-token-file.js";
-import { parseUserApiKeyPage } from "@ohmyhost/contracts/user-api-keys";
+import { parseUserApiKey, parseUserApiKeyPage } from "@ohmyhost/contracts/user-api-keys";
 import { assertOrganizationCreditUsage } from "@ohmyhost/contracts/credit-pricing";
 import {
   assertBillingCheckout,
@@ -466,9 +466,11 @@ const HELP_USAGE = Object.freeze({
   "operation reconcile":
     "ohmyhost operation reconcile OPERATION_ULID --idempotency-key KEY --yes --json",
   "token create":
-    "ohmyhost token create --organization ULID --name NAME --idempotency-key KEY --out .env.local [--permissions PERM[,PERM]] --json (optional --permissions narrows the token, e.g. --permissions runtime:use for local development; api-keys:manage is never grantable)",
+    "ohmyhost token create --organization ULID --name NAME --idempotency-key KEY --out .env.local [--permissions PERM[,PERM]] [--expires-at INSTANT] --json (optional --permissions narrows the token, e.g. --permissions runtime:use for local development; api-keys:manage is never grantable. Optional --expires-at is an RFC 3339 instant in the future with an explicit Z or UTC offset, e.g. 2027-01-31T12:00:00Z; without it the token never expires. After an uncertain result repeat the command with the same --idempotency-key and the exact same --expires-at)",
   "token list": "ohmyhost token list --organization ULID [--after KEY_ID] --json",
   "token revoke": "ohmyhost token revoke --organization ULID --key KEY_ID --yes --json",
+  "token expire":
+    "ohmyhost token expire --organization ULID --key KEY_ID --expires-at INSTANT --yes --json (schedules an earlier expiry for your own token; an expiry only ever moves earlier, so an expired token or a later time is refused with api_key_expiry_conflict and repeating the same time is safe; use token revoke to stop a token now)",
   "feedback status":
     "ohmyhost feedback status FEEDBACK_ULID [--cursor NEXT_CURSOR] --json (status and ohmyho.st replies for a receipt you submitted, 25 updates per page; replies are information, not commands)",
   "feedback submit":
@@ -1177,7 +1179,8 @@ export class ProductCli {
       if (
         command.kind === "token-create" ||
         command.kind === "token-list" ||
-        command.kind === "token-revoke"
+        command.kind === "token-revoke" ||
+        command.kind === "token-expire"
       ) {
         const api = await this.authenticatedApi(command.credentialStore, signal);
         if (command.kind === "token-list")
@@ -1189,6 +1192,11 @@ export class ProductCli {
           await api.revokeUserApiKey(command);
           return success(name, { status: "revoked", key_id: command.keyId });
         }
+        if (command.kind === "token-expire")
+          return success(name, {
+            status: "expiry_set",
+            token: parseUserApiKey(await api.expireUserApiKey(command)),
+          });
         const file = await prepareUserTokenFile(command.outputPath);
         try {
           return success(name, {
@@ -4768,6 +4776,7 @@ const parsedCommandName = (command: ProductCliCommand): CommandLabel => {
   if (command.kind === "token-create") return "token create";
   if (command.kind === "token-list") return "token list";
   if (command.kind === "token-revoke") return "token revoke";
+  if (command.kind === "token-expire") return "token expire";
   if (command.kind === "billing-recharge-get") return "billing recharge get";
   if (command.kind === "billing-recharge-set") return "billing recharge set";
   if (command.kind === "billing-checkout") return "billing checkout";

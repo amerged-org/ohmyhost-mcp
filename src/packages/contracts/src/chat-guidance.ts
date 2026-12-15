@@ -301,7 +301,7 @@ export const CHAT_MAIN_PATH_INSTRUCTIONS =
   "Public source for platform behavior and managed PostgreSQL (PGCF): https://github.com/amerged-org/ohmyhost and https://github.com/amerged-org/cloudflare-postgres. ";
 
 export const PREVIEW_OPEN_DESCRIPTION =
-  "Open a private live preview on Free or Paid. Waits briefly for a managed starter. If it is still pending, retry preview_open after retry_after_seconds. Share the link when ready_to_show is true. Links last up to 24 hours. Preview does not save app data.";
+  "Open or wake the private live preview for the specified project and environment, waiting briefly when managed starter files are still being prepared. Returns the private link, state, saved and applied versions, expiry, failure details, database readiness, ready_to_show, and retry_after_seconds when source preparation is still pending. Links last at most 24 hours. Preview does not persist application data.";
 export const PREVIEW_GET_DESCRIPTION =
   "Read the private live preview for the specified project and environment, returning HTTP 409 preview_not_open if no preview is open yet. When open, returns its private link, state, saved and applied versions, expiry, failure details, database readiness and ready_to_show. Links last at most 24 hours. Database readiness is reported independently of ready_to_show. Preview does not persist application data.";
 

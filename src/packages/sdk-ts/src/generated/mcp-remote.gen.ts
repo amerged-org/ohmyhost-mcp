@@ -93,9 +93,9 @@ import {
   writeProjectDatabase,
 } from "./sdk.gen.js";
 export const remoteMcpContractSha256 =
-  "f6c3d5abc870e7a37df1214be01047ef41dea918d70a5130b5091cd1cdfdb280";
+  "683a56d554cd98b838853a450f31895a3528a251e3b4f5c098c3f4864c5303f4";
 export const remoteMcpContractVersion = "0.0.0";
-export const remoteMcpReleaseVersion = "0.1.113";
+export const remoteMcpReleaseVersion = "0.1.114";
 export interface RemoteMcpOperation {
   operationId: string;
   method: string;
@@ -6873,6 +6873,12 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
         },
         organization_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
         name: { type: "string", minLength: 1, maxLength: 64 },
+        expires_at: {
+          type: ["string", "null"],
+          format: "date-time",
+          description:
+            "Optional instant, with an explicit `Z` or numeric UTC offset, at which the token stops working. It must lie in the future. Omit it or send null for a token that stays valid until revoked.",
+        },
         permissions: {
           type: "array",
           minItems: 1,
@@ -6924,9 +6930,9 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     operationId: "createUserApiKey",
     method: "POST",
     path: "/v1/organizations/{organization_id}/user-api-keys",
-    summary: "Create a user-owned API token valid until revoked",
+    summary: "Create a user-owned API token, optionally with an expiry",
     description:
-      "Requires a current interactive user session. Organization membership and product permissions are revalidated. Only the first creation returns the full value; exact replay returns metadata and a null value. Save the first response locally without putting it in logs or agent prompts. After uncertainty reuse the same name and Idempotency-Key; do not blindly create another token. Available at zero credits.",
+      "Requires a current interactive user session. Organization membership and product permissions are revalidated. Without `expires_at` the token stays valid until revoked; with it the token stops working at that instant, which is part of the request identity, so a retry must repeat the same instant. Only the first creation returns the full value; exact replay returns metadata and a null value. Save the first response locally without putting it in logs or agent prompts. After uncertainty reuse the same name and Idempotency-Key; do not blindly create another token. Available at zero credits.",
     disposition: "protected-handoff",
     toolNames: [],
     reason:
@@ -6941,6 +6947,12 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
             required: ["name"],
             properties: {
               name: { type: "string", minLength: 1, maxLength: 64 },
+              expires_at: {
+                type: ["string", "null"],
+                format: "date-time",
+                description:
+                  "Optional instant, with an explicit `Z` or numeric UTC offset, at which the token stops working. It must lie in the future. Omit it or send null for a token that stays valid until revoked.",
+              },
               permissions: {
                 type: "array",
                 minItems: 1,
@@ -7186,6 +7198,102 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
         schema: { type: "string", pattern: "^api_key_[A-Za-z0-9_]{1,120}$" },
       },
     ],
+  },
+  {
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["organization_id", "key_id", "expires_at"],
+      properties: {
+        organization_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        key_id: { type: "string", pattern: "^api_key_[A-Za-z0-9_]{1,120}$" },
+        expires_at: {
+          type: "string",
+          format: "date-time",
+          description:
+            "The instant, with an explicit `Z` or numeric UTC offset, at which the token stops working. It must lie in the future and before the current expiry, if any.",
+        },
+      },
+    },
+    operationId: "expireUserApiKey",
+    method: "POST",
+    path: "/v1/organizations/{organization_id}/user-api-keys/{key_id}/expire",
+    summary: "Schedule an earlier expiry for one of the current user's API tokens",
+    description:
+      "Requires a current interactive session. Verifies user and organization ownership, then sets the token's expiry to `expires_at`. An expiry only ever moves earlier. A token that never expires accepts any valid time, a token with an expiry accepts an earlier time, the same time again is a safe no-op, and a later time or an already expired token answers 409 `api_key_expiry_conflict`. Nothing revives a revoked or expired token and no other token or login session is affected. To stop a token now, revoke it.",
+    disposition: "protected-handoff",
+    toolNames: [],
+    reason: "Credential lifecycle remains in the explicitly authenticated local token workflow.",
+    requestBody: {
+      required: true,
+      content: {
+        "application/json": {
+          schema: {
+            type: "object",
+            additionalProperties: false,
+            required: ["expires_at"],
+            properties: {
+              expires_at: {
+                type: "string",
+                format: "date-time",
+                description:
+                  "The instant, with an explicit `Z` or numeric UTC offset, at which the token stops working. It must lie in the future and before the current expiry, if any.",
+              },
+            },
+          },
+        },
+      },
+    },
+    parameters: [
+      {
+        name: "X-Request-Id",
+        in: "header",
+        description: "Optional caller-provided correlation identifier.",
+        required: false,
+        schema: { type: "string", minLength: 1, maxLength: 128 },
+      },
+      {
+        name: "organization_id",
+        in: "path",
+        required: true,
+        schema: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+      },
+      {
+        name: "key_id",
+        in: "path",
+        required: true,
+        schema: { type: "string", pattern: "^api_key_[A-Za-z0-9_]{1,120}$" },
+      },
+    ],
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: [
+        "id",
+        "organization_id",
+        "name",
+        "obfuscated_value",
+        "permissions",
+        "expires_at",
+        "created_at",
+        "last_used_at",
+      ],
+      properties: {
+        id: { type: "string", pattern: "^api_key_[A-Za-z0-9_]{1,120}$" },
+        organization_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        name: { type: "string", minLength: 1, maxLength: 128 },
+        obfuscated_value: { type: "string", pattern: "^sk_(?:\\.\\.\\.|…)[A-Za-z0-9_-]{1,12}$" },
+        permissions: {
+          type: "array",
+          maxItems: 100,
+          uniqueItems: true,
+          items: { type: "string", pattern: "^[A-Za-z0-9_.*:-]{1,128}$" },
+        },
+        expires_at: { type: ["string", "null"], format: "date-time" },
+        created_at: { type: "string", format: "date-time" },
+        last_used_at: { type: ["string", "null"], format: "date-time" },
+      },
+    },
   },
   {
     inputSchema: {

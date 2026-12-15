@@ -153,6 +153,8 @@ import type {
   EnsureProjectProdShareLinkResponses,
   ExecuteProjectDatabaseSqlErrors,
   ExecuteProjectDatabaseSqlResponses,
+  ExpireUserApiKeyErrors,
+  ExpireUserApiKeyResponses,
   FeedbackSubmission,
   GetAccountProfileErrors,
   GetAccountProfileResponses,
@@ -3876,9 +3878,9 @@ export const listUserApiKeys = <ThrowOnError extends boolean = true>(
 };
 
 /**
- * Create a user-owned API token valid until revoked
+ * Create a user-owned API token, optionally with an expiry
  *
- * Requires a current interactive user session. Organization membership and product permissions are revalidated. Only the first creation returns the full value; exact replay returns metadata and a null value. Save the first response locally without putting it in logs or agent prompts. After uncertainty reuse the same name and Idempotency-Key; do not blindly create another token. Available at zero credits.
+ * Requires a current interactive user session. Organization membership and product permissions are revalidated. Without `expires_at` the token stays valid until revoked; with it the token stops working at that instant, which is part of the request identity, so a retry must repeat the same instant. Only the first creation returns the full value; exact replay returns metadata and a null value. Save the first response locally without putting it in logs or agent prompts. After uncertainty reuse the same name and Idempotency-Key; do not blindly create another token. Available at zero credits.
  */
 export const createUserApiKey = <ThrowOnError extends boolean = true>(
   parameters: {
@@ -3886,6 +3888,7 @@ export const createUserApiKey = <ThrowOnError extends boolean = true>(
     "Idempotency-Key": string;
     organization_id: Ulid;
     name: string;
+    expires_at?: string | null;
     permissions?: Array<
       | "feedback:create"
       | "credits:read"
@@ -3933,6 +3936,7 @@ export const createUserApiKey = <ThrowOnError extends boolean = true>(
           { in: "headers", key: "Idempotency-Key" },
           { in: "path", key: "organization_id" },
           { in: "body", key: "name" },
+          { in: "body", key: "expires_at" },
           { in: "body", key: "permissions" },
         ],
       },
@@ -4005,6 +4009,58 @@ export const revokeUserApiKey = <ThrowOnError extends boolean = true>(
     url: "/v1/organizations/{organization_id}/user-api-keys/{key_id}",
     ...options,
     ...params,
+  });
+};
+
+/**
+ * Schedule an earlier expiry for one of the current user's API tokens
+ *
+ * Requires a current interactive session. Verifies user and organization ownership, then sets the token's expiry to `expires_at`. An expiry only ever moves earlier. A token that never expires accepts any valid time, a token with an expiry accepts an earlier time, the same time again is a safe no-op, and a later time or an already expired token answers 409 `api_key_expiry_conflict`. Nothing revives a revoked or expired token and no other token or login session is affected. To stop a token now, revoke it.
+ */
+export const expireUserApiKey = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    organization_id: Ulid;
+    key_id: UserApiKeyId;
+    expires_at: string;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<ExpireUserApiKeyResponses, ExpireUserApiKeyErrors, ThrowOnError, "data"> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "organization_id" },
+          { in: "path", key: "key_id" },
+          { in: "body", key: "expires_at" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).post<
+    ExpireUserApiKeyResponses,
+    ExpireUserApiKeyErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/organizations/{organization_id}/user-api-keys/{key_id}/expire",
+    ...options,
+    ...params,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+      ...params.headers,
+    },
   });
 };
 

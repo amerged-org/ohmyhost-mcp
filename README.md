@@ -1,10 +1,10 @@
-<!-- Generated from the npm registry tarball of @amerged/ohmyhost-mcp@0.1.113; the next release replaces any edit. -->
+<!-- Generated from the npm registry tarball of @amerged/ohmyhost-mcp@0.1.114; the next release replaces any edit. -->
 
 # ohmyho.st MCP server
 
 Use [ohmyho.st](https://ohmyho.st) from your coding agent to preview and deploy apps from local files or GitHub, manage Postgres, email, domains and budgets, and contact support. Codex, Claude Code, Cursor, Hermes and OpenClaw can run the local server over stdio. Clients that support remote MCP can connect to the [hosted endpoint](https://app.ohmyho.st/mcp) with OAuth.
 
-Version 0.1.113 · [npm](https://www.npmjs.com/package/@amerged/ohmyhost-mcp) · Node.js 22 or newer · [release.json](release.json)
+Version 0.1.114 · [npm](https://www.npmjs.com/package/@amerged/ohmyhost-mcp) · Node.js 22 or newer · [release.json](release.json)
 
 This repository mirrors the source published in the npm package `@amerged/ohmyhost-mcp`. Every release replaces it from the registry tarball, so pull requests are not merged here; report a problem through your agent (see Support below).
 
@@ -157,7 +157,7 @@ Keep tokens out of shared or committed MCP configuration; the public configurati
 - `powered_by_flag_get`: Read whether the production site shows the opt-in "Powered by ohmyho.st" flag.
 - `powered_by_flag_set`: Owner-only.
 - `preview_get`: Read the private live preview for the specified project and environment, returning HTTP 409 preview_not_open if no preview is open yet.
-- `preview_open`: Open a private live preview on Free or Paid.
+- `preview_open`: Open or wake the private live preview for the specified project and environment, waiting briefly when managed starter files are still being prepared.
 - `preview_rotate`: Rotate the preview URL and close old connections; the preview keeps its 24-hour deadline.
 - `preview_stop`: Stop the preview and remove backups while preserving its URL until its 24-hour deadline.
 - `profile_list`: List the saved ohmyho.st logins on this computer.
@@ -215,7 +215,8 @@ Keep tokens out of shared or committed MCP configuration; the public configurati
 - `source_restore`: Restore an earlier managed file tree as a new version against current generation and parent.
 - `source_upload`: Read the status of the specified managed snapshot upload.
 - `source_versions`: Read managed version history for this project; next_commit_sha continues the same history page.
-- `token_create`: Create your own non-expiring API token after interactive login and save it to the selected private env file.
+- `token_create`: Create your own API token after interactive login and save it to the selected private env file.
+- `token_expire`: Schedule an earlier expiry for one of your own API tokens with `confirmed: true` after interactive login.
 - `token_revoke`: Revoke one of your own API tokens with `confirmed: true` after interactive login.
 - `tokens_list`: List your token metadata after interactive login.
 - `workspace_mail_domain_create`: Create one workspace-owned transactional sender domain.
@@ -238,7 +239,7 @@ The full descriptions and input schemas are in the [tool catalog](https://ohmyho
 
 ## What is here
 
-`src/` holds the TypeScript and JavaScript source of the server and the client code it bundles: `apps/mcp`, the command-line client `apps/product-cli`, the generated REST client `packages/sdk-ts`, `packages/contracts`, `packages/workos-auth-contracts` and the Skills in `packages/agent-skills`, and the loopback PostgreSQL transport `packages/postgres-bridge` with its own `LICENSE` and `NOTICE`. `package.json`, `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES.md` are the package's own. The built `dist/` bundle and the package README are not copied; `release.json` lists their SHA-256 digests, so this repository plus those files is the published tarball. `npm view @amerged/ohmyhost-mcp@0.1.113 dist.integrity` equals `npm.integrity` in `release.json`.
+`src/` holds the TypeScript and JavaScript source of the server and the client code it bundles: `apps/mcp`, the command-line client `apps/product-cli`, the generated REST client `packages/sdk-ts`, `packages/contracts`, `packages/workos-auth-contracts` and the Skills in `packages/agent-skills`, and the loopback PostgreSQL transport `packages/postgres-bridge` with its own `LICENSE` and `NOTICE`. `package.json`, `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES.md` are the package's own. The built `dist/` bundle and the package README are not copied; `release.json` lists their SHA-256 digests, so this repository plus those files is the published tarball. `npm view @amerged/ohmyhost-mcp@0.1.114 dist.integrity` equals `npm.integrity` in `release.json`.
 
 ## Licence
 
