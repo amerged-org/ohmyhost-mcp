@@ -140,7 +140,7 @@ export const MANAGED_STARTER_PREVIEW_NEXT_STEP =
 
 export function parsePreviewView(
   value: unknown,
-  scope?: { projectId: string; environment: "dev" | "prod" },
+  scope?: { projectId: string; environment?: "dev" | "prod" },
 ): PreviewView {
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new TypeError("Invalid preview response");
@@ -178,7 +178,8 @@ export function parsePreviewView(
     typeof row["url"] !== "string" ||
     !/^https:\/\/[a-z2-7]{51}[aq]\.preview(?:\.dev)?\.omh\.st$/u.test(row["url"]) ||
     (scope !== undefined &&
-      (row["project_id"] !== scope.projectId || row["environment"] !== scope.environment))
+      (row["project_id"] !== scope.projectId ||
+        (scope.environment !== undefined && row["environment"] !== scope.environment)))
   )
     throw new TypeError("Invalid preview response");
   for (const source of [row["source"], row["applied_source"]]) {

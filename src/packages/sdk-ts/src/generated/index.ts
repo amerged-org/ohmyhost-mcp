@@ -1095,6 +1095,7 @@ export type {
   OperationId,
   OperationReconciliation,
   OperationWork,
+  OptionalPreviewEnvironment,
   Organization,
   OrganizationAccount,
   OrganizationCredits,

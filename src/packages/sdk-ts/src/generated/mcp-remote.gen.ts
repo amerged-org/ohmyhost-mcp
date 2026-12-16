@@ -93,9 +93,9 @@ import {
   writeProjectDatabase,
 } from "./sdk.gen.js";
 export const remoteMcpContractSha256 =
-  "683a56d554cd98b838853a450f31895a3528a251e3b4f5c098c3f4864c5303f4";
+  "df4e5050e0fd5ad24ebe2b3c7e2a9ba3a8dead9390652c4b85a3faad9344ae93";
 export const remoteMcpContractVersion = "0.0.0";
-export const remoteMcpReleaseVersion = "0.1.114";
+export const remoteMcpReleaseVersion = "0.1.115";
 export interface RemoteMcpOperation {
   operationId: string;
   method: string;
@@ -189,7 +189,8 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
         max_build_credit_micros: {
           type: "string",
           pattern: "^(0|[1-9][0-9]{0,15})$",
-          description: "Integer microcredits. One credit equals 1000000 microcredits.",
+          description:
+            "Maximum accepted build credit reserve in microcredits (1 credit = 1,000,000 microcredits). Image builds currently reserve 9639498 microcredits (~9.64 credits for the 480-second build window).",
         },
       },
     },
@@ -198,7 +199,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     path: "/v1/projects/{project_id}/environments/{environment_id}/job-definitions/{name}/versions",
     summary: "Publish a finite job version",
     description:
-      "Publish one project job from its immutable saved source revision. Supply its build context, Dockerfile, argv and maximum accepted build charge in microcredits. Returns a queued build. Reuse the idempotency key only for this request.",
+      "Publish one project job from its immutable saved source revision. Supply its build context, Dockerfile, argv and maximum accepted build charge in microcredits (image builds reserve the 480-second maximum build charge, currently 9639498 microcredits / ~9.64 credits). Returns a queued build. Reuse the idempotency key only for this request.",
     disposition: "named",
     toolNames: ["container_job_version_publish"],
     requestBody: {
@@ -244,7 +245,8 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
               max_build_credit_micros: {
                 type: "string",
                 pattern: "^(0|[1-9][0-9]{0,15})$",
-                description: "Integer microcredits. One credit equals 1000000 microcredits.",
+                description:
+                  "Maximum accepted build credit reserve in microcredits (1 credit = 1,000,000 microcredits). Image builds currently reserve 9639498 microcredits (~9.64 credits for the 480-second build window).",
               },
             },
           },
@@ -298,7 +300,8 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
         max_build_credit_micros: {
           type: "string",
           pattern: "^(0|[1-9][0-9]{0,15})$",
-          description: "Integer microcredits. One credit equals 1000000 microcredits.",
+          description:
+            "Maximum accepted build credit reserve in microcredits (1 credit = 1,000,000 microcredits). Image builds currently reserve 9639498 microcredits (~9.64 credits for the 480-second build window).",
         },
       },
     },
@@ -1019,10 +1022,11 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
         environment: {
           type: "string",
           enum: ["dev", "prod"],
-          description: "The concrete project environment to preview.",
+          description:
+            "Optional project environment to preview. Omitting environment selects dev when present on a Paid workspace and prod otherwise.",
         },
       },
-      required: ["project_id", "environment"],
+      required: ["project_id"],
       additionalProperties: false,
     },
     operationId: "getProjectPreview",
@@ -1051,8 +1055,9 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
       {
         name: "environment",
         in: "query",
-        required: true,
-        description: "The concrete project environment to preview.",
+        required: false,
+        description:
+          "Optional project environment to preview. Omitting environment selects dev when present on a Paid workspace and prod otherwise.",
         schema: { type: "string", enum: ["dev", "prod"] },
       },
     ],
@@ -1252,10 +1257,11 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
         environment: {
           type: "string",
           enum: ["dev", "prod"],
-          description: "The concrete project environment to preview.",
+          description:
+            "Optional project environment to preview. Omitting environment selects dev when present on a Paid workspace and prod otherwise.",
         },
       },
-      required: ["project_id", "environment"],
+      required: ["project_id"],
       additionalProperties: false,
     },
     operationId: "openProjectPreview",
@@ -1284,8 +1290,9 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
       {
         name: "environment",
         in: "query",
-        required: true,
-        description: "The concrete project environment to preview.",
+        required: false,
+        description:
+          "Optional project environment to preview. Omitting environment selects dev when present on a Paid workspace and prod otherwise.",
         schema: { type: "string", enum: ["dev", "prod"] },
       },
     ],
@@ -7339,208 +7346,6 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
           maxLength: 128,
         },
       },
-      allOf: [
-        {
-          anyOf: [
-            {
-              type: "object",
-              additionalProperties: false,
-              required: ["idempotency_key", "organization_id", "kind", "title", "description"],
-              properties: {
-                idempotency_key: {
-                  type: "string",
-                  minLength: 1,
-                  maxLength: 128,
-                  pattern: "^[A-Za-z0-9._:-]+$",
-                  description:
-                    "Identifies one mutation and its canonical request payload; only letters, digits and the characters . _ : - are accepted.",
-                  allOf: [{ type: "string", pattern: "^[!-~](?:[ -~]*[!-~])?$" }],
-                },
-                organization_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
-                project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
-                environment_id: { not: {} },
-                operation_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
-                kind: { type: "string", enum: ["bug", "issue", "feature_request"] },
-                title: {
-                  type: "string",
-                  minLength: 1,
-                  maxLength: 160,
-                  description: "Trimmed title without control characters.",
-                },
-                description: {
-                  type: "string",
-                  minLength: 1,
-                  maxLength: 8000,
-                  description:
-                    "Trimmed, redacted expected/actual behavior and minimal reproduction. Line breaks and tabs are accepted; other control characters are rejected. Never include raw logs, environment files, credentials or personal records.",
-                },
-                error_code: {
-                  type: "string",
-                  pattern: "^[A-Za-z0-9][A-Za-z0-9._:/+-]{0,127}$",
-                  maxLength: 128,
-                },
-                client_version: {
-                  type: "string",
-                  pattern: "^[A-Za-z0-9][A-Za-z0-9._:/+-]{0,127}$",
-                  maxLength: 128,
-                },
-              },
-            },
-            {
-              type: "object",
-              additionalProperties: false,
-              required: [
-                "idempotency_key",
-                "organization_id",
-                "kind",
-                "title",
-                "description",
-                "environment_id",
-                "project_id",
-              ],
-              properties: {
-                idempotency_key: {
-                  type: "string",
-                  minLength: 1,
-                  maxLength: 128,
-                  pattern: "^[A-Za-z0-9._:-]+$",
-                  description:
-                    "Identifies one mutation and its canonical request payload; only letters, digits and the characters . _ : - are accepted.",
-                  allOf: [{ type: "string", pattern: "^[!-~](?:[ -~]*[!-~])?$" }],
-                },
-                organization_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
-                project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
-                environment_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
-                operation_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
-                kind: { type: "string", enum: ["bug", "issue", "feature_request"] },
-                title: {
-                  type: "string",
-                  minLength: 1,
-                  maxLength: 160,
-                  description: "Trimmed title without control characters.",
-                },
-                description: {
-                  type: "string",
-                  minLength: 1,
-                  maxLength: 8000,
-                  description:
-                    "Trimmed, redacted expected/actual behavior and minimal reproduction. Line breaks and tabs are accepted; other control characters are rejected. Never include raw logs, environment files, credentials or personal records.",
-                },
-                error_code: {
-                  type: "string",
-                  pattern: "^[A-Za-z0-9][A-Za-z0-9._:/+-]{0,127}$",
-                  maxLength: 128,
-                },
-                client_version: {
-                  type: "string",
-                  pattern: "^[A-Za-z0-9][A-Za-z0-9._:/+-]{0,127}$",
-                  maxLength: 128,
-                },
-              },
-            },
-          ],
-        },
-        {
-          anyOf: [
-            {
-              type: "object",
-              additionalProperties: false,
-              required: ["idempotency_key", "organization_id", "kind", "title", "description"],
-              properties: {
-                idempotency_key: {
-                  type: "string",
-                  minLength: 1,
-                  maxLength: 128,
-                  pattern: "^[A-Za-z0-9._:-]+$",
-                  description:
-                    "Identifies one mutation and its canonical request payload; only letters, digits and the characters . _ : - are accepted.",
-                  allOf: [{ type: "string", pattern: "^[!-~](?:[ -~]*[!-~])?$" }],
-                },
-                organization_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
-                project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
-                environment_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
-                operation_id: { not: {} },
-                kind: { type: "string", enum: ["bug", "issue", "feature_request"] },
-                title: {
-                  type: "string",
-                  minLength: 1,
-                  maxLength: 160,
-                  description: "Trimmed title without control characters.",
-                },
-                description: {
-                  type: "string",
-                  minLength: 1,
-                  maxLength: 8000,
-                  description:
-                    "Trimmed, redacted expected/actual behavior and minimal reproduction. Line breaks and tabs are accepted; other control characters are rejected. Never include raw logs, environment files, credentials or personal records.",
-                },
-                error_code: {
-                  type: "string",
-                  pattern: "^[A-Za-z0-9][A-Za-z0-9._:/+-]{0,127}$",
-                  maxLength: 128,
-                },
-                client_version: {
-                  type: "string",
-                  pattern: "^[A-Za-z0-9][A-Za-z0-9._:/+-]{0,127}$",
-                  maxLength: 128,
-                },
-              },
-            },
-            {
-              type: "object",
-              additionalProperties: false,
-              required: [
-                "idempotency_key",
-                "organization_id",
-                "kind",
-                "title",
-                "description",
-                "operation_id",
-                "project_id",
-              ],
-              properties: {
-                idempotency_key: {
-                  type: "string",
-                  minLength: 1,
-                  maxLength: 128,
-                  pattern: "^[A-Za-z0-9._:-]+$",
-                  description:
-                    "Identifies one mutation and its canonical request payload; only letters, digits and the characters . _ : - are accepted.",
-                  allOf: [{ type: "string", pattern: "^[!-~](?:[ -~]*[!-~])?$" }],
-                },
-                organization_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
-                project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
-                environment_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
-                operation_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
-                kind: { type: "string", enum: ["bug", "issue", "feature_request"] },
-                title: {
-                  type: "string",
-                  minLength: 1,
-                  maxLength: 160,
-                  description: "Trimmed title without control characters.",
-                },
-                description: {
-                  type: "string",
-                  minLength: 1,
-                  maxLength: 8000,
-                  description:
-                    "Trimmed, redacted expected/actual behavior and minimal reproduction. Line breaks and tabs are accepted; other control characters are rejected. Never include raw logs, environment files, credentials or personal records.",
-                },
-                error_code: {
-                  type: "string",
-                  pattern: "^[A-Za-z0-9][A-Za-z0-9._:/+-]{0,127}$",
-                  maxLength: 128,
-                },
-                client_version: {
-                  type: "string",
-                  pattern: "^[A-Za-z0-9][A-Za-z0-9._:/+-]{0,127}$",
-                  maxLength: 128,
-                },
-              },
-            },
-          ],
-        },
-      ],
     },
     operationId: "submitFeedback",
     method: "POST",
@@ -7558,7 +7363,6 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
             type: "object",
             additionalProperties: false,
             required: ["organization_id", "kind", "title", "description"],
-            dependentRequired: { environment_id: ["project_id"], operation_id: ["project_id"] },
             properties: {
               organization_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
               project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
@@ -27768,7 +27572,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
     name: "container_job_version_publish",
     title: "Publish a finite job version",
     description:
-      "Publish one project job from its immutable saved source revision. Supply its build context, Dockerfile, argv and maximum accepted build charge in microcredits. Returns a queued build. Reuse the idempotency key only for this request.",
+      "Publish one project job from its immutable saved source revision. Supply its build context, Dockerfile, argv and maximum accepted build charge in microcredits (image builds reserve the 480-second maximum build charge, currently 9639498 microcredits / ~9.64 credits). Returns a queued build. Reuse the idempotency key only for this request.",
     annotations: {
       readOnlyHint: false,
       destructiveHint: false,
@@ -27836,7 +27640,8 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
         max_build_credit_micros: {
           type: "string",
           pattern: "^(0|[1-9][0-9]{0,15})$",
-          description: "Integer microcredits. One credit equals 1000000 microcredits.",
+          description:
+            "Maximum accepted build credit reserve in microcredits (1 credit = 1,000,000 microcredits). Image builds currently reserve 9639498 microcredits (~9.64 credits for the 480-second build window).",
         },
       },
     },
@@ -27851,7 +27656,8 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
         max_build_credit_micros: {
           type: "string",
           pattern: "^(0|[1-9][0-9]{0,15})$",
-          description: "Integer microcredits. One credit equals 1000000 microcredits.",
+          description:
+            "Maximum accepted build credit reserve in microcredits (1 credit = 1,000,000 microcredits). Image builds currently reserve 9639498 microcredits (~9.64 credits for the 480-second build window).",
         },
       },
     },
@@ -28649,208 +28455,6 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
           maxLength: 128,
         },
       },
-      allOf: [
-        {
-          anyOf: [
-            {
-              type: "object",
-              additionalProperties: false,
-              required: ["idempotency_key", "organization_id", "kind", "title", "description"],
-              properties: {
-                idempotency_key: {
-                  type: "string",
-                  minLength: 1,
-                  maxLength: 128,
-                  pattern: "^[A-Za-z0-9._:-]+$",
-                  description:
-                    "Identifies one mutation and its canonical request payload; only letters, digits and the characters . _ : - are accepted.",
-                  allOf: [{ type: "string", pattern: "^[!-~](?:[ -~]*[!-~])?$" }],
-                },
-                organization_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
-                project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
-                environment_id: { not: {} },
-                operation_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
-                kind: { type: "string", enum: ["bug", "issue", "feature_request"] },
-                title: {
-                  type: "string",
-                  minLength: 1,
-                  maxLength: 160,
-                  description: "Trimmed title without control characters.",
-                },
-                description: {
-                  type: "string",
-                  minLength: 1,
-                  maxLength: 8000,
-                  description:
-                    "Trimmed, redacted expected/actual behavior and minimal reproduction. Line breaks and tabs are accepted; other control characters are rejected. Never include raw logs, environment files, credentials or personal records.",
-                },
-                error_code: {
-                  type: "string",
-                  pattern: "^[A-Za-z0-9][A-Za-z0-9._:/+-]{0,127}$",
-                  maxLength: 128,
-                },
-                client_version: {
-                  type: "string",
-                  pattern: "^[A-Za-z0-9][A-Za-z0-9._:/+-]{0,127}$",
-                  maxLength: 128,
-                },
-              },
-            },
-            {
-              type: "object",
-              additionalProperties: false,
-              required: [
-                "idempotency_key",
-                "organization_id",
-                "kind",
-                "title",
-                "description",
-                "environment_id",
-                "project_id",
-              ],
-              properties: {
-                idempotency_key: {
-                  type: "string",
-                  minLength: 1,
-                  maxLength: 128,
-                  pattern: "^[A-Za-z0-9._:-]+$",
-                  description:
-                    "Identifies one mutation and its canonical request payload; only letters, digits and the characters . _ : - are accepted.",
-                  allOf: [{ type: "string", pattern: "^[!-~](?:[ -~]*[!-~])?$" }],
-                },
-                organization_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
-                project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
-                environment_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
-                operation_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
-                kind: { type: "string", enum: ["bug", "issue", "feature_request"] },
-                title: {
-                  type: "string",
-                  minLength: 1,
-                  maxLength: 160,
-                  description: "Trimmed title without control characters.",
-                },
-                description: {
-                  type: "string",
-                  minLength: 1,
-                  maxLength: 8000,
-                  description:
-                    "Trimmed, redacted expected/actual behavior and minimal reproduction. Line breaks and tabs are accepted; other control characters are rejected. Never include raw logs, environment files, credentials or personal records.",
-                },
-                error_code: {
-                  type: "string",
-                  pattern: "^[A-Za-z0-9][A-Za-z0-9._:/+-]{0,127}$",
-                  maxLength: 128,
-                },
-                client_version: {
-                  type: "string",
-                  pattern: "^[A-Za-z0-9][A-Za-z0-9._:/+-]{0,127}$",
-                  maxLength: 128,
-                },
-              },
-            },
-          ],
-        },
-        {
-          anyOf: [
-            {
-              type: "object",
-              additionalProperties: false,
-              required: ["idempotency_key", "organization_id", "kind", "title", "description"],
-              properties: {
-                idempotency_key: {
-                  type: "string",
-                  minLength: 1,
-                  maxLength: 128,
-                  pattern: "^[A-Za-z0-9._:-]+$",
-                  description:
-                    "Identifies one mutation and its canonical request payload; only letters, digits and the characters . _ : - are accepted.",
-                  allOf: [{ type: "string", pattern: "^[!-~](?:[ -~]*[!-~])?$" }],
-                },
-                organization_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
-                project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
-                environment_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
-                operation_id: { not: {} },
-                kind: { type: "string", enum: ["bug", "issue", "feature_request"] },
-                title: {
-                  type: "string",
-                  minLength: 1,
-                  maxLength: 160,
-                  description: "Trimmed title without control characters.",
-                },
-                description: {
-                  type: "string",
-                  minLength: 1,
-                  maxLength: 8000,
-                  description:
-                    "Trimmed, redacted expected/actual behavior and minimal reproduction. Line breaks and tabs are accepted; other control characters are rejected. Never include raw logs, environment files, credentials or personal records.",
-                },
-                error_code: {
-                  type: "string",
-                  pattern: "^[A-Za-z0-9][A-Za-z0-9._:/+-]{0,127}$",
-                  maxLength: 128,
-                },
-                client_version: {
-                  type: "string",
-                  pattern: "^[A-Za-z0-9][A-Za-z0-9._:/+-]{0,127}$",
-                  maxLength: 128,
-                },
-              },
-            },
-            {
-              type: "object",
-              additionalProperties: false,
-              required: [
-                "idempotency_key",
-                "organization_id",
-                "kind",
-                "title",
-                "description",
-                "operation_id",
-                "project_id",
-              ],
-              properties: {
-                idempotency_key: {
-                  type: "string",
-                  minLength: 1,
-                  maxLength: 128,
-                  pattern: "^[A-Za-z0-9._:-]+$",
-                  description:
-                    "Identifies one mutation and its canonical request payload; only letters, digits and the characters . _ : - are accepted.",
-                  allOf: [{ type: "string", pattern: "^[!-~](?:[ -~]*[!-~])?$" }],
-                },
-                organization_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
-                project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
-                environment_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
-                operation_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
-                kind: { type: "string", enum: ["bug", "issue", "feature_request"] },
-                title: {
-                  type: "string",
-                  minLength: 1,
-                  maxLength: 160,
-                  description: "Trimmed title without control characters.",
-                },
-                description: {
-                  type: "string",
-                  minLength: 1,
-                  maxLength: 8000,
-                  description:
-                    "Trimmed, redacted expected/actual behavior and minimal reproduction. Line breaks and tabs are accepted; other control characters are rejected. Never include raw logs, environment files, credentials or personal records.",
-                },
-                error_code: {
-                  type: "string",
-                  pattern: "^[A-Za-z0-9][A-Za-z0-9._:/+-]{0,127}$",
-                  maxLength: 128,
-                },
-                client_version: {
-                  type: "string",
-                  pattern: "^[A-Za-z0-9][A-Za-z0-9._:/+-]{0,127}$",
-                  maxLength: 128,
-                },
-              },
-            },
-          ],
-        },
-      ],
     },
     outputSchema: {
       type: "object",

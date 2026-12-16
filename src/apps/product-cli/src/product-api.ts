@@ -1869,27 +1869,40 @@ export class GeneratedSdkProductApi implements ProductApi {
   }
   public async preview(
     action: "get" | "open" | "stop" | "rotate",
-    input: { projectId: string; environment: "dev" | "prod"; idempotencyKey?: string },
+    input: { projectId: string; environment?: "dev" | "prod"; idempotencyKey?: string },
   ) {
-    const args = { project_id: input.projectId, environment: input.environment };
-    const result =
-      action === "get"
-        ? await getProjectPreview(args, { client: this.#client })
-        : action === "open"
-          ? await openProjectPreview(args, { client: this.#client })
-          : input.idempotencyKey === undefined
-            ? (() => {
-                throw new TypeError("Preview idempotency key is required");
-              })()
-            : action === "stop"
-              ? await stopProjectPreview(
-                  { ...args, "Idempotency-Key": input.idempotencyKey },
-                  { client: this.#client },
-                )
-              : await rotateProjectPreviewToken(
-                  { ...args, "Idempotency-Key": input.idempotencyKey },
-                  { client: this.#client },
-                );
+    const args = {
+      project_id: input.projectId,
+      ...(input.environment === undefined ? {} : { environment: input.environment }),
+    };
+    let result: unknown;
+    if (action === "get") {
+      result = await getProjectPreview(args, { client: this.#client });
+    } else if (action === "open") {
+      result = await openProjectPreview(args, { client: this.#client });
+    } else {
+      if (input.environment === undefined) throw new TypeError("Preview environment is required");
+      if (input.idempotencyKey === undefined)
+        throw new TypeError("Preview idempotency key is required");
+      result =
+        action === "stop"
+          ? await stopProjectPreview(
+              {
+                project_id: input.projectId,
+                environment: input.environment,
+                "Idempotency-Key": input.idempotencyKey,
+              },
+              { client: this.#client },
+            )
+          : await rotateProjectPreviewToken(
+              {
+                project_id: input.projectId,
+                environment: input.environment,
+                "Idempotency-Key": input.idempotencyKey,
+              },
+              { client: this.#client },
+            );
+    }
     return parsePreviewView(result, input);
   }
   public async rotateDevShareLink(projectId: string, idempotencyKey: string) {

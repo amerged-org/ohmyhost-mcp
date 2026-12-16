@@ -17,7 +17,7 @@ export type JobPublishRequest = {
   entrypoint: Array<string>;
   max_runtime_seconds: number;
   /**
-   * Integer microcredits. One credit equals 1000000 microcredits.
+   * Maximum accepted build credit reserve in microcredits (1 credit = 1,000,000 microcredits). Image builds currently reserve 9639498 microcredits (~9.64 credits for the 480-second build window).
    */
   max_build_credit_micros: string;
 };
@@ -27,7 +27,7 @@ export type JobVersionAccepted = {
   name: string;
   state: "queued";
   /**
-   * Integer microcredits. One credit equals 1000000 microcredits.
+   * Maximum accepted build credit reserve in microcredits (1 credit = 1,000,000 microcredits). Image builds currently reserve 9639498 microcredits (~9.64 credits for the 480-second build window).
    */
   max_build_credit_micros: string;
 };
@@ -3119,6 +3119,11 @@ export type DeploymentPlanWritable = {
 export type PreviewEnvironment = "dev" | "prod";
 
 /**
+ * Optional project environment to preview. Omitting environment selects dev when present on a Paid workspace and prod otherwise.
+ */
+export type OptionalPreviewEnvironment = "dev" | "prod";
+
+/**
  * Opaque continuation cursor returned by the preceding page.
  */
 export type AuditCursor = string;
@@ -3927,11 +3932,11 @@ export type GetProjectPreviewData = {
      */
     project_id: Ulid;
   };
-  query: {
+  query?: {
     /**
-     * The concrete project environment to preview.
+     * Optional project environment to preview. Omitting environment selects dev when present on a Paid workspace and prod otherwise.
      */
-    environment: "dev" | "prod";
+    environment?: "dev" | "prod";
   };
   url: "/v1/projects/{project_id}/preview";
 };
@@ -3989,11 +3994,11 @@ export type OpenProjectPreviewData = {
      */
     project_id: Ulid;
   };
-  query: {
+  query?: {
     /**
-     * The concrete project environment to preview.
+     * Optional project environment to preview. Omitting environment selects dev when present on a Paid workspace and prod otherwise.
      */
-    environment: "dev" | "prod";
+    environment?: "dev" | "prod";
   };
   url: "/v1/projects/{project_id}/preview";
 };

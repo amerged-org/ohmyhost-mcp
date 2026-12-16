@@ -204,7 +204,7 @@ export interface LocalMcpProductClient {
   connection?(command: import("@ohmyhost/product-cli").ConnectionCommand): Promise<unknown>;
   preview?(
     action: "get" | "open" | "stop" | "rotate",
-    input: { projectId: string; environment: "dev" | "prod"; idempotencyKey?: string },
+    input: { projectId: string; environment?: "dev" | "prod"; idempotencyKey?: string },
   ): Promise<import("@ohmyhost/sdk-ts").Preview>;
   nativeAuth?(input: import("@ohmyhost/product-cli").NativeAuthCommand): Promise<unknown>;
   readonly managedSource?: ManagedSourceApi;
@@ -2340,10 +2340,13 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
     dependencies,
     "preview_get",
     PREVIEW_GET_DESCRIPTION,
-    z.object({ project_id: identifier, environment: z.enum(["dev", "prod"]) }),
+    z.object({ project_id: identifier, environment: z.enum(["dev", "prod"]).optional() }),
     (client, input) => {
       if (!client.preview) throw new Error("Preview unavailable");
-      return client.preview("get", { projectId: input.project_id, environment: input.environment });
+      return client.preview("get", {
+        projectId: input.project_id,
+        ...(input.environment === undefined ? {} : { environment: input.environment }),
+      });
     },
   );
   registerProductTool(
@@ -2351,12 +2354,12 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
     dependencies,
     "preview_open",
     PREVIEW_OPEN_DESCRIPTION,
-    z.object({ project_id: identifier, environment: z.enum(["dev", "prod"]) }),
+    z.object({ project_id: identifier, environment: z.enum(["dev", "prod"]).optional() }),
     (client, input) => {
       if (!client.preview) throw new Error("Preview unavailable");
       return client.preview("open", {
         projectId: input.project_id,
-        environment: input.environment,
+        ...(input.environment === undefined ? {} : { environment: input.environment }),
       });
     },
     mutationAnnotations(),
@@ -4009,13 +4012,34 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
     server,
     dependencies,
     "secrets_list",
-    "List secret metadata without values",
-    z.object({ project_id: identifier, environment_id: identifier }),
-    (client, input) =>
-      client.listEnvironmentSecrets({
+    "Returns secret names and revisions for a project environment (accepts environment_id ULID or environment dev/prod; omitting both selects dev when present on a Paid workspace and prod otherwise). Values are write-only and never returned.",
+    z.object({
+      project_id: identifier,
+      environment_id: identifier.optional(),
+      environment: z.enum(["dev", "prod"]).optional(),
+    }),
+    async (client, input) => {
+      let environmentId = input.environment_id;
+      if (environmentId === undefined) {
+        const status = await client.getProjectStatus(input.project_id);
+        const envs = status.environments ?? [];
+        const devId = envs.find((e) => e.name === "dev")?.id ?? null;
+        const prodId = envs.find((e) => e.name === "prod")?.id ?? null;
+        if (input.environment === "dev") {
+          if (!devId) throw new LocalEnvironmentMissingError("development_environment_missing");
+          environmentId = devId;
+        } else if (input.environment === "prod") {
+          environmentId = prodId ?? undefined;
+        } else {
+          environmentId = devId ?? prodId ?? undefined;
+        }
+        if (!environmentId) throw new LocalEnvironmentMissingError("resource_not_found");
+      }
+      return client.listEnvironmentSecrets({
         projectId: input.project_id,
-        environmentId: input.environment_id,
-      }),
+        environmentId,
+      });
+    },
   );
   registerProductTool(
     server,
@@ -4720,8 +4744,27 @@ function safeFailure(error: unknown, commandPrefix: string): SafeFailure {
 }
 
 /** A failure raised by this MCP server or its client library rather than by the API. */
+class LocalEnvironmentMissingError extends Error {
+  readonly code: "development_environment_missing" | "resource_not_found";
+  constructor(
+    code:
+      | "development_environment_missing"
+      | "resource_not_found" = "development_environment_missing",
+  ) {
+    super(
+      code === "development_environment_missing"
+        ? "Development environment is missing"
+        : "Environment is missing",
+    );
+    this.name = "LocalEnvironmentMissingError";
+    this.code = code;
+  }
+}
+
 function localFailure(error: Error, commandPrefix: string): SafeFailure | undefined {
   switch (error.name) {
+    case "LocalEnvironmentMissingError":
+      return { code: (error as LocalEnvironmentMissingError).code, retryable: false };
     case "ProductApiAuthenticationError":
       return credentialFailure(
         (error as Error & { readonly code: ProductApiAuthenticationError["code"] }).code,

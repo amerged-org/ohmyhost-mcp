@@ -191,6 +191,17 @@ export function billingLinks(origin: string, organizationId?: string | null): Bi
   };
 }
 
+const JOB_CREDIT_CAP_LEGACY_DETAIL =
+  "The requested credit cap (max_build_credit_micros / max_credit_micros) is below the required credit reserve for this job operation. Increase the cap and retry.";
+const JOB_CREDIT_CAP_DETAIL_PATTERN =
+  /^The requested credit cap \(max_build_credit_micros \/ max_credit_micros\) is below the required credit reserve of ([1-9][0-9]{0,15}) microcredits for this job operation\. Pass at least \1 and retry\.$/u;
+
+export function parseJobCreditCapDetail(code: string, detail: unknown): string | null {
+  if (code !== "job_request_conflict" || typeof detail !== "string") return null;
+  if (detail === JOB_CREDIT_CAP_LEGACY_DETAIL) return "";
+  return JOB_CREDIT_CAP_DETAIL_PATTERN.exec(detail)?.[1] ?? null;
+}
+
 export function renderChatProblem(
   code: string,
   facts: {
@@ -202,6 +213,7 @@ export function renderChatProblem(
     readonly issues?: readonly ChatArgumentIssue[];
     readonly workspaceChoices?: readonly WorkspaceChoice[] | null;
     readonly frameworkDiagnostic?: FrameworkConversionDiagnostic | null;
+    readonly jobCreditCapRequiredMicros?: string | null;
     readonly billingOrigin?: string;
     readonly organizationId?: string | null;
   } = {},
@@ -234,10 +246,16 @@ export function renderChatProblem(
     facts.issues?.some(({ argument }) => argument === "organization_id")
       ? facts.workspaceChoices
       : null;
+  const jobCapMicros =
+    code === "job_request_conflict" ? (facts.jobCreditCapRequiredMicros ?? null) : null;
   const message =
-    configuration === null
-      ? frameworkConversionDetail(diagnostic)
-      : "ohmyhost.yaml is invalid. Correct the reported fields.";
+    jobCapMicros !== null
+      ? jobCapMicros.length > 0
+        ? `The credit cap is below the required reserve of ${jobCapMicros} microcredits.`
+        : "The credit cap is below the required reserve for this job operation."
+      : configuration === null
+        ? frameworkConversionDetail(diagnostic)
+        : "ohmyhost.yaml is invalid. Correct the reported fields.";
   const { requestId, retryAfterSeconds } = facts;
   const hasRetryDelay =
     typeof retryAfterSeconds === "number" &&
@@ -258,13 +276,17 @@ export function renderChatProblem(
         ? workspaceChoices.length === 0
           ? "No workspace is visible. Set up or select a workspace, then call project_create again."
           : "Ask the user which workspace to use, then pass its ID as organization_id to project_create."
-        : diagnostic?.code === "companion_entry_required"
-          ? "Add a Worker module with export default { fetch } at the named file with source_changes, then call deployment_plan again. Only paths under /api/ reach the module."
-          : configuration !== null
-            ? "Read ohmyhost.yaml with source_files and correct the reported fields using valid_example when present. Preserve valid project settings. Save with source_changes and call deployment_plan again."
-            : code === "service_unavailable" && hasRetryDelay
-              ? "Nothing was changed. Read again after retry_after_seconds."
-              : guidance.next_step,
+        : jobCapMicros !== null
+          ? jobCapMicros.length > 0
+            ? `Set max_build_credit_micros (for container_job_version_publish) or max_credit_micros (for container_job_start) to at least ${jobCapMicros} and retry.`
+            : "Increase max_build_credit_micros (at least 9639498 for image builds) or max_credit_micros (at least the quote's max_credit_micros) and retry."
+          : diagnostic?.code === "companion_entry_required"
+            ? "Add a Worker module with export default { fetch } at the named file with source_changes, then call deployment_plan again. Only paths under /api/ reach the module."
+            : configuration !== null
+              ? "Read ohmyhost.yaml with source_files and correct the reported fields using valid_example when present. Preserve valid project settings. Save with source_changes and call deployment_plan again."
+              : code === "service_unavailable" && hasRetryDelay
+                ? "Nothing was changed. Read again after retry_after_seconds."
+                : guidance.next_step,
     ...(guidance.not_helpful === undefined ? {} : { not_helpful: guidance.not_helpful }),
     ...(guidance.say_to_user === undefined ? {} : { say_to_user: guidance.say_to_user }),
     ...(code === "invalid_request" && facts.issues?.length ? { issues: facts.issues } : {}),
@@ -301,9 +323,9 @@ export const CHAT_MAIN_PATH_INSTRUCTIONS =
   "Public source for platform behavior and managed PostgreSQL (PGCF): https://github.com/amerged-org/ohmyhost and https://github.com/amerged-org/cloudflare-postgres. ";
 
 export const PREVIEW_OPEN_DESCRIPTION =
-  "Open or wake the private live preview for the specified project and environment, waiting briefly when managed starter files are still being prepared. Returns the private link, state, saved and applied versions, expiry, failure details, database readiness, ready_to_show, and retry_after_seconds when source preparation is still pending. Links last at most 24 hours. Preview does not persist application data.";
+  "Open or wake the private live preview for a saved project and environment, waiting briefly when managed starter files are still being prepared. Omitting environment selects dev when present on a Paid workspace and prod otherwise (Free projects have prod only). Returns the private link, state, saved and applied versions, expiry, failure details, database readiness, ready_to_show, and retry_after_seconds when source preparation is still pending. Links last at most 24 hours. Preview does not persist application data.";
 export const PREVIEW_GET_DESCRIPTION =
-  "Read the private live preview for the specified project and environment, returning HTTP 409 preview_not_open if no preview is open yet. When open, returns its private link, state, saved and applied versions, expiry, failure details, database readiness and ready_to_show. Links last at most 24 hours. Database readiness is reported independently of ready_to_show. Preview does not persist application data.";
+  "Read the private live preview for a saved project and environment, returning HTTP 409 preview_not_open if no preview is open yet. Omitting environment selects dev when present on a Paid workspace and prod otherwise (Free projects have prod only). When open, returns its private link, state, saved and applied versions, expiry, failure details, database readiness and ready_to_show. Links last at most 24 hours. Database readiness is reported independently of ready_to_show. Preview does not persist application data.";
 
 /** The question the user answers before database files are applied; the platform never chooses where. */
 function previewDataGuidance(view: ChatResult): ChatGuidance | null {

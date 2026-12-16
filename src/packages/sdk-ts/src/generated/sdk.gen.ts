@@ -497,7 +497,7 @@ export type Options<
 /**
  * Publish a finite job version
  *
- * Publish one project job from its immutable saved source revision. Supply its build context, Dockerfile, argv and maximum accepted build charge in microcredits. Returns a queued build. Reuse the idempotency key only for this request.
+ * Publish one project job from its immutable saved source revision. Supply its build context, Dockerfile, argv and maximum accepted build charge in microcredits (image builds reserve the 480-second maximum build charge, currently 9639498 microcredits / ~9.64 credits). Returns a queued build. Reuse the idempotency key only for this request.
  */
 export const publishContainerJobVersion = <ThrowOnError extends boolean = true>(
   parameters: {
@@ -991,7 +991,7 @@ export const getProjectPreview = <ThrowOnError extends boolean = true>(
   parameters: {
     "X-Request-Id"?: string;
     project_id: Ulid;
-    environment: "dev" | "prod";
+    environment?: "dev" | "prod";
   },
   options?: Options<never, ThrowOnError>,
 ): RequestResult<GetProjectPreviewResponses, GetProjectPreviewErrors, ThrowOnError, "data"> => {
@@ -1036,7 +1036,7 @@ export const openProjectPreview = <ThrowOnError extends boolean = true>(
   parameters: {
     "X-Request-Id"?: string;
     project_id: Ulid;
-    environment: "dev" | "prod";
+    environment?: "dev" | "prod";
   },
   options?: Options<never, ThrowOnError>,
 ): RequestResult<OpenProjectPreviewResponses, OpenProjectPreviewErrors, ThrowOnError, "data"> => {
