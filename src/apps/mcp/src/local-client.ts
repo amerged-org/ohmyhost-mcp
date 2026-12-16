@@ -44,8 +44,15 @@ import {
   assertProjectContext,
   assertProjectNotesReceipt,
 } from "@ohmyhost/contracts/project-context";
-import { lstat, open } from "node:fs/promises";
+import { constants as fsConstants } from "node:fs";
+import { lstat, open, rm } from "node:fs/promises";
 import { isAbsolute } from "node:path";
+import {
+  TELEMETRY_AUTH_TOKEN_MAX_LENGTH,
+  TELEMETRY_URL_MAX_LENGTH,
+  validatePublicTelemetryUrl,
+} from "@ohmyhost/contracts/telemetry";
+import type { LocalMcpTelemetryClient } from "./local-server.js";
 import {
   assertProjectExport,
   assertProjectExportDownloadLink,
@@ -174,6 +181,13 @@ import {
   listProjectDatabaseScheduleRuns,
   runProjectDatabaseSchedule,
   getProjectDatabaseExecutionUsage,
+  listTelemetryEvents,
+  listTelemetrySinks,
+  putTelemetrySink,
+  deleteTelemetrySink,
+  testTelemetrySink,
+  getTelemetryMonitor,
+  putTelemetryMonitor,
   planProjectDeletion,
   rollbackDeployment,
   reconcileOperation,
@@ -1902,6 +1916,186 @@ export class GeneratedSdkLocalMcpClient implements LocalMcpProductClient {
       { client: this.#client },
     );
   }
+
+  public readonly telemetry: LocalMcpTelemetryClient = {
+    listEvents: (input) =>
+      listTelemetryEvents(
+        {
+          project_id: input.projectId,
+          ...(input.environment === undefined ? {} : { environment: input.environment }),
+          ...(input.types === undefined ? {} : { type: [...input.types] }),
+          ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
+          ...(input.limit === undefined ? {} : { limit: input.limit }),
+        },
+        { client: this.#client },
+      ),
+    listSinks: (input) =>
+      listTelemetrySinks(
+        {
+          project_id: input.projectId,
+          ...(input.environment === undefined ? {} : { environment: input.environment }),
+        },
+        { client: this.#client },
+      ),
+    setSink: async (input) => {
+      const resolvedUrl =
+        input.urlFile !== undefined
+          ? await readPrivateTelemetryInputFile(input.urlFile, TELEMETRY_URL_MAX_LENGTH, "url_file")
+          : input.url;
+      if (resolvedUrl === undefined) {
+        throw new Error("TELEMETRY_INPUT_FILE_INVALID: Provide exactly one of url or url_file.");
+      }
+      try {
+        validatePublicTelemetryUrl(resolvedUrl);
+      } catch {
+        throw new Error(
+          "TELEMETRY_INPUT_FILE_INVALID: Receiver URL must be a valid public HTTPS URL.",
+        );
+      }
+      const authToken =
+        input.authScheme === "none"
+          ? undefined
+          : input.authFile === undefined
+            ? undefined
+            : await readPrivateTelemetryInputFile(
+                input.authFile,
+                TELEMETRY_AUTH_TOKEN_MAX_LENGTH,
+                "auth_file",
+              );
+      if (input.authScheme !== "none" && authToken === undefined) {
+        throw new Error(
+          "TELEMETRY_INPUT_FILE_INVALID: auth_file is required when auth_scheme is not none.",
+        );
+      }
+      const outputFile =
+        input.signingSecretOutputFile !== undefined
+          ? await preparePrivateSecretFile(input.signingSecretOutputFile)
+          : undefined;
+      let saved = false;
+      try {
+        const response = await putTelemetrySink(
+          {
+            project_id: input.projectId,
+            name: input.name,
+            environment: input.environment,
+            "Idempotency-Key": input.idempotencyKey,
+            telemetrySinkPutRequest: {
+              format: input.format,
+              url: resolvedUrl,
+              auth_scheme: input.authScheme,
+              ...(input.eventCategories === undefined
+                ? {}
+                : { event_categories: [...input.eventCategories] }),
+              ...(authToken === undefined ? {} : { auth_token: authToken }),
+              ...(input.dataset === undefined ? {} : { dataset: input.dataset }),
+              ...(input.enabled === undefined ? {} : { enabled: input.enabled }),
+            },
+          },
+          { client: this.#client },
+        );
+        if (response.signing_secret !== undefined) {
+          if (outputFile === undefined) {
+            throw new Error(
+              "TELEMETRY_INPUT_FILE_INVALID: signing_secret_output_file is required to store webhook signing secrets securely.",
+            );
+          }
+          await outputFile.save(response.signing_secret);
+          saved = true;
+          return { sink: response.sink, signing_secret_file: outputFile.path };
+        }
+        return { sink: response.sink };
+      } finally {
+        if (outputFile !== undefined) {
+          await outputFile.close();
+          if (!saved) {
+            try {
+              await rm(outputFile.path, { force: true });
+            } catch {
+              /* best-effort cleanup */
+            }
+          }
+        }
+      }
+    },
+    deleteSink: (input) =>
+      deleteTelemetrySink(
+        {
+          project_id: input.projectId,
+          name: input.name,
+          environment: input.environment,
+        },
+        { client: this.#client },
+      ),
+    testSink: (input) =>
+      testTelemetrySink(
+        {
+          project_id: input.projectId,
+          name: input.name,
+          environment: input.environment,
+        },
+        { client: this.#client },
+      ),
+    getMonitor: (input) =>
+      getTelemetryMonitor({ project_id: input.projectId }, { client: this.#client }),
+    setMonitor: (input) =>
+      putTelemetryMonitor(
+        {
+          project_id: input.projectId,
+          telemetryMonitorPutRequest: {
+            enabled: input.enabled,
+            ...(input.intervalMinutes === undefined
+              ? {}
+              : { interval_minutes: input.intervalMinutes }),
+            ...(input.path === undefined ? {} : { path: input.path }),
+          },
+        },
+        { client: this.#client },
+      ),
+  };
+}
+
+/** Reads a trimmed UTF-8 secret or URL value from an absolute owner-private regular file. */
+async function readPrivateTelemetryInputFile(
+  path: string,
+  maxBytes: number,
+  field: "url_file" | "auth_file",
+): Promise<string> {
+  const buffer = Buffer.alloc(maxBytes + 1);
+  let file: Awaited<ReturnType<typeof open>> | undefined;
+  try {
+    if (!isAbsolute(path)) throw new Error();
+    const before = await lstat(path);
+    if (
+      !before.isFile() ||
+      before.isSymbolicLink() ||
+      before.nlink !== 1 ||
+      before.size < 1 ||
+      before.size > maxBytes ||
+      (process.platform !== "win32" &&
+        (before.uid !== process.getuid?.() || (before.mode & 0o077) !== 0))
+    ) {
+      throw new Error();
+    }
+    file = await open(path, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW);
+    const after = await file.stat();
+    if (after.ino !== before.ino || after.dev !== before.dev || after.size !== before.size) {
+      throw new Error();
+    }
+    const read = await file.read(buffer, 0, maxBytes + 1, 0);
+    if (read.bytesRead < 1 || read.bytesRead > maxBytes) throw new Error();
+    const raw = new TextDecoder("utf-8", { fatal: true })
+      .decode(buffer.subarray(0, read.bytesRead))
+      .replace(/\r?\n$/u, "");
+    if (raw.length === 0) throw new Error();
+    return raw;
+  } catch {
+    throw new Error(
+      `TELEMETRY_INPUT_FILE_INVALID: ${field} must be an absolute owner-private (chmod 600) non-symlink regular file holding 1–${maxBytes} UTF-8 bytes.`,
+    );
+  } finally {
+    buffer.fill(0);
+    await file?.close();
+  }
 }
 
 /** User-controlled password input only; no writes or credential persistence. */
@@ -1919,7 +2113,7 @@ async function readExportPasswordFile(path: string): Promise<string> {
       (process.platform !== "win32" && (before.mode & 0o077) !== 0)
     )
       throw new Error();
-    file = await open(path, "r");
+    file = await open(path, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW);
     const after = await file.stat();
     if (after.ino !== before.ino || after.dev !== before.dev || after.size !== before.size)
       throw new Error();

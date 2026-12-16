@@ -2619,7 +2619,11 @@ export type ProblemDetails = {
     | "native_user_conflict"
     | "preview_not_open"
     | "managed_source_pending"
-    | "project_domains_conflict";
+    | "project_domains_conflict"
+    | "cursor_expired"
+    | "telemetry_sink_limit"
+    | "telemetry_sink_conflict"
+    | "prod_access_protected";
   request_id: string;
   retryable: boolean;
   /**
@@ -3058,6 +3062,132 @@ export type ProjectDataChangePlan = {
   expires_at: string;
 };
 
+export type TelemetryEnvironment = "dev" | "prod";
+
+export type TelemetryFormat = "webhook" | "otlp_http";
+
+export type TelemetryEventCategory = "diagnostics" | "deployments" | "operations" | "availability";
+
+export type TelemetryEventType =
+  | "diagnostic.recorded"
+  | "deployment.live"
+  | "deployment.failed"
+  | "deployment.rolled_back"
+  | "operation.failed"
+  | "service.down"
+  | "service.degraded"
+  | "service.recovered";
+
+export type TelemetryAuthScheme =
+  | "none"
+  | "bearer"
+  | "basic"
+  | "dd_api_key"
+  | "honeycomb_team"
+  | "x_api_key";
+
+export type TelemetryMonitorState = "unknown" | "healthy" | "degraded" | "down";
+
+export type TelemetryEvent = {
+  id: Ulid;
+  type: TelemetryEventType;
+  category: TelemetryEventCategory;
+  timestamp: string;
+  project_id: Ulid;
+  environment: TelemetryEnvironment;
+  deployment_id?: Ulid;
+  incident_id?: Ulid;
+  data: {
+    [key: string]: unknown;
+  };
+};
+
+export type TelemetryEventPage = {
+  items: Array<TelemetryEvent>;
+  next_cursor?: string;
+  has_more: boolean;
+};
+
+export type TelemetrySink = {
+  id: Ulid;
+  name: string;
+  environment: TelemetryEnvironment;
+  format: TelemetryFormat;
+  /**
+   * Redacted HTTPS origin of the receiver URL.
+   */
+  url: string;
+  event_categories: Array<TelemetryEventCategory>;
+  auth_scheme: TelemetryAuthScheme;
+  dataset?: string;
+  enabled: boolean;
+  generation: number;
+  paused_reason?: string;
+  consecutive_failures: number;
+  last_delivered_at?: string;
+  last_status_code?: number;
+  last_error_code?: string;
+  dropped_count: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type TelemetrySinkPage = {
+  items: Array<TelemetrySink>;
+};
+
+export type TelemetrySinkPutRequest = {
+  format: TelemetryFormat;
+  url: string;
+  event_categories?: Array<TelemetryEventCategory>;
+  auth_scheme?: TelemetryAuthScheme;
+  auth_token?: string;
+  dataset?: string;
+  enabled?: boolean;
+};
+
+export type TelemetrySinkPutResponse = {
+  sink: TelemetrySink;
+  /**
+   * Standard Webhooks whsec_ signing secret returned once on creation or webhook rotation.
+   */
+  signing_secret?: string;
+};
+
+export type TelemetrySinkDeleted = {
+  name: string;
+  environment: TelemetryEnvironment;
+  deleted: true;
+};
+
+export type TelemetrySinkTestResult = {
+  delivered: boolean;
+  status_code: number | null;
+  error_code: string | null;
+};
+
+export type TelemetryMonitor = {
+  environment: "prod";
+  enabled: boolean;
+  interval_minutes: 1 | 5 | 15;
+  path: string;
+  state: TelemetryMonitorState;
+  incident_id?: Ulid;
+  consecutive_failures: number;
+  consecutive_slow: number;
+  last_checked_at?: string;
+  last_status_code?: number;
+  last_latency_ms?: number;
+  last_reason?: string;
+  updated_at: string;
+};
+
+export type TelemetryMonitorPutRequest = {
+  enabled: boolean;
+  interval_minutes?: 1 | 5 | 15;
+  path?: string;
+};
+
 /**
  * The revision must match current configuration. Secrets are write-only and never echoed in responses or replay receipts.
  */
@@ -3277,6 +3407,31 @@ export type ProjectFilter = Ulid;
  * Restricts the page to one visible operation.
  */
 export type OperationFilter = Ulid;
+
+/**
+ * Unique slug identifying the telemetry sink within the environment.
+ */
+export type TelemetrySinkName = string;
+
+/**
+ * Optional application environment filter.
+ */
+export type TelemetryEnvironmentRead = TelemetryEnvironment;
+
+/**
+ * Target application environment for the sink operation.
+ */
+export type TelemetryEnvironmentRequired = TelemetryEnvironment;
+
+/**
+ * Opaque continuation cursor returned by the preceding telemetry event page.
+ */
+export type TelemetryCursor = string;
+
+/**
+ * Maximum number of telemetry events to return.
+ */
+export type TelemetryLimit = number;
 
 export type PublishContainerJobVersionData = {
   body: JobPublishRequest;
@@ -16193,3 +16348,478 @@ export type CreateProjectDataChangeResponses = {
 
 export type CreateProjectDataChangeResponse =
   CreateProjectDataChangeResponses[keyof CreateProjectDataChangeResponses];
+
+export type ListTelemetryEventsData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+  };
+  query?: {
+    /**
+     * Optional application environment filter.
+     */
+    environment?: TelemetryEnvironment;
+    /**
+     * Filter by one or more closed telemetry event types.
+     */
+    type?: Array<TelemetryEventType>;
+    /**
+     * Opaque continuation cursor returned by the preceding telemetry event page.
+     */
+    cursor?: string;
+    /**
+     * Maximum number of telemetry events to return.
+     */
+    limit?: number;
+  };
+  url: "/v1/projects/{project_id}/telemetry/events";
+};
+
+export type ListTelemetryEventsErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  410: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type ListTelemetryEventsError = ListTelemetryEventsErrors[keyof ListTelemetryEventsErrors];
+
+export type ListTelemetryEventsResponses = {
+  /**
+   * Bounded telemetry event page.
+   */
+  200: TelemetryEventPage;
+};
+
+export type ListTelemetryEventsResponse =
+  ListTelemetryEventsResponses[keyof ListTelemetryEventsResponses];
+
+export type ListTelemetrySinksData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+  };
+  query?: {
+    /**
+     * Optional application environment filter.
+     */
+    environment?: TelemetryEnvironment;
+  };
+  url: "/v1/projects/{project_id}/telemetry/sinks";
+};
+
+export type ListTelemetrySinksErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type ListTelemetrySinksError = ListTelemetrySinksErrors[keyof ListTelemetrySinksErrors];
+
+export type ListTelemetrySinksResponses = {
+  /**
+   * Configured telemetry sinks for the project.
+   */
+  200: TelemetrySinkPage;
+};
+
+export type ListTelemetrySinksResponse =
+  ListTelemetrySinksResponses[keyof ListTelemetrySinksResponses];
+
+export type DeleteTelemetrySinkData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+    /**
+     * Unique slug identifying the telemetry sink within the environment.
+     */
+    name: string;
+  };
+  query: {
+    /**
+     * Target application environment for the sink operation.
+     */
+    environment: TelemetryEnvironment;
+  };
+  url: "/v1/projects/{project_id}/telemetry/sinks/{name}";
+};
+
+export type DeleteTelemetrySinkErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type DeleteTelemetrySinkError = DeleteTelemetrySinkErrors[keyof DeleteTelemetrySinkErrors];
+
+export type DeleteTelemetrySinkResponses = {
+  /**
+   * Telemetry sink deleted.
+   */
+  200: TelemetrySinkDeleted;
+};
+
+export type DeleteTelemetrySinkResponse =
+  DeleteTelemetrySinkResponses[keyof DeleteTelemetrySinkResponses];
+
+export type PutTelemetrySinkData = {
+  body: TelemetrySinkPutRequest;
+  headers: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+    /**
+     * Identifies one mutation and its canonical request payload.
+     */
+    "Idempotency-Key": string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+    /**
+     * Unique slug identifying the telemetry sink within the environment.
+     */
+    name: string;
+  };
+  query: {
+    /**
+     * Target application environment for the sink operation.
+     */
+    environment: TelemetryEnvironment;
+  };
+  url: "/v1/projects/{project_id}/telemetry/sinks/{name}";
+};
+
+export type PutTelemetrySinkErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  402: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  409: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type PutTelemetrySinkError = PutTelemetrySinkErrors[keyof PutTelemetrySinkErrors];
+
+export type PutTelemetrySinkResponses = {
+  /**
+   * The saved telemetry sink and, when created or rotated for webhook format, its one-time signing secret.
+   */
+  200: TelemetrySinkPutResponse;
+};
+
+export type PutTelemetrySinkResponse = PutTelemetrySinkResponses[keyof PutTelemetrySinkResponses];
+
+export type TestTelemetrySinkData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+    /**
+     * Unique slug identifying the telemetry sink within the environment.
+     */
+    name: string;
+  };
+  query: {
+    /**
+     * Target application environment for the sink operation.
+     */
+    environment: TelemetryEnvironment;
+  };
+  url: "/v1/projects/{project_id}/telemetry/sinks/{name}/test";
+};
+
+export type TestTelemetrySinkErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  402: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type TestTelemetrySinkError = TestTelemetrySinkErrors[keyof TestTelemetrySinkErrors];
+
+export type TestTelemetrySinkResponses = {
+  /**
+   * Result of the synchronous synthetic test delivery.
+   */
+  200: TelemetrySinkTestResult;
+};
+
+export type TestTelemetrySinkResponse =
+  TestTelemetrySinkResponses[keyof TestTelemetrySinkResponses];
+
+export type GetTelemetryMonitorData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/telemetry/monitor";
+};
+
+export type GetTelemetryMonitorErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type GetTelemetryMonitorError = GetTelemetryMonitorErrors[keyof GetTelemetryMonitorErrors];
+
+export type GetTelemetryMonitorResponses = {
+  /**
+   * Production availability monitor state.
+   */
+  200: TelemetryMonitor;
+};
+
+export type GetTelemetryMonitorResponse =
+  GetTelemetryMonitorResponses[keyof GetTelemetryMonitorResponses];
+
+export type PutTelemetryMonitorData = {
+  body: TelemetryMonitorPutRequest;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/telemetry/monitor";
+};
+
+export type PutTelemetryMonitorErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  402: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  409: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type PutTelemetryMonitorError = PutTelemetryMonitorErrors[keyof PutTelemetryMonitorErrors];
+
+export type PutTelemetryMonitorResponses = {
+  /**
+   * Updated production availability monitor configuration and state.
+   */
+  200: TelemetryMonitor;
+};
+
+export type PutTelemetryMonitorResponse =
+  PutTelemetryMonitorResponses[keyof PutTelemetryMonitorResponses];

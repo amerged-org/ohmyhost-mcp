@@ -231,6 +231,11 @@
       "source": "./src/previews.ts",
       "types": "./dist/previews.d.ts",
       "import": "./dist/previews.js"
+    },
+    "./telemetry": {
+      "source": "./src/telemetry.ts",
+      "types": "./dist/telemetry.d.ts",
+      "import": "./dist/telemetry.js"
     }
   },
   "scripts": {

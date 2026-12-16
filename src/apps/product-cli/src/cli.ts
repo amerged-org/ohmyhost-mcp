@@ -85,6 +85,7 @@ import {
   type RecognizedCommandLabel,
   type ProductCliCommand,
 } from "./command.js";
+import { TelemetryAuthInputError, runTelemetryRequest } from "./telemetry.js";
 import {
   CredentialStoreUnavailableError,
   type CredentialStore,
@@ -721,6 +722,21 @@ const HELP_USAGE = Object.freeze({
     "ohmyhost dev cron trigger (--cron EXPR | --all) [--url http://127.0.0.1:8787 | --entry PATH] [--directory PATH] [--environment dev|prod] --json",
   "dev webhook replay":
     "ohmyhost dev webhook replay --url http://127.0.0.1:PORT/PATH [--kind database|mail] [--event TYPE] [--secret-env VAR | --stdin] [--payload-file PATH] --json",
+  "telemetry events":
+    "ohmyhost telemetry events --project ULID [--environment dev|prod] [--type TYPE[,TYPE...]] [--cursor CURSOR] [--limit 1-100] --json",
+  "telemetry tail":
+    "ohmyhost telemetry tail --project ULID [--environment dev|prod] [--type TYPE[,TYPE...]] --json (streams matching telemetry events as NDJSON lines until interrupted)",
+  "telemetry sinks list":
+    "ohmyhost telemetry sinks list --project ULID [--environment dev|prod] --json",
+  "telemetry sinks set":
+    "ohmyhost telemetry sinks set NAME --project ULID --environment dev|prod --format FORMAT --url HTTPS_URL [--categories CAT[,CAT...]] [--auth-scheme SCHEME] [--auth-token-stdin | --auth-file PATH] [--dataset NAME] [--enabled true|false] --idempotency-key KEY --json (webhook signing secret is returned once)",
+  "telemetry sinks delete":
+    "ohmyhost telemetry sinks delete NAME --project ULID --environment dev|prod --json",
+  "telemetry sinks test":
+    "ohmyhost telemetry sinks test NAME --project ULID --environment dev|prod --json",
+  "telemetry monitor get": "ohmyhost telemetry monitor get --project ULID --json",
+  "telemetry monitor set":
+    "ohmyhost telemetry monitor set --project ULID --enabled true|false [--interval 1|5|15] [--path /...] --json",
 } satisfies Readonly<Record<CustomerCommandLabel, string>>);
 
 const HELP_COMMANDS = Object.freeze(
@@ -1798,10 +1814,26 @@ export class ProductCli {
         if (!api.managedMail) throw new Error("Mail unavailable");
         return success(command.label, { mail: await api.managedMail(command.request) });
       }
+      if (command.kind === "telemetry") {
+        const api = await this.authenticatedApi(command.credentialStore, signal);
+        if (!api.telemetry) throw new Error("Telemetry unavailable");
+        const result = await runTelemetryRequest(command.request, api.telemetry, {
+          signal,
+          readStdin: (s) => this.dependencies.readSecretValue(s),
+          writeLine: (line) => this.dependencies.operationEventSink?.write(line),
+          ...(this.dependencies.pollIntervalMilliseconds === undefined
+            ? {}
+            : { pollIntervalMs: this.dependencies.pollIntervalMilliseconds }),
+          ...(this.dependencies.sleep === undefined ? {} : { sleep: this.dependencies.sleep }),
+        });
+        return success(command.request.label, result);
+      }
       if (command.kind === "secret-delete")
         return await this.deleteEnvironmentSecret(command, signal);
       throw new Error("Unsupported command");
     } catch (error) {
+      if (error instanceof TelemetryAuthInputError)
+        return failure(name, 2, error.code, false, error.message);
       if (error instanceof UserTokenFileError || error instanceof PrivateSecretFileError)
         return failure(name, 3, error.code, false, error.message);
       if (error instanceof InteractiveSessionRequiredError)
@@ -4903,6 +4935,7 @@ const parsedCommandName = (command: ProductCliCommand): CommandLabel => {
   if (command.kind === "secret-form-status") return "secret form status";
   if (command.kind === "native-auth") return "auth";
   if (command.kind === "shared-mail" || command.kind === "managed-mail") return command.label;
+  if (command.kind === "telemetry") return command.request.label;
   if (command.kind === "profile-list") return "profile list";
   if (command.kind === "dev-edge") return "dev edge";
   if (command.kind === "dev-cron-trigger") return "dev cron trigger";

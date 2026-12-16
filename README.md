@@ -1,10 +1,10 @@
-<!-- Generated from the npm registry tarball of @amerged/ohmyhost-mcp@0.1.115; the next release replaces any edit. -->
+<!-- Generated from the npm registry tarball of @amerged/ohmyhost-mcp@0.1.116; the next release replaces any edit. -->
 
 # ohmyho.st MCP server
 
 Use [ohmyho.st](https://ohmyho.st) from your coding agent to preview and deploy apps from local files or GitHub, manage Postgres, email, domains and budgets, and contact support. Codex, Claude Code, Cursor, Hermes and OpenClaw can run the local server over stdio. Clients that support remote MCP can connect to the [hosted endpoint](https://app.ohmyho.st/mcp) with OAuth.
 
-Version 0.1.115 · [npm](https://www.npmjs.com/package/@amerged/ohmyhost-mcp) · Node.js 22 or newer · [release.json](release.json)
+Version 0.1.116 · [npm](https://www.npmjs.com/package/@amerged/ohmyhost-mcp) · Node.js 22 or newer · [release.json](release.json)
 
 This repository mirrors the source published in the npm package `@amerged/ohmyhost-mcp`. Every release replaces it from the registry tarball, so pull requests are not merged here; report a problem through your agent (see Support below).
 
@@ -215,6 +215,13 @@ Keep tokens out of shared or committed MCP configuration; the public configurati
 - `source_restore`: Restore an earlier managed file tree as a new version against current generation and parent.
 - `source_upload`: Read the status of the specified managed snapshot upload.
 - `source_versions`: Read managed version history for this project; next_commit_sha continues the same history page.
+- `telemetry_events_list`: List bounded, scrubbed telemetry events (diagnostics, deployments, operations, availability transitions) for a project.
+- `telemetry_monitor_get`: Read the project's opt-in production availability monitor state and last probe outcome.
+- `telemetry_monitor_set`: Configure the project's opt-in production availability monitor (Paid plans only, requires public Prod runtime access).
+- `telemetry_sink_delete`: Permanently delete one named telemetry sink from the selected Dev or Prod environment and stop deliveries to it.
+- `telemetry_sink_set`: Create, update, or pause one outbound telemetry sink (webhook or OTLP/HTTP).
+- `telemetry_sink_test`: Send one synthetic diagnostic test payload synchronously to an existing telemetry sink and return delivery status.
+- `telemetry_sinks_list`: List configured outbound telemetry sinks (webhook or OTLP/HTTP) for the project without returning stored auth tokens or signing secrets.
 - `token_create`: Create your own API token after interactive login and save it to the selected private env file.
 - `token_expire`: Schedule an earlier expiry for one of your own API tokens with `confirmed: true` after interactive login.
 - `token_revoke`: Revoke one of your own API tokens with `confirmed: true` after interactive login.
@@ -239,7 +246,7 @@ The full descriptions and input schemas are in the [tool catalog](https://ohmyho
 
 ## What is here
 
-`src/` holds the TypeScript and JavaScript source of the server and the client code it bundles: `apps/mcp`, the command-line client `apps/product-cli`, the generated REST client `packages/sdk-ts`, `packages/contracts`, `packages/workos-auth-contracts` and the Skills in `packages/agent-skills`, and the loopback PostgreSQL transport `packages/postgres-bridge` with its own `LICENSE` and `NOTICE`. `package.json`, `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES.md` are the package's own. The built `dist/` bundle and the package README are not copied; `release.json` lists their SHA-256 digests, so this repository plus those files is the published tarball. `npm view @amerged/ohmyhost-mcp@0.1.115 dist.integrity` equals `npm.integrity` in `release.json`.
+`src/` holds the TypeScript and JavaScript source of the server and the client code it bundles: `apps/mcp`, the command-line client `apps/product-cli`, the generated REST client `packages/sdk-ts`, `packages/contracts`, `packages/workos-auth-contracts` and the Skills in `packages/agent-skills`, and the loopback PostgreSQL transport `packages/postgres-bridge` with its own `LICENSE` and `NOTICE`. `package.json`, `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES.md` are the package's own. The built `dist/` bundle and the package README are not copied; `release.json` lists their SHA-256 digests, so this repository plus those files is the published tarball. `npm view @amerged/ohmyhost-mcp@0.1.116 dist.integrity` equals `npm.integrity` in `release.json`.
 
 ## Licence
 

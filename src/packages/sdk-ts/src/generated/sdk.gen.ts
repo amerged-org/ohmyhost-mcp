@@ -133,6 +133,8 @@ import type {
   DeleteProjectDatabaseWebhookResponses,
   DeleteProjectErrors,
   DeleteProjectResponses,
+  DeleteTelemetrySinkErrors,
+  DeleteTelemetrySinkResponses,
   DetachProjectMailDomainBindingErrors,
   DetachProjectMailDomainBindingResponses,
   DiffManagedSourceErrors,
@@ -250,6 +252,8 @@ import type {
   GetPublicDeploymentStatsResponses,
   GetSecretInputRequestErrors,
   GetSecretInputRequestResponses,
+  GetTelemetryMonitorErrors,
+  GetTelemetryMonitorResponses,
   GetWorkspaceMailDomainDnsAuthorizationErrors,
   GetWorkspaceMailDomainDnsAuthorizationResponses,
   GetWorkspaceMailDomainErrors,
@@ -301,6 +305,10 @@ import type {
   ListProjectDatabaseWebhooksResponses,
   ListProjectsErrors,
   ListProjectsResponses,
+  ListTelemetryEventsErrors,
+  ListTelemetryEventsResponses,
+  ListTelemetrySinksErrors,
+  ListTelemetrySinksResponses,
   ListUserApiKeysErrors,
   ListUserApiKeysResponses,
   ListWorkspaceMailDomainsErrors,
@@ -360,6 +368,10 @@ import type {
   PutManagedSourceBlobResponses,
   PutProjectMailDomainBindingErrors,
   PutProjectMailDomainBindingResponses,
+  PutTelemetryMonitorErrors,
+  PutTelemetryMonitorResponses,
+  PutTelemetrySinkErrors,
+  PutTelemetrySinkResponses,
   QueryProjectDatabaseErrors,
   QueryProjectDatabaseResponses,
   QuoteContainerJobRunErrors,
@@ -460,8 +472,14 @@ import type {
   SuspendNativeAuthUserResponses,
   SwitchManagedSourceErrors,
   SwitchManagedSourceResponses,
+  TelemetryEnvironment,
+  TelemetryEventType,
+  TelemetryMonitorPutRequest,
+  TelemetrySinkPutRequest,
   TestProjectDatabaseWebhookErrors,
   TestProjectDatabaseWebhookResponses,
+  TestTelemetrySinkErrors,
+  TestTelemetrySinkResponses,
   Ulid,
   UpdateNativeAuthConfigurationErrors,
   UpdateNativeAuthConfigurationResponses,
@@ -10944,6 +10962,345 @@ export const createProjectDataChange = <ThrowOnError extends boolean = true>(
       },
     ],
     url: "/v1/projects/{project_id}/data-changes",
+    ...options,
+    ...params,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+      ...params.headers,
+    },
+  });
+};
+
+/**
+ * List project telemetry events
+ *
+ * Returns scrubbed operational, deployment, diagnostic, and outage-monitor events for a project, newest-first when cursor is omitted (with next_cursor advancing to newer events) or ascending after cursor. Diagnostic items contain catalog metadata without raw excerpts or unvalidated request paths. Returns 410 cursor_expired when the requested cursor precedes the active retention watermark.
+ */
+export const listTelemetryEvents = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    environment?: TelemetryEnvironment;
+    type?: Array<TelemetryEventType>;
+    cursor?: string;
+    limit?: number;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<ListTelemetryEventsResponses, ListTelemetryEventsErrors, ThrowOnError, "data"> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { in: "query", key: "environment" },
+          { in: "query", key: "type" },
+          { in: "query", key: "cursor" },
+          { in: "query", key: "limit" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).get<
+    ListTelemetryEventsResponses,
+    ListTelemetryEventsErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/telemetry/events",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * List configured telemetry sinks
+ *
+ * Lists outbound telemetry sinks configured for the project without returning stored bearer tokens or signing secrets. Receiver URLs are redacted to origin only.
+ */
+export const listTelemetrySinks = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    environment?: TelemetryEnvironment;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<ListTelemetrySinksResponses, ListTelemetrySinksErrors, ThrowOnError, "data"> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { in: "query", key: "environment" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).get<
+    ListTelemetrySinksResponses,
+    ListTelemetrySinksErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/telemetry/sinks",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * Delete an outbound telemetry sink
+ *
+ * Permanently removes one telemetry sink and stops deliveries to it.
+ */
+export const deleteTelemetrySink = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    name: string;
+    environment: TelemetryEnvironment;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<DeleteTelemetrySinkResponses, DeleteTelemetrySinkErrors, ThrowOnError, "data"> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { in: "path", key: "name" },
+          { in: "query", key: "environment" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).delete<
+    DeleteTelemetrySinkResponses,
+    DeleteTelemetrySinkErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/telemetry/sinks/{name}",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * Create, update, or pause an outbound telemetry sink
+ *
+ * Creates or updates one named telemetry sink (up to 3 per project across dev and prod). Requires Paid access, both projects:write and logs:read permissions, and an Idempotency-Key. A new or rotated webhook sink returns its Standard Webhooks whsec_ signing secret once and never stores it in plaintext.
+ */
+export const putTelemetrySink = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    "Idempotency-Key": string;
+    project_id: Ulid;
+    name: string;
+    environment: TelemetryEnvironment;
+    telemetrySinkPutRequest: TelemetrySinkPutRequest;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<PutTelemetrySinkResponses, PutTelemetrySinkErrors, ThrowOnError, "data"> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "headers", key: "Idempotency-Key" },
+          { in: "path", key: "project_id" },
+          { in: "path", key: "name" },
+          { in: "query", key: "environment" },
+          { key: "telemetrySinkPutRequest", map: "body" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).put<
+    PutTelemetrySinkResponses,
+    PutTelemetrySinkErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/telemetry/sinks/{name}",
+    ...options,
+    ...params,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+      ...params.headers,
+    },
+  });
+};
+
+/**
+ * Send one synthetic test delivery to a telemetry sink
+ *
+ * Dispatches one synthetic diagnostic test payload synchronously to the selected sink via the isolated delivery worker. Rate limited per sink.
+ */
+export const testTelemetrySink = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    name: string;
+    environment: TelemetryEnvironment;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<TestTelemetrySinkResponses, TestTelemetrySinkErrors, ThrowOnError, "data"> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { in: "path", key: "name" },
+          { in: "query", key: "environment" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).post<
+    TestTelemetrySinkResponses,
+    TestTelemetrySinkErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/telemetry/sinks/{name}/test",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * Read production availability monitor configuration and state
+ *
+ * Returns the project's opt-in production uptime/outage monitor state.
+ */
+export const getTelemetryMonitor = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<GetTelemetryMonitorResponses, GetTelemetryMonitorErrors, ThrowOnError, "data"> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).get<
+    GetTelemetryMonitorResponses,
+    GetTelemetryMonitorErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/telemetry/monitor",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * Configure production availability monitor
+ *
+ * Enables, disables, or updates the project's opt-in production availability monitor (requires Paid access and public Prod runtime access).
+ */
+export const putTelemetryMonitor = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    telemetryMonitorPutRequest: TelemetryMonitorPutRequest;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<PutTelemetryMonitorResponses, PutTelemetryMonitorErrors, ThrowOnError, "data"> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { key: "telemetryMonitorPutRequest", map: "body" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).put<
+    PutTelemetryMonitorResponses,
+    PutTelemetryMonitorErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/telemetry/monitor",
     ...options,
     ...params,
     headers: {

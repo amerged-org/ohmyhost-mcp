@@ -1354,6 +1354,46 @@ export const PROBLEM_POLICY = {
     action:
       "This project's managed source is still initializing. Check status with 'ohmyhost source status --project ULID --json' until status is ready, or run 'ohmyhost source initialize --project ULID --template empty|vite-react --expected-source-generation N --idempotency-key KEY --json' if no source initialization is running.",
   },
+  cursor_expired: {
+    side: "yours",
+    next_step:
+      "Call telemetry_events_list without a cursor to resume from the current active telemetry retention window.",
+    status: 410,
+    retryable: false,
+    title: "Telemetry cursor expired",
+    action:
+      "The requested cursor is older than the active telemetry retention watermark. Call 'ohmyhost telemetry events --project ULID --json' without --cursor to start from the retained window.",
+  },
+  telemetry_sink_limit: {
+    side: "yours",
+    next_step:
+      "Call telemetry_sinks_list to inspect configured sinks and remove an unused sink with telemetry_sink_delete only if the user approves.",
+    status: 409,
+    retryable: false,
+    title: "Telemetry sink limit reached",
+    action:
+      "At most 3 outbound telemetry sinks are allowed per project across dev and prod. List existing sinks with 'ohmyhost telemetry sinks list --project ULID --json' and delete an unused one before adding another.",
+  },
+  telemetry_sink_conflict: {
+    side: "yours",
+    next_step:
+      "Read telemetry_sinks_list and retry the sink update only after checking the current sink configuration.",
+    status: 409,
+    retryable: true,
+    title: "Telemetry sink conflict",
+    action:
+      "The telemetry sink changed concurrently or conflicted with the project billing state. Read 'ohmyhost telemetry sinks list --project ULID --json' and retry with a new idempotency key.",
+  },
+  prod_access_protected: {
+    side: "not_set_up",
+    next_step:
+      "Use telemetry_monitor_get and project_status to verify that production runtime access is public before enabling availability monitoring.",
+    status: 409,
+    retryable: false,
+    title: "Production runtime access is protected",
+    action:
+      "External availability probing requires public Prod access mode. Switch Prod access to public or disable the availability monitor before retrying.",
+  },
 } as const satisfies Readonly<
   Record<
     string,

@@ -1,4 +1,10 @@
 import { containerJobOperations, type ContainerJobOperationId } from "@ohmyhost/sdk-ts";
+import {
+  parseTelemetryCommandLabel,
+  parseTelemetryRequest,
+  type TelemetryCliRequest,
+  type TelemetryCommandLabel,
+} from "./telemetry.js";
 import { isUserSecretName } from "@ohmyhost/contracts/secret-names";
 import {
   parseMakeCredentialSelections,
@@ -110,6 +116,11 @@ export type SourceCliCommand =
       readonly credentialStore: "native";
     };
 export type ProductCliCommand =
+  | {
+      readonly kind: "telemetry";
+      readonly request: TelemetryCliRequest;
+      readonly credentialStore: "native";
+    }
   | {
       readonly kind: "container-job";
       readonly operation: ContainerJobOperationId;
@@ -1542,7 +1553,8 @@ export type RecognizedCommandLabel =
   | "dev edge"
   | "dev cron trigger"
   | "dev webhook replay"
-  | SharedMailCommandLabel;
+  | SharedMailCommandLabel
+  | TelemetryCommandLabel;
 
 export type SharedMailCommandLabel =
   | "mail workspace list"
@@ -1801,6 +1813,7 @@ export const recognizedCommandLabel = (argv: readonly string[]): RecognizedComma
       if (values[0] === "form" && values[1] === "status") return "secret form status";
     }
     if (value === "auth") return "auth";
+    if (value === "telemetry") return parseTelemetryCommandLabel(values);
     if (value === "function" && values[0] === "runs") return "function runs";
     if (value === "mail") {
       if (["workspace", "binding", "identity"].includes(values[0] ?? "")) {
@@ -4741,6 +4754,17 @@ export const parseProductCliCommand = (argv: readonly string[]): ProductCliComma
   if (first === "mail" && ["workspace", "binding", "identity"].includes(values[0] ?? "")) {
     if (wait || follow || stdin) throw new InvalidCommandError();
     return parseSharedMailCommand(values, yes);
+  }
+  if (first === "telemetry") {
+    return {
+      kind: "telemetry",
+      request: parseTelemetryRequest(
+        values,
+        { stdin, yes, wait, follow, dryRun, revoke },
+        (detail) => new InvalidCommandError(detail),
+      ),
+      credentialStore,
+    };
   }
   if (first === "mail") {
     const area = values.shift();

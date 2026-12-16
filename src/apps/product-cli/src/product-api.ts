@@ -255,6 +255,13 @@ import {
   getProjectDatabaseExecutionUsage,
   reconcileOperation,
   streamOperationEvents,
+  listTelemetryEvents,
+  listTelemetrySinks,
+  putTelemetrySink,
+  deleteTelemetrySink,
+  testTelemetrySink,
+  getTelemetryMonitor,
+  putTelemetryMonitor,
   type DeploymentPlan,
   type CloudflareDnsAuthorization,
   type CloudflareDnsAuthorizationStatus,
@@ -852,6 +859,7 @@ export interface ProductApi {
   }): Promise<SecretInputRequestStatus>;
   sharedMail?(input: SharedMailCommand): Promise<unknown>;
   managedMail?(input: ManagedMailCommand): Promise<unknown>;
+  readonly telemetry?: import("./telemetry.js").TelemetryCliApi;
 }
 
 /** A webhook answer that names another environment, webhook or delivery than the request did. */
@@ -2533,4 +2541,71 @@ export class GeneratedSdkProductApi implements ProductApi {
   public nativeAuth(input: NativeAuthCommand) {
     return executeNativeAuth(this.#client, input);
   }
+
+  public readonly telemetry: import("./telemetry.js").TelemetryCliApi = {
+    listTelemetryEvents: (input) =>
+      listTelemetryEvents(
+        {
+          project_id: input.projectId,
+          ...(input.environment === undefined ? {} : { environment: input.environment }),
+          ...(input.types === undefined ? {} : { type: [...input.types] }),
+          ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
+          ...(input.limit === undefined ? {} : { limit: input.limit }),
+        },
+        { client: this.#client },
+      ),
+    listTelemetrySinks: (input) =>
+      listTelemetrySinks(
+        {
+          project_id: input.projectId,
+          ...(input.environment === undefined ? {} : { environment: input.environment }),
+        },
+        { client: this.#client },
+      ),
+    putTelemetrySink: (input) =>
+      putTelemetrySink(
+        {
+          project_id: input.projectId,
+          name: input.name,
+          environment: input.environment,
+          "Idempotency-Key": input.idempotencyKey,
+          telemetrySinkPutRequest: input.request,
+        },
+        { client: this.#client },
+      ),
+    deleteTelemetrySink: (input) =>
+      deleteTelemetrySink(
+        {
+          project_id: input.projectId,
+          name: input.name,
+          environment: input.environment,
+        },
+        { client: this.#client },
+      ),
+    testTelemetrySink: (input) =>
+      testTelemetrySink(
+        {
+          project_id: input.projectId,
+          name: input.name,
+          environment: input.environment,
+        },
+        { client: this.#client },
+      ),
+    getTelemetryMonitor: (input) =>
+      getTelemetryMonitor({ project_id: input.projectId }, { client: this.#client }),
+    putTelemetryMonitor: (input) =>
+      putTelemetryMonitor(
+        {
+          project_id: input.projectId,
+          telemetryMonitorPutRequest: {
+            enabled: input.enabled,
+            ...(input.intervalMinutes === undefined
+              ? {}
+              : { interval_minutes: input.intervalMinutes }),
+            ...(input.path === undefined ? {} : { path: input.path }),
+          },
+        },
+        { client: this.#client },
+      ),
+  };
 }
