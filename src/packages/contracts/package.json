@@ -177,6 +177,11 @@
       "types": "./dist/database-events.d.ts",
       "import": "./dist/database-events.js"
     },
+    "./database-data-grants": {
+      "source": "./src/database-data-grants.ts",
+      "types": "./dist/database-data-grants.d.ts",
+      "import": "./dist/database-data-grants.js"
+    },
     "./database-tables": {
       "source": "./src/database-tables.ts",
       "types": "./dist/database-tables.d.ts",

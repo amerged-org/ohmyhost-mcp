@@ -2623,7 +2623,9 @@ export type ProblemDetails = {
     | "cursor_expired"
     | "telemetry_sink_limit"
     | "telemetry_sink_conflict"
-    | "prod_access_protected";
+    | "prod_access_protected"
+    | "company_access_conflict"
+    | "database_data_grant_conflict";
   request_id: string;
   retryable: boolean;
   /**
@@ -3188,6 +3190,484 @@ export type TelemetryMonitorPutRequest = {
   path?: string;
 };
 
+export type MailReputationThresholds = {
+  hard_bounce_rate_percent: 15;
+  complaint_rate_percent: 0.1;
+};
+
+export type MailReputationMetrics = {
+  eligible_sends: number;
+  hard_bounces: number;
+  complaints: number;
+  hard_bounce_rate_percent: number;
+  complaint_rate_percent: number;
+};
+
+export type MailReputationEvent = {
+  request_id: Ulid;
+  event_type: "Bounce" | "Complaint" | "Reject";
+  outcome: "bounced" | "complained" | "failed";
+  reputation_kind: "hard_bounce" | "complaint" | null;
+  bounce_type: "Permanent" | "Transient" | "Undetermined" | null;
+  bounce_sub_type: string | null;
+  bounce_reason: string | null;
+  occurred_at: string;
+  received_at: string;
+};
+
+export type ProjectMailReputation = {
+  project_id: Ulid;
+  state: "active" | "suspended";
+  suspended_at: string | null;
+  suspension_reason: "bounce_rate" | "complaint_rate" | null;
+  domain: string | null;
+  domain_reputation_state: "active" | "suspended" | null;
+  window_days: 30;
+  thresholds: MailReputationThresholds;
+  metrics: MailReputationMetrics;
+  recent_events: Array<MailReputationEvent>;
+  next_step: string | null;
+};
+
+export type CompanyAccessRole = "viewer" | "editor" | "admin";
+
+export type CompanyAccessProvider = {
+  organization_id: Ulid;
+  mode: "none" | "cloudflare_access";
+  team_domain?: string;
+  updated_by?: string;
+  updated_at?: string;
+};
+
+export type CompanyAccessProviderPutRequest = {
+  mode: "none" | "cloudflare_access";
+  team_domain?: string;
+};
+
+export type CompanyAccessGroup = {
+  group_id: Ulid;
+  slug: string;
+  name: string;
+  description: string;
+  external_ref?: string;
+  member_count: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type CompanyAccessGroupCreateRequest = {
+  slug: string;
+  name: string;
+  description?: string;
+  external_ref?: string;
+};
+
+export type CompanyAccessMember = {
+  member_id: Ulid;
+  issuer: string;
+  subject: string;
+  principal_type: "user" | "service_token";
+  email?: string;
+  display_name: string;
+  state: "active" | "revoked";
+  revocation_epoch: number;
+  revoked_at?: string;
+  group_ids: Array<Ulid>;
+  created_at: string;
+  updated_at: string;
+};
+
+export type CompanyAccessMemberUpsertRequest = {
+  issuer: string;
+  subject: string;
+  principal_type?: "user" | "service_token";
+  email?: string;
+  display_name?: string;
+  group_ids?: Array<Ulid>;
+};
+
+export type CompanyAccessMemberRevokeResponse = {
+  member_id: Ulid;
+  state: "revoked";
+  revoked_at: string;
+};
+
+export type CompanyAccessBundleItem = {
+  project_id: Ulid;
+  environment_id?: Ulid;
+  environment: "dev" | "prod";
+  role: CompanyAccessRole;
+};
+
+export type CompanyAccessBundle = {
+  bundle_id: Ulid;
+  slug: string;
+  name: string;
+  match_rule_type: "all_active_members" | "group" | "manual";
+  match_group_id?: Ulid;
+  items: Array<CompanyAccessBundleItem>;
+  created_at: string;
+  updated_at: string;
+};
+
+export type CompanyAccessBundleCreateRequest = {
+  slug: string;
+  name: string;
+  match_rule_type: "all_active_members" | "group" | "manual";
+  match_group_id?: Ulid;
+  items: Array<{
+    project_id: Ulid;
+    environment: "dev" | "prod";
+    role: CompanyAccessRole;
+  }>;
+};
+
+export type CompanyAccessPolicy = {
+  mode: "public" | "cloudflare_access";
+  cf_access_aud?: string;
+  block_default_host: boolean;
+  allow_all_workspace_members: boolean;
+  public_paths: Array<string>;
+  policy_epoch: number;
+  updated_at?: string;
+};
+
+export type CompanyAccessPolicyPutRequest = {
+  mode: "public" | "cloudflare_access";
+  cf_access_aud?: string;
+  block_default_host?: boolean;
+  allow_all_workspace_members?: boolean;
+  public_paths?: Array<string>;
+};
+
+export type CompanyAccessGrant = {
+  grant_id: Ulid;
+  subject_kind: "group" | "member";
+  subject_id: Ulid;
+  role: CompanyAccessRole;
+  created_at: string;
+};
+
+export type CompanyAccessGrantPutRequest = {
+  subject_kind: "group" | "member";
+  subject_id: Ulid;
+  role: CompanyAccessRole;
+};
+
+export type ProjectCompanyAccessView = {
+  organization_id: Ulid;
+  project_id: Ulid;
+  environment_id: Ulid;
+  environment: "dev" | "prod";
+  policy: CompanyAccessPolicy;
+  grants: Array<CompanyAccessGrant>;
+};
+
+export type CompanyAccessMatrixPolicy = {
+  project_id: Ulid;
+  handle: string;
+  environment_id: Ulid;
+  environment: "dev" | "prod";
+  mode: "public" | "cloudflare_access";
+  cf_access_aud?: string;
+  block_default_host: boolean;
+  allow_all_workspace_members: boolean;
+  public_paths: Array<string>;
+  policy_epoch: number;
+  updated_at: string;
+  grants: Array<CompanyAccessGrant>;
+};
+
+export type CompanyAccessMatrix = {
+  organization_id: Ulid;
+  provider: CompanyAccessProvider;
+  groups: Array<CompanyAccessGroup>;
+  members: Array<CompanyAccessMember>;
+  bundles: Array<CompanyAccessBundle>;
+  policies: Array<CompanyAccessMatrixPolicy>;
+};
+
+export type CompanyAccessDeletedResponse = {
+  deleted: true;
+  group_id?: Ulid;
+  bundle_id?: Ulid;
+  grant_id?: Ulid;
+};
+
+export type CompanyAccessGroupMembershipResponse = {
+  group_id: Ulid;
+  member_id: Ulid;
+  added?: boolean;
+  removed?: boolean;
+};
+
+export type CompanyAccessCloudflareSyncRequest = {
+  cloudflare_account_id: string;
+  cloudflare_api_token: string;
+  domain: string;
+  app_name: string;
+  session_duration?: string;
+  existing_app_id?: string;
+  allowed_email_domains?: Array<string>;
+  apply_policy?: boolean;
+};
+
+export type CompanyAccessCloudflareSyncResponse = {
+  synced: boolean;
+  app_id: string;
+  aud: string;
+  domain: string;
+  name: string;
+  policy_ids: Array<string>;
+  synced_at: string;
+  allowed_email_count: number;
+  policy_applied: boolean;
+};
+
+export type CompanyAccessRevokedMemberResponse = {
+  member_id: Ulid;
+  state: string;
+  revoked_at: string;
+};
+
+export type CompanyAccessWebhookCreateRequest = {
+  url: string;
+  events?: Array<"workspace.member.provisioned" | "workspace.member.deprovisioned">;
+  description?: string;
+};
+
+export type CompanyAccessWebhook = {
+  webhook_id: Ulid;
+  organization_id: Ulid;
+  url: string;
+  events: Array<string>;
+  description: string;
+  status: "active" | "revoked";
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  revoked_at: string | null;
+};
+
+export type CompanyAccessWebhookCreated = CompanyAccessWebhook & {
+  signing_secret: string;
+};
+
+export type CompanyAccessWebhookListResponse = {
+  webhooks: Array<CompanyAccessWebhook>;
+};
+
+export type CompanyAccessWebhookRevokedResponse = {
+  webhook_id: Ulid;
+  status: string;
+  revoked_at: string;
+};
+
+export type CompanyAccessOnboardingDelivery = {
+  delivery_id: Ulid;
+  organization_id: Ulid;
+  member_id: Ulid;
+  event_type: string;
+  channel: "email" | "webhook";
+  target: string;
+  status: "delivered" | "failed" | "skipped_unconfigured";
+  http_status: number | null;
+  detail: string;
+  created_at: string;
+};
+
+export type CompanyAccessOnboardingDeliveriesResponse = {
+  deliveries: Array<CompanyAccessOnboardingDelivery>;
+};
+
+export type WorkspacePortalSessionResponse = {
+  organization_id: Ulid;
+  actor_id: string;
+  portal_role: string;
+  portal_url: string;
+  provider: CompanyAccessProvider;
+  counts: {
+    groups: number;
+    members: number;
+    bundles: number;
+    policies: number;
+    templates: number;
+  };
+};
+
+export type WorkspacePortalAppsResponse = {
+  organization_id: Ulid;
+  provider: CompanyAccessProvider;
+  member?: {
+    [key: string]: unknown;
+  };
+  apps: Array<{
+    project_id: Ulid;
+    handle: string;
+    environment_id: Ulid;
+    environment: "dev" | "prod";
+    mode: "public" | "cloudflare_access";
+    role?: CompanyAccessRole | null;
+    allowed: boolean;
+    via: Array<string>;
+    public_paths: Array<string>;
+  }>;
+};
+
+export type WorkspacePortalTemplatesResponse = {
+  count: number;
+  templates: Array<{
+    slug: string;
+    name: string;
+    category: string;
+    replaces: string;
+    stack: string;
+    runtime_detail: string;
+    reference_project_id: string;
+    reference_url: string;
+    default_roles: Array<string>;
+    public_paths: Array<string>;
+    recommended_bundles: Array<string>;
+    ohmyhost_yaml_snippet: string;
+  }>;
+};
+
+export type DatabaseDataGrantPolicyRule = {
+  schema: string;
+  table?: string;
+  tier:
+    | "hidden"
+    | "schema_only"
+    | "read_filtered"
+    | "append_only"
+    | "write_scoped"
+    | "schema_owner";
+  columns?: Array<string>;
+  row_filter_sql?: string;
+  view_name?: string;
+  rpc_functions?: Array<string>;
+};
+
+export type DatabaseDataGrantPolicy = {
+  rules: Array<DatabaseDataGrantPolicyRule>;
+  allowed_reference_targets?: Array<string>;
+  max_rows_per_query?: number;
+};
+
+export type DatabaseDataGrantCreateRequest = {
+  name: string;
+  owned_schema?: string;
+  policy: DatabaseDataGrantPolicy;
+  allow_direct_sql?: boolean;
+  allow_sql_export?: boolean;
+};
+
+export type DatabaseDataGrantUpdateRequest = {
+  policy?: DatabaseDataGrantPolicy;
+  allow_direct_sql?: boolean;
+  allow_sql_export?: boolean;
+};
+
+export type DatabaseDataGrant = {
+  grant_id: Ulid;
+  organization_id: Ulid;
+  project_id: Ulid;
+  environment_id: Ulid;
+  environment: "dev" | "prod";
+  name: string;
+  pg_role_name: string;
+  owned_schema?: string | null;
+  policy: DatabaseDataGrantPolicy;
+  allow_direct_sql: boolean;
+  allow_sql_export: boolean;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  revoked_at?: string | null;
+  role_dropped_at?: string | null;
+};
+
+export type DatabaseDataGrantListResponse = {
+  grants: Array<DatabaseDataGrant>;
+};
+
+export type DatabaseDataGrantSchemaResponse = {
+  grant_id: Ulid;
+  name: string;
+  pg_role_name: string;
+  owned_schema: string | null;
+  objects: Array<{
+    [key: string]: unknown;
+  }>;
+};
+
+export type DatabaseDataGrantBindRequest = {
+  grant_id: Ulid;
+};
+
+export type DatabaseDataGrantBinding = {
+  binding_id: Ulid;
+  organization_id: Ulid;
+  consumer_project_id: Ulid;
+  consumer_environment_id: Ulid;
+  consumer_environment: "dev" | "prod";
+  grant_id: Ulid;
+  source_project_id: Ulid;
+  source_environment: "dev" | "prod";
+  grant_name: string;
+  pg_role_name: string;
+  owned_schema?: string | null;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  revoked_at?: string | null;
+};
+
+export type DatabaseDataGrantUnbindResponse = {
+  unbound: boolean;
+};
+
+export type DatabaseDataGrantApiKeyCreateRequest = {
+  name: string;
+  expires_at: string;
+};
+
+export type DatabaseDataGrantApiKey = {
+  key_id: Ulid;
+  organization_id: Ulid;
+  grant_id: Ulid;
+  name: string;
+  key_prefix: string;
+  key?: string;
+  expires_at: string;
+  created_by: string;
+  created_at: string;
+  revoked_at?: string | null;
+  last_used_at?: string | null;
+};
+
+export type DatabaseDataGrantApiKeyListResponse = {
+  keys: Array<DatabaseDataGrantApiKey>;
+};
+
+export type DatabaseDataGrantQueryRequest = {
+  sql: string;
+  mode?: "query" | "migrate";
+};
+
+export type DatabaseDataGrantQueryResponse = {
+  ok: boolean;
+  rows?: Array<{
+    [key: string]: unknown;
+  }>;
+  row_count?: number;
+  fields?: Array<string>;
+  pg_role_name?: string;
+  owned_schema?: string | null;
+  code?: string;
+  detail?: string;
+};
+
 /**
  * The revision must match current configuration. Secrets are write-only and never echoed in responses or replay receipts.
  */
@@ -3292,6 +3772,51 @@ export type RequestId = string;
  * Project identifier.
  */
 export type ProjectId = Ulid;
+
+/**
+ * Workspace organization identifier.
+ */
+export type OrganizationId = Ulid;
+
+/**
+ * Workspace Company Login group identifier.
+ */
+export type CompanyAccessGroupId = Ulid;
+
+/**
+ * Workspace Company Login member identifier.
+ */
+export type CompanyAccessMemberId = Ulid;
+
+/**
+ * Workspace onboarding bundle identifier.
+ */
+export type CompanyAccessBundleId = Ulid;
+
+/**
+ * Project Company Login grant identifier.
+ */
+export type CompanyAccessGrantId = Ulid;
+
+/**
+ * Workspace onboarding webhook identifier.
+ */
+export type CompanyAccessWebhookId = Ulid;
+
+/**
+ * Scoped PostgreSQL database data grant identifier.
+ */
+export type DatabaseGrantId = Ulid;
+
+/**
+ * Scoped database data grant API key identifier.
+ */
+export type DatabaseGrantApiKeyId = Ulid;
+
+/**
+ * Target project environment (dev or prod).
+ */
+export type CompanyAccessEnvironment = "dev" | "prod";
 
 /**
  * Issued database credential identifier.
@@ -15511,6 +16036,61 @@ export type ListAuditEventsResponses = {
 
 export type ListAuditEventsResponse = ListAuditEventsResponses[keyof ListAuditEventsResponses];
 
+export type GetProjectMailReputationData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    project_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/mail/reputation";
+};
+
+export type GetProjectMailReputationErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type GetProjectMailReputationError =
+  GetProjectMailReputationErrors[keyof GetProjectMailReputationErrors];
+
+export type GetProjectMailReputationResponses = {
+  /**
+   * Project mail reputation status and recent delivery issue events.
+   */
+  200: ProjectMailReputation;
+};
+
+export type GetProjectMailReputationResponse =
+  GetProjectMailReputationResponses[keyof GetProjectMailReputationResponses];
+
 export type DeleteManagedMailDomainData = {
   body?: never;
   headers: {
@@ -16823,3 +17403,2345 @@ export type PutTelemetryMonitorResponses = {
 
 export type PutTelemetryMonitorResponse =
   PutTelemetryMonitorResponses[keyof PutTelemetryMonitorResponses];
+
+export type GetCompanyAccessProviderData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Workspace organization identifier.
+     */
+    organization_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/organizations/{organization_id}/company-access/provider";
+};
+
+export type GetCompanyAccessProviderErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type GetCompanyAccessProviderError =
+  GetCompanyAccessProviderErrors[keyof GetCompanyAccessProviderErrors];
+
+export type GetCompanyAccessProviderResponses = {
+  /**
+   * Company Login provider state.
+   */
+  200: CompanyAccessProvider;
+};
+
+export type GetCompanyAccessProviderResponse =
+  GetCompanyAccessProviderResponses[keyof GetCompanyAccessProviderResponses];
+
+export type PutCompanyAccessProviderData = {
+  body: CompanyAccessProviderPutRequest;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Workspace organization identifier.
+     */
+    organization_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/organizations/{organization_id}/company-access/provider";
+};
+
+export type PutCompanyAccessProviderErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  409: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type PutCompanyAccessProviderError =
+  PutCompanyAccessProviderErrors[keyof PutCompanyAccessProviderErrors];
+
+export type PutCompanyAccessProviderResponses = {
+  /**
+   * Updated Company Login provider configuration.
+   */
+  200: CompanyAccessProvider;
+};
+
+export type PutCompanyAccessProviderResponse =
+  PutCompanyAccessProviderResponses[keyof PutCompanyAccessProviderResponses];
+
+export type GetCompanyAccessMatrixData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Workspace organization identifier.
+     */
+    organization_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/organizations/{organization_id}/company-access/matrix";
+};
+
+export type GetCompanyAccessMatrixErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type GetCompanyAccessMatrixError =
+  GetCompanyAccessMatrixErrors[keyof GetCompanyAccessMatrixErrors];
+
+export type GetCompanyAccessMatrixResponses = {
+  /**
+   * Complete Company Login authorization matrix.
+   */
+  200: CompanyAccessMatrix;
+};
+
+export type GetCompanyAccessMatrixResponse =
+  GetCompanyAccessMatrixResponses[keyof GetCompanyAccessMatrixResponses];
+
+export type CreateCompanyAccessGroupData = {
+  body: CompanyAccessGroupCreateRequest;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Workspace organization identifier.
+     */
+    organization_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/organizations/{organization_id}/company-access/groups";
+};
+
+export type CreateCompanyAccessGroupErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  409: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type CreateCompanyAccessGroupError =
+  CreateCompanyAccessGroupErrors[keyof CreateCompanyAccessGroupErrors];
+
+export type CreateCompanyAccessGroupResponses = {
+  /**
+   * Created Company Login group.
+   */
+  201: CompanyAccessGroup;
+};
+
+export type CreateCompanyAccessGroupResponse =
+  CreateCompanyAccessGroupResponses[keyof CreateCompanyAccessGroupResponses];
+
+export type DeleteCompanyAccessGroupData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Workspace organization identifier.
+     */
+    organization_id: Ulid;
+    /**
+     * Workspace Company Login group identifier.
+     */
+    group_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/organizations/{organization_id}/company-access/groups/{group_id}";
+};
+
+export type DeleteCompanyAccessGroupErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  409: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type DeleteCompanyAccessGroupError =
+  DeleteCompanyAccessGroupErrors[keyof DeleteCompanyAccessGroupErrors];
+
+export type DeleteCompanyAccessGroupResponses = {
+  /**
+   * Deleted Company Login group.
+   */
+  200: CompanyAccessDeletedResponse;
+};
+
+export type DeleteCompanyAccessGroupResponse =
+  DeleteCompanyAccessGroupResponses[keyof DeleteCompanyAccessGroupResponses];
+
+export type RemoveCompanyAccessGroupMemberData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Workspace organization identifier.
+     */
+    organization_id: Ulid;
+    /**
+     * Workspace Company Login group identifier.
+     */
+    group_id: Ulid;
+    /**
+     * Workspace Company Login member identifier.
+     */
+    member_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/organizations/{organization_id}/company-access/groups/{group_id}/members/{member_id}";
+};
+
+export type RemoveCompanyAccessGroupMemberErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type RemoveCompanyAccessGroupMemberError =
+  RemoveCompanyAccessGroupMemberErrors[keyof RemoveCompanyAccessGroupMemberErrors];
+
+export type RemoveCompanyAccessGroupMemberResponses = {
+  /**
+   * Group membership removed.
+   */
+  200: CompanyAccessGroupMembershipResponse;
+};
+
+export type RemoveCompanyAccessGroupMemberResponse =
+  RemoveCompanyAccessGroupMemberResponses[keyof RemoveCompanyAccessGroupMemberResponses];
+
+export type AddCompanyAccessGroupMemberData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Workspace organization identifier.
+     */
+    organization_id: Ulid;
+    /**
+     * Workspace Company Login group identifier.
+     */
+    group_id: Ulid;
+    /**
+     * Workspace Company Login member identifier.
+     */
+    member_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/organizations/{organization_id}/company-access/groups/{group_id}/members/{member_id}";
+};
+
+export type AddCompanyAccessGroupMemberErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type AddCompanyAccessGroupMemberError =
+  AddCompanyAccessGroupMemberErrors[keyof AddCompanyAccessGroupMemberErrors];
+
+export type AddCompanyAccessGroupMemberResponses = {
+  /**
+   * Group membership added.
+   */
+  200: CompanyAccessGroupMembershipResponse;
+};
+
+export type AddCompanyAccessGroupMemberResponse =
+  AddCompanyAccessGroupMemberResponses[keyof AddCompanyAccessGroupMemberResponses];
+
+export type UpsertCompanyAccessMemberData = {
+  body: CompanyAccessMemberUpsertRequest;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Workspace organization identifier.
+     */
+    organization_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/organizations/{organization_id}/company-access/members";
+};
+
+export type UpsertCompanyAccessMemberErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  409: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type UpsertCompanyAccessMemberError =
+  UpsertCompanyAccessMemberErrors[keyof UpsertCompanyAccessMemberErrors];
+
+export type UpsertCompanyAccessMemberResponses = {
+  /**
+   * Upserted Company Login member.
+   */
+  200: CompanyAccessMember;
+};
+
+export type UpsertCompanyAccessMemberResponse =
+  UpsertCompanyAccessMemberResponses[keyof UpsertCompanyAccessMemberResponses];
+
+export type RevokeCompanyAccessMemberData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Workspace organization identifier.
+     */
+    organization_id: Ulid;
+    /**
+     * Workspace Company Login member identifier.
+     */
+    member_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/organizations/{organization_id}/company-access/members/{member_id}:revoke";
+};
+
+export type RevokeCompanyAccessMemberErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type RevokeCompanyAccessMemberError =
+  RevokeCompanyAccessMemberErrors[keyof RevokeCompanyAccessMemberErrors];
+
+export type RevokeCompanyAccessMemberResponses = {
+  /**
+   * Revoked member summary.
+   */
+  200: CompanyAccessMemberRevokeResponse;
+};
+
+export type RevokeCompanyAccessMemberResponse =
+  RevokeCompanyAccessMemberResponses[keyof RevokeCompanyAccessMemberResponses];
+
+export type CreateCompanyAccessBundleData = {
+  body: CompanyAccessBundleCreateRequest;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Workspace organization identifier.
+     */
+    organization_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/organizations/{organization_id}/company-access/bundles";
+};
+
+export type CreateCompanyAccessBundleErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  409: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type CreateCompanyAccessBundleError =
+  CreateCompanyAccessBundleErrors[keyof CreateCompanyAccessBundleErrors];
+
+export type CreateCompanyAccessBundleResponses = {
+  /**
+   * Created onboarding access bundle.
+   */
+  201: CompanyAccessBundle;
+};
+
+export type CreateCompanyAccessBundleResponse =
+  CreateCompanyAccessBundleResponses[keyof CreateCompanyAccessBundleResponses];
+
+export type DeleteCompanyAccessBundleData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Workspace organization identifier.
+     */
+    organization_id: Ulid;
+    /**
+     * Workspace onboarding bundle identifier.
+     */
+    bundle_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/organizations/{organization_id}/company-access/bundles/{bundle_id}";
+};
+
+export type DeleteCompanyAccessBundleErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type DeleteCompanyAccessBundleError =
+  DeleteCompanyAccessBundleErrors[keyof DeleteCompanyAccessBundleErrors];
+
+export type DeleteCompanyAccessBundleResponses = {
+  /**
+   * Deleted onboarding access bundle.
+   */
+  200: CompanyAccessDeletedResponse;
+};
+
+export type DeleteCompanyAccessBundleResponse =
+  DeleteCompanyAccessBundleResponses[keyof DeleteCompanyAccessBundleResponses];
+
+export type GetProjectCompanyAccessData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+    /**
+     * Target project environment (dev or prod).
+     */
+    environment: "dev" | "prod";
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/environments/{environment}/company-access";
+};
+
+export type GetProjectCompanyAccessErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type GetProjectCompanyAccessError =
+  GetProjectCompanyAccessErrors[keyof GetProjectCompanyAccessErrors];
+
+export type GetProjectCompanyAccessResponses = {
+  /**
+   * Project Company Login policy and direct grants.
+   */
+  200: ProjectCompanyAccessView;
+};
+
+export type GetProjectCompanyAccessResponse =
+  GetProjectCompanyAccessResponses[keyof GetProjectCompanyAccessResponses];
+
+export type PutProjectCompanyAccessPolicyData = {
+  body: CompanyAccessPolicyPutRequest;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+    /**
+     * Target project environment (dev or prod).
+     */
+    environment: "dev" | "prod";
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/environments/{environment}/company-access/policy";
+};
+
+export type PutProjectCompanyAccessPolicyErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  409: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type PutProjectCompanyAccessPolicyError =
+  PutProjectCompanyAccessPolicyErrors[keyof PutProjectCompanyAccessPolicyErrors];
+
+export type PutProjectCompanyAccessPolicyResponses = {
+  /**
+   * Updated project Company Login policy and grants.
+   */
+  200: ProjectCompanyAccessView;
+};
+
+export type PutProjectCompanyAccessPolicyResponse =
+  PutProjectCompanyAccessPolicyResponses[keyof PutProjectCompanyAccessPolicyResponses];
+
+export type PutProjectCompanyAccessGrantData = {
+  body: CompanyAccessGrantPutRequest;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+    /**
+     * Target project environment (dev or prod).
+     */
+    environment: "dev" | "prod";
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/environments/{environment}/company-access/grants";
+};
+
+export type PutProjectCompanyAccessGrantErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  409: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type PutProjectCompanyAccessGrantError =
+  PutProjectCompanyAccessGrantErrors[keyof PutProjectCompanyAccessGrantErrors];
+
+export type PutProjectCompanyAccessGrantResponses = {
+  /**
+   * Saved project Company Login grant.
+   */
+  200: CompanyAccessGrant;
+};
+
+export type PutProjectCompanyAccessGrantResponse =
+  PutProjectCompanyAccessGrantResponses[keyof PutProjectCompanyAccessGrantResponses];
+
+export type DeleteProjectCompanyAccessGrantData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+    /**
+     * Target project environment (dev or prod).
+     */
+    environment: "dev" | "prod";
+    /**
+     * Project Company Login grant identifier.
+     */
+    grant_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/environments/{environment}/company-access/grants/{grant_id}";
+};
+
+export type DeleteProjectCompanyAccessGrantErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type DeleteProjectCompanyAccessGrantError =
+  DeleteProjectCompanyAccessGrantErrors[keyof DeleteProjectCompanyAccessGrantErrors];
+
+export type DeleteProjectCompanyAccessGrantResponses = {
+  /**
+   * Deleted Company Login grant.
+   */
+  200: CompanyAccessDeletedResponse;
+};
+
+export type DeleteProjectCompanyAccessGrantResponse =
+  DeleteProjectCompanyAccessGrantResponses[keyof DeleteProjectCompanyAccessGrantResponses];
+
+export type SyncProjectCompanyAccessCloudflareData = {
+  body: CompanyAccessCloudflareSyncRequest;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+    /**
+     * Target project environment (dev or prod).
+     */
+    environment: "dev" | "prod";
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/environments/{environment}/company-access/sync-cloudflare";
+};
+
+export type SyncProjectCompanyAccessCloudflareErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  409: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type SyncProjectCompanyAccessCloudflareError =
+  SyncProjectCompanyAccessCloudflareErrors[keyof SyncProjectCompanyAccessCloudflareErrors];
+
+export type SyncProjectCompanyAccessCloudflareResponses = {
+  /**
+   * Cloudflare Zero Trust Access sync result.
+   */
+  200: CompanyAccessCloudflareSyncResponse;
+};
+
+export type SyncProjectCompanyAccessCloudflareResponse =
+  SyncProjectCompanyAccessCloudflareResponses[keyof SyncProjectCompanyAccessCloudflareResponses];
+
+export type DeleteCompanyAccessMemberData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Workspace organization identifier.
+     */
+    organization_id: Ulid;
+    /**
+     * Workspace Company Login member identifier.
+     */
+    member_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/organizations/{organization_id}/company-access/members/{member_id}";
+};
+
+export type DeleteCompanyAccessMemberErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type DeleteCompanyAccessMemberError =
+  DeleteCompanyAccessMemberErrors[keyof DeleteCompanyAccessMemberErrors];
+
+export type DeleteCompanyAccessMemberResponses = {
+  /**
+   * Revoked member summary.
+   */
+  200: CompanyAccessRevokedMemberResponse;
+};
+
+export type DeleteCompanyAccessMemberResponse =
+  DeleteCompanyAccessMemberResponses[keyof DeleteCompanyAccessMemberResponses];
+
+export type ListCompanyAccessWebhooksData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Workspace organization identifier.
+     */
+    organization_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/organizations/{organization_id}/company-access/webhooks";
+};
+
+export type ListCompanyAccessWebhooksErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type ListCompanyAccessWebhooksError =
+  ListCompanyAccessWebhooksErrors[keyof ListCompanyAccessWebhooksErrors];
+
+export type ListCompanyAccessWebhooksResponses = {
+  /**
+   * Workspace member webhooks.
+   */
+  200: CompanyAccessWebhookListResponse;
+};
+
+export type ListCompanyAccessWebhooksResponse =
+  ListCompanyAccessWebhooksResponses[keyof ListCompanyAccessWebhooksResponses];
+
+export type CreateCompanyAccessWebhookData = {
+  body: CompanyAccessWebhookCreateRequest;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Workspace organization identifier.
+     */
+    organization_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/organizations/{organization_id}/company-access/webhooks";
+};
+
+export type CreateCompanyAccessWebhookErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  409: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type CreateCompanyAccessWebhookError =
+  CreateCompanyAccessWebhookErrors[keyof CreateCompanyAccessWebhookErrors];
+
+export type CreateCompanyAccessWebhookResponses = {
+  /**
+   * Created webhook including one-time signing_secret.
+   */
+  201: CompanyAccessWebhookCreated;
+};
+
+export type CreateCompanyAccessWebhookResponse =
+  CreateCompanyAccessWebhookResponses[keyof CreateCompanyAccessWebhookResponses];
+
+export type RevokeCompanyAccessWebhookData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Workspace organization identifier.
+     */
+    organization_id: Ulid;
+    /**
+     * Workspace onboarding webhook identifier.
+     */
+    webhook_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/organizations/{organization_id}/company-access/webhooks/{webhook_id}";
+};
+
+export type RevokeCompanyAccessWebhookErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type RevokeCompanyAccessWebhookError =
+  RevokeCompanyAccessWebhookErrors[keyof RevokeCompanyAccessWebhookErrors];
+
+export type RevokeCompanyAccessWebhookResponses = {
+  /**
+   * Revoked webhook status.
+   */
+  200: CompanyAccessWebhookRevokedResponse;
+};
+
+export type RevokeCompanyAccessWebhookResponse =
+  RevokeCompanyAccessWebhookResponses[keyof RevokeCompanyAccessWebhookResponses];
+
+export type ListCompanyAccessOnboardingDeliveriesData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Workspace organization identifier.
+     */
+    organization_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/organizations/{organization_id}/company-access/onboarding-deliveries";
+};
+
+export type ListCompanyAccessOnboardingDeliveriesErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type ListCompanyAccessOnboardingDeliveriesError =
+  ListCompanyAccessOnboardingDeliveriesErrors[keyof ListCompanyAccessOnboardingDeliveriesErrors];
+
+export type ListCompanyAccessOnboardingDeliveriesResponses = {
+  /**
+   * Onboarding delivery log.
+   */
+  200: CompanyAccessOnboardingDeliveriesResponse;
+};
+
+export type ListCompanyAccessOnboardingDeliveriesResponse =
+  ListCompanyAccessOnboardingDeliveriesResponses[keyof ListCompanyAccessOnboardingDeliveriesResponses];
+
+export type GetOrganizationPortalSessionData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Workspace organization identifier.
+     */
+    organization_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/organizations/{organization_id}/portal/session";
+};
+
+export type GetOrganizationPortalSessionErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type GetOrganizationPortalSessionError =
+  GetOrganizationPortalSessionErrors[keyof GetOrganizationPortalSessionErrors];
+
+export type GetOrganizationPortalSessionResponses = {
+  /**
+   * Workspace portal session summary.
+   */
+  200: WorkspacePortalSessionResponse;
+};
+
+export type GetOrganizationPortalSessionResponse =
+  GetOrganizationPortalSessionResponses[keyof GetOrganizationPortalSessionResponses];
+
+export type ListOrganizationPortalAppsData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Workspace organization identifier.
+     */
+    organization_id: Ulid;
+  };
+  query?: {
+    member_id?: Ulid;
+    email?: string;
+  };
+  url: "/v1/organizations/{organization_id}/portal/apps";
+};
+
+export type ListOrganizationPortalAppsErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type ListOrganizationPortalAppsError =
+  ListOrganizationPortalAppsErrors[keyof ListOrganizationPortalAppsErrors];
+
+export type ListOrganizationPortalAppsResponses = {
+  /**
+   * Role-resolved workspace app launcher list.
+   */
+  200: WorkspacePortalAppsResponse;
+};
+
+export type ListOrganizationPortalAppsResponse =
+  ListOrganizationPortalAppsResponses[keyof ListOrganizationPortalAppsResponses];
+
+export type ListOrganizationPortalTemplatesData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Workspace organization identifier.
+     */
+    organization_id: Ulid;
+  };
+  query?: {
+    category?:
+      | "collaboration"
+      | "crm_sales"
+      | "finance_legal"
+      | "ops_support"
+      | "marketing_growth"
+      | "security_utilities";
+  };
+  url: "/v1/organizations/{organization_id}/portal/templates";
+};
+
+export type ListOrganizationPortalTemplatesErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type ListOrganizationPortalTemplatesError =
+  ListOrganizationPortalTemplatesErrors[keyof ListOrganizationPortalTemplatesErrors];
+
+export type ListOrganizationPortalTemplatesResponses = {
+  /**
+   * Verified OSS SaaS template catalog.
+   */
+  200: WorkspacePortalTemplatesResponse;
+};
+
+export type ListOrganizationPortalTemplatesResponse =
+  ListOrganizationPortalTemplatesResponses[keyof ListOrganizationPortalTemplatesResponses];
+
+export type ListProjectDatabaseGrantsData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+    /**
+     * Target project environment (dev or prod).
+     */
+    environment: "dev" | "prod";
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/environments/{environment}/database/grants";
+};
+
+export type ListProjectDatabaseGrantsErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type ListProjectDatabaseGrantsError =
+  ListProjectDatabaseGrantsErrors[keyof ListProjectDatabaseGrantsErrors];
+
+export type ListProjectDatabaseGrantsResponses = {
+  /**
+   * Scoped database data grants.
+   */
+  200: DatabaseDataGrantListResponse;
+};
+
+export type ListProjectDatabaseGrantsResponse =
+  ListProjectDatabaseGrantsResponses[keyof ListProjectDatabaseGrantsResponses];
+
+export type CreateProjectDatabaseGrantData = {
+  body: DatabaseDataGrantCreateRequest;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+    /**
+     * Target project environment (dev or prod).
+     */
+    environment: "dev" | "prod";
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/environments/{environment}/database/grants";
+};
+
+export type CreateProjectDatabaseGrantErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  409: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type CreateProjectDatabaseGrantError =
+  CreateProjectDatabaseGrantErrors[keyof CreateProjectDatabaseGrantErrors];
+
+export type CreateProjectDatabaseGrantResponses = {
+  /**
+   * Created database data grant.
+   */
+  201: DatabaseDataGrant;
+};
+
+export type CreateProjectDatabaseGrantResponse =
+  CreateProjectDatabaseGrantResponses[keyof CreateProjectDatabaseGrantResponses];
+
+export type RevokeProjectDatabaseGrantData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+    /**
+     * Target project environment (dev or prod).
+     */
+    environment: "dev" | "prod";
+    /**
+     * Scoped PostgreSQL database data grant identifier.
+     */
+    grant_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/environments/{environment}/database/grants/{grant_id}";
+};
+
+export type RevokeProjectDatabaseGrantErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type RevokeProjectDatabaseGrantError =
+  RevokeProjectDatabaseGrantErrors[keyof RevokeProjectDatabaseGrantErrors];
+
+export type RevokeProjectDatabaseGrantResponses = {
+  /**
+   * Revoked database data grant.
+   */
+  200: DatabaseDataGrant;
+};
+
+export type RevokeProjectDatabaseGrantResponse =
+  RevokeProjectDatabaseGrantResponses[keyof RevokeProjectDatabaseGrantResponses];
+
+export type GetProjectDatabaseGrantData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+    /**
+     * Target project environment (dev or prod).
+     */
+    environment: "dev" | "prod";
+    /**
+     * Scoped PostgreSQL database data grant identifier.
+     */
+    grant_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/environments/{environment}/database/grants/{grant_id}";
+};
+
+export type GetProjectDatabaseGrantErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type GetProjectDatabaseGrantError =
+  GetProjectDatabaseGrantErrors[keyof GetProjectDatabaseGrantErrors];
+
+export type GetProjectDatabaseGrantResponses = {
+  /**
+   * Database data grant details.
+   */
+  200: DatabaseDataGrant;
+};
+
+export type GetProjectDatabaseGrantResponse =
+  GetProjectDatabaseGrantResponses[keyof GetProjectDatabaseGrantResponses];
+
+export type UpdateProjectDatabaseGrantData = {
+  body: DatabaseDataGrantUpdateRequest;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+    /**
+     * Target project environment (dev or prod).
+     */
+    environment: "dev" | "prod";
+    /**
+     * Scoped PostgreSQL database data grant identifier.
+     */
+    grant_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/environments/{environment}/database/grants/{grant_id}";
+};
+
+export type UpdateProjectDatabaseGrantErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  409: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type UpdateProjectDatabaseGrantError =
+  UpdateProjectDatabaseGrantErrors[keyof UpdateProjectDatabaseGrantErrors];
+
+export type UpdateProjectDatabaseGrantResponses = {
+  /**
+   * Updated database data grant.
+   */
+  200: DatabaseDataGrant;
+};
+
+export type UpdateProjectDatabaseGrantResponse =
+  UpdateProjectDatabaseGrantResponses[keyof UpdateProjectDatabaseGrantResponses];
+
+export type IntrospectProjectDatabaseGrantSchemaData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+    /**
+     * Target project environment (dev or prod).
+     */
+    environment: "dev" | "prod";
+    /**
+     * Scoped PostgreSQL database data grant identifier.
+     */
+    grant_id: Ulid;
+  };
+  query?: {
+    include_synthetic?: "true" | "false";
+  };
+  url: "/v1/projects/{project_id}/environments/{environment}/database/grants/{grant_id}/schema";
+};
+
+export type IntrospectProjectDatabaseGrantSchemaErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type IntrospectProjectDatabaseGrantSchemaError =
+  IntrospectProjectDatabaseGrantSchemaErrors[keyof IntrospectProjectDatabaseGrantSchemaErrors];
+
+export type IntrospectProjectDatabaseGrantSchemaResponses = {
+  /**
+   * Introspected grant schema.
+   */
+  200: DatabaseDataGrantSchemaResponse;
+};
+
+export type IntrospectProjectDatabaseGrantSchemaResponse =
+  IntrospectProjectDatabaseGrantSchemaResponses[keyof IntrospectProjectDatabaseGrantSchemaResponses];
+
+export type UnbindProjectDatabaseGrantData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+    /**
+     * Target project environment (dev or prod).
+     */
+    environment: "dev" | "prod";
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/environments/{environment}/database/bind-grant";
+};
+
+export type UnbindProjectDatabaseGrantErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type UnbindProjectDatabaseGrantError =
+  UnbindProjectDatabaseGrantErrors[keyof UnbindProjectDatabaseGrantErrors];
+
+export type UnbindProjectDatabaseGrantResponses = {
+  /**
+   * Unbind receipt.
+   */
+  200: DatabaseDataGrantUnbindResponse;
+};
+
+export type UnbindProjectDatabaseGrantResponse =
+  UnbindProjectDatabaseGrantResponses[keyof UnbindProjectDatabaseGrantResponses];
+
+export type GetProjectDatabaseGrantBindingData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+    /**
+     * Target project environment (dev or prod).
+     */
+    environment: "dev" | "prod";
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/environments/{environment}/database/bind-grant";
+};
+
+export type GetProjectDatabaseGrantBindingErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type GetProjectDatabaseGrantBindingError =
+  GetProjectDatabaseGrantBindingErrors[keyof GetProjectDatabaseGrantBindingErrors];
+
+export type GetProjectDatabaseGrantBindingResponses = {
+  /**
+   * Consumer grant binding.
+   */
+  200: DatabaseDataGrantBinding;
+};
+
+export type GetProjectDatabaseGrantBindingResponse =
+  GetProjectDatabaseGrantBindingResponses[keyof GetProjectDatabaseGrantBindingResponses];
+
+export type BindProjectDatabaseGrantData = {
+  body: DatabaseDataGrantBindRequest;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+    /**
+     * Target project environment (dev or prod).
+     */
+    environment: "dev" | "prod";
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/environments/{environment}/database/bind-grant";
+};
+
+export type BindProjectDatabaseGrantErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  409: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type BindProjectDatabaseGrantError =
+  BindProjectDatabaseGrantErrors[keyof BindProjectDatabaseGrantErrors];
+
+export type BindProjectDatabaseGrantResponses = {
+  /**
+   * Saved consumer grant binding.
+   */
+  200: DatabaseDataGrantBinding;
+};
+
+export type BindProjectDatabaseGrantResponse =
+  BindProjectDatabaseGrantResponses[keyof BindProjectDatabaseGrantResponses];
+
+export type ListDatabaseGrantApiKeysData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+    /**
+     * Target project environment (dev or prod).
+     */
+    environment: "dev" | "prod";
+    /**
+     * Scoped PostgreSQL database data grant identifier.
+     */
+    grant_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/environments/{environment}/database/grants/{grant_id}/api-keys";
+};
+
+export type ListDatabaseGrantApiKeysErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type ListDatabaseGrantApiKeysError =
+  ListDatabaseGrantApiKeysErrors[keyof ListDatabaseGrantApiKeysErrors];
+
+export type ListDatabaseGrantApiKeysResponses = {
+  /**
+   * Scoped grant API keys.
+   */
+  200: DatabaseDataGrantApiKeyListResponse;
+};
+
+export type ListDatabaseGrantApiKeysResponse =
+  ListDatabaseGrantApiKeysResponses[keyof ListDatabaseGrantApiKeysResponses];
+
+export type CreateDatabaseGrantApiKeyData = {
+  body: DatabaseDataGrantApiKeyCreateRequest;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+    /**
+     * Target project environment (dev or prod).
+     */
+    environment: "dev" | "prod";
+    /**
+     * Scoped PostgreSQL database data grant identifier.
+     */
+    grant_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/environments/{environment}/database/grants/{grant_id}/api-keys";
+};
+
+export type CreateDatabaseGrantApiKeyErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  409: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type CreateDatabaseGrantApiKeyError =
+  CreateDatabaseGrantApiKeyErrors[keyof CreateDatabaseGrantApiKeyErrors];
+
+export type CreateDatabaseGrantApiKeyResponses = {
+  /**
+   * Issued scoped grant API key.
+   */
+  201: DatabaseDataGrantApiKey;
+};
+
+export type CreateDatabaseGrantApiKeyResponse =
+  CreateDatabaseGrantApiKeyResponses[keyof CreateDatabaseGrantApiKeyResponses];
+
+export type RevokeDatabaseGrantApiKeyData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+    /**
+     * Target project environment (dev or prod).
+     */
+    environment: "dev" | "prod";
+    /**
+     * Scoped PostgreSQL database data grant identifier.
+     */
+    grant_id: Ulid;
+    /**
+     * Scoped database data grant API key identifier.
+     */
+    key_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/environments/{environment}/database/grants/{grant_id}/api-keys/{key_id}";
+};
+
+export type RevokeDatabaseGrantApiKeyErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type RevokeDatabaseGrantApiKeyError =
+  RevokeDatabaseGrantApiKeyErrors[keyof RevokeDatabaseGrantApiKeyErrors];
+
+export type RevokeDatabaseGrantApiKeyResponses = {
+  /**
+   * Revoked scoped grant API key.
+   */
+  200: DatabaseDataGrantApiKey;
+};
+
+export type RevokeDatabaseGrantApiKeyResponse =
+  RevokeDatabaseGrantApiKeyResponses[keyof RevokeDatabaseGrantApiKeyResponses];
+
+export type ExecuteDatabaseGrantQueryData = {
+  body: DatabaseDataGrantQueryRequest;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path?: never;
+  query?: never;
+  url: "/v1/database-grants/query";
+};
+
+export type ExecuteDatabaseGrantQueryErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type ExecuteDatabaseGrantQueryError =
+  ExecuteDatabaseGrantQueryErrors[keyof ExecuteDatabaseGrantQueryErrors];
+
+export type ExecuteDatabaseGrantQueryResponses = {
+  /**
+   * Scoped SQL execution outcome.
+   */
+  200: DatabaseDataGrantQueryResponse;
+};
+
+export type ExecuteDatabaseGrantQueryResponse =
+  ExecuteDatabaseGrantQueryResponses[keyof ExecuteDatabaseGrantQueryResponses];

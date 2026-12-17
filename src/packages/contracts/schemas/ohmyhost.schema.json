@@ -45,6 +45,9 @@
     },
     "browser": {
       "$ref": "#/$defs/browserRendering"
+    },
+    "access": {
+      "$ref": "#/$defs/access"
     }
   },
   "$defs": {
@@ -333,6 +336,34 @@
       "properties": {
         "enabled": {
           "type": "boolean"
+        }
+      }
+    },
+    "access": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "roles": {
+          "type": "array",
+          "maxItems": 20,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          }
+        },
+        "public_paths": {
+          "type": "array",
+          "maxItems": 50,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^/"
+          }
         }
       }
     }

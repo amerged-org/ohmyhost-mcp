@@ -1,10 +1,10 @@
-<!-- Generated from the npm registry tarball of @amerged/ohmyhost-mcp@0.1.116; the next release replaces any edit. -->
+<!-- Generated from the npm registry tarball of @amerged/ohmyhost-mcp@0.1.117; the next release replaces any edit. -->
 
 # ohmyho.st MCP server
 
 Use [ohmyho.st](https://ohmyho.st) from your coding agent to preview and deploy apps from local files or GitHub, manage Postgres, email, domains and budgets, and contact support. Codex, Claude Code, Cursor, Hermes and OpenClaw can run the local server over stdio. Clients that support remote MCP can connect to the [hosted endpoint](https://app.ohmyho.st/mcp) with OAuth.
 
-Version 0.1.116 · [npm](https://www.npmjs.com/package/@amerged/ohmyhost-mcp) · Node.js 22 or newer · [release.json](release.json)
+Version 0.1.117 · [npm](https://www.npmjs.com/package/@amerged/ohmyhost-mcp) · Node.js 22 or newer · [release.json](release.json)
 
 This repository mirrors the source published in the npm package `@amerged/ohmyhost-mcp`. Every release replaces it from the registry tarball, so pull requests are not merged here; report a problem through your agent (see Support below).
 
@@ -50,6 +50,20 @@ Keep tokens out of shared or committed MCP configuration; the public configurati
 - `billing_portal_create`: Owner-only: return a short-lived Stripe portal URL to the human for invoices, payment methods or cancellation at period end.
 - `billing_recharge_configure`: Owner-only: enable or disable automatic off-session payments.
 - `billing_recharge_get`: Owner-only.
+- `company_access_bundle_create`: Owner-only.
+- `company_access_bundle_delete`: Owner-only.
+- `company_access_group_create`: Owner-only.
+- `company_access_group_delete`: Owner-only.
+- `company_access_group_member_add`: Owner-only.
+- `company_access_group_member_remove`: Owner-only.
+- `company_access_matrix_get`: Owner-only.
+- `company_access_member_revoke`: Owner-only.
+- `company_access_member_upsert`: Owner-only.
+- `company_access_onboarding_deliveries_list`: Owner-only.
+- `company_access_provider_get`: Owner-only.
+- `company_access_provider_set`: Owner-only.
+- `company_access_webhook_list`: Owner-only.
+- `company_access_webhook_revoke`: Owner-only.
 - `container_job_cancel`: Request cancellation of exactly one run.
 - `container_job_get`: Read the job state, confirmed cost and ordered output file IDs.
 - `container_job_input_upload`: Create a short-lived PUT grant for one bounded private input or parameters file.
@@ -64,6 +78,17 @@ Keep tokens out of shared or committed MCP configuration; the public configurati
 - `database_compute_get`: Read current managed database memory, total storage, region and observed state without running SQL or waking the database.
 - `database_compute_set`: Choose fixed database RAM: 256, 512, 1024, 2048 or 4096 MiB.
 - `database_execution_usage_get`: Read metered database execution usage: schedule runs and webhook attempts per UTC hour or day window.
+- `database_grant_bind`: Binds an organization database data grant to a consumer project environment.
+- `database_grant_binding_get`: Reads the scoped database grant bound to a consumer app environment.
+- `database_grant_create`: Creates a least-privilege PostgreSQL data grant (hidden, schema_only, read_filtered SECURITY BARRIER views, append_only, write_scoped RPC, schema_owner).
+- `database_grant_get`: Reads a scoped PostgreSQL database data grant.
+- `database_grant_key_list`: Lists scoped database grant API key metadata without secrets.
+- `database_grant_key_revoke`: Revokes a scoped database grant API key immediately.
+- `database_grant_list`: Lists scoped PostgreSQL database data grants for a project environment.
+- `database_grant_revoke`: Revokes a scoped database grant and drops its PostgreSQL grant role and BARRIER views.
+- `database_grant_schema`: Introspects visible schema columns, SECURITY BARRIER views, RPCs, and optional synthetic fixtures for a grant without exposing real protected data.
+- `database_grant_unbind`: Unbinds a scoped database grant from a consumer project environment.
+- `database_grant_update`: Updates policy tiers or SQL toggles on a scoped PostgreSQL database data grant.
 - `database_migrate`: Apply the migration files at commit_sha to the project's selected Dev or Prod database, provisioning it if needed.
 - `database_query`: Read one owner-authorized Dev or Prod database query (at most 100 rows, five-second timeout).
 - `database_reset`: Reset the Dev or Prod PostgreSQL database in place without touching R2 storage, secrets, deployments, or the other isolated environment.
@@ -124,6 +149,7 @@ Keep tokens out of shared or committed MCP configuration; the public configurati
 - `mail_message_get`: Read only this project's Prod-received message before the hard 72-hour expiry.
 - `mail_message_retry`: Retry the Prod customer webhook within its shared budget: initial attempt plus at most three retries, all before 72 hours from receipt.
 - `mail_messages_list`: List the Prod environment's owned handoff metadata younger than 72 hours.
+- `mail_reputation_get`: Read the project's 30-day rolling transactional mail reputation status, thresholds (15% hard bounces, 0.1% complaints), metrics (reset on operator reinstatement), and sanitized recent bounce, complaint, and rejection reasons.
 - `mail_setup`: Configure the project's one production mail domain using its Prod environment ID.
 - `mail_status`: Read sending and receiving readiness and exact DNS records for the project’s one production mail domain.
 - `mail_webhook_disable`: Disable receiving on the project's Prod mail domain and remove its webhook; existing message content becomes inaccessible.
@@ -163,6 +189,10 @@ Keep tokens out of shared or committed MCP configuration; the public configurati
 - `profile_list`: List the saved ohmyho.st logins on this computer.
 - `project_budget_get`: Read the owner's project UTC-month budget, this month's use and open reservations.
 - `project_budget_set`: Set an owner's optional monthly project budget in microcredits (1000000 = one credit).
+- `project_company_access_get`: Owner-only.
+- `project_company_access_grant_delete`: Owner-only.
+- `project_company_access_grant_set`: Owner-only.
+- `project_company_access_policy_set`: Owner-only.
 - `project_context_get`: Read fresh project status, DNS and mail readiness, authorized usage and bounded shared notes.
 - `project_create`: Create a project with a managed vite-react starter by default.
 - `project_data_change`: Owner-only.
@@ -233,6 +263,9 @@ Keep tokens out of shared or committed MCP configuration; the public configurati
 - `workspace_mail_domain_get`: Read sender verification, lifecycle, revision and DNS records for one authorized workspace resource.
 - `workspace_mail_domain_retire`: Retire an explicitly selected workspace sender only after every send and inbound reference is detached and provider effects settle.
 - `workspace_mail_domains_list`: List only workspace sender domains this account and connected client may read.
+- `workspace_portal_apps_list`: Lists workspace apps and effective roles for an optional member_id or email.
+- `workspace_portal_session_get`: Reads workspace portal session metadata, provider status, and counts.
+- `workspace_portal_templates_list`: Lists the 25 verified OSS SaaS replacement templates with default roles, public_paths, and ohmyhost.yaml snippets.
 
 The full descriptions and input schemas are in the [tool catalog](https://ohmyho.st/mcp-tools.json).
 
@@ -246,7 +279,7 @@ The full descriptions and input schemas are in the [tool catalog](https://ohmyho
 
 ## What is here
 
-`src/` holds the TypeScript and JavaScript source of the server and the client code it bundles: `apps/mcp`, the command-line client `apps/product-cli`, the generated REST client `packages/sdk-ts`, `packages/contracts`, `packages/workos-auth-contracts` and the Skills in `packages/agent-skills`, and the loopback PostgreSQL transport `packages/postgres-bridge` with its own `LICENSE` and `NOTICE`. `package.json`, `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES.md` are the package's own. The built `dist/` bundle and the package README are not copied; `release.json` lists their SHA-256 digests, so this repository plus those files is the published tarball. `npm view @amerged/ohmyhost-mcp@0.1.116 dist.integrity` equals `npm.integrity` in `release.json`.
+`src/` holds the TypeScript and JavaScript source of the server and the client code it bundles: `apps/mcp`, the command-line client `apps/product-cli`, the generated REST client `packages/sdk-ts`, `packages/contracts`, `packages/workos-auth-contracts` and the Skills in `packages/agent-skills`, and the loopback PostgreSQL transport `packages/postgres-bridge` with its own `LICENSE` and `NOTICE`. `package.json`, `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES.md` are the package's own. The built `dist/` bundle and the package README are not copied; `release.json` lists their SHA-256 digests, so this repository plus those files is the published tarball. `npm view @amerged/ohmyhost-mcp@0.1.117 dist.integrity` equals `npm.integrity` in `release.json`.
 
 ## Licence
 

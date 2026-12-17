@@ -255,6 +255,7 @@ import {
   getProjectDatabaseExecutionUsage,
   reconcileOperation,
   streamOperationEvents,
+  getProjectMailReputation,
   listTelemetryEvents,
   listTelemetrySinks,
   putTelemetrySink,
@@ -262,6 +263,55 @@ import {
   testTelemetrySink,
   getTelemetryMonitor,
   putTelemetryMonitor,
+  getCompanyAccessProvider,
+  putCompanyAccessProvider,
+  getCompanyAccessMatrix,
+  createCompanyAccessGroup,
+  deleteCompanyAccessGroup,
+  addCompanyAccessGroupMember,
+  removeCompanyAccessGroupMember,
+  upsertCompanyAccessMember,
+  revokeCompanyAccessMember,
+  createCompanyAccessBundle,
+  deleteCompanyAccessBundle,
+  getProjectCompanyAccess,
+  putProjectCompanyAccessPolicy,
+  putProjectCompanyAccessGrant,
+  deleteProjectCompanyAccessGrant,
+  syncProjectCompanyAccessCloudflare,
+  listCompanyAccessWebhooks,
+  createCompanyAccessWebhook,
+  revokeCompanyAccessWebhook,
+  listCompanyAccessOnboardingDeliveries,
+  getOrganizationPortalSession,
+  listOrganizationPortalApps,
+  listOrganizationPortalTemplates,
+  listProjectDatabaseGrants,
+  createProjectDatabaseGrant,
+  getProjectDatabaseGrant,
+  updateProjectDatabaseGrant,
+  revokeProjectDatabaseGrant,
+  introspectProjectDatabaseGrantSchema,
+  getProjectDatabaseGrantBinding,
+  bindProjectDatabaseGrant,
+  unbindProjectDatabaseGrant,
+  listDatabaseGrantApiKeys,
+  createDatabaseGrantApiKey,
+  revokeDatabaseGrantApiKey,
+  executeDatabaseGrantQuery,
+  type CompanyAccessBundleCreateRequest,
+  type CompanyAccessCloudflareSyncRequest,
+  type CompanyAccessGroupCreateRequest,
+  type CompanyAccessGrantPutRequest,
+  type CompanyAccessMemberUpsertRequest,
+  type CompanyAccessPolicyPutRequest,
+  type CompanyAccessProviderPutRequest,
+  type CompanyAccessWebhookCreateRequest,
+  type DatabaseDataGrantApiKeyCreateRequest,
+  type DatabaseDataGrantBindRequest,
+  type DatabaseDataGrantCreateRequest,
+  type DatabaseDataGrantQueryRequest,
+  type DatabaseDataGrantUpdateRequest,
   type DeploymentPlan,
   type CloudflareDnsAuthorization,
   type CloudflareDnsAuthorizationStatus,
@@ -859,7 +909,112 @@ export interface ProductApi {
   }): Promise<SecretInputRequestStatus>;
   sharedMail?(input: SharedMailCommand): Promise<unknown>;
   managedMail?(input: ManagedMailCommand): Promise<unknown>;
+  getProjectMailReputation?(
+    projectId: string,
+  ): Promise<import("@ohmyhost/sdk-ts").ProjectMailReputation>;
   readonly telemetry?: import("./telemetry.js").TelemetryCliApi;
+  readonly companyAccess?: CompanyAccessCliPort;
+}
+
+export interface CompanyAccessCliPort {
+  getProvider(organizationId: string): Promise<unknown>;
+  putProvider(organizationId: string, body: CompanyAccessProviderPutRequest): Promise<unknown>;
+  getMatrix(organizationId: string): Promise<unknown>;
+  createGroup(organizationId: string, body: CompanyAccessGroupCreateRequest): Promise<unknown>;
+  deleteGroup(organizationId: string, groupId: string): Promise<unknown>;
+  addGroupMember(organizationId: string, groupId: string, memberId: string): Promise<unknown>;
+  removeGroupMember(organizationId: string, groupId: string, memberId: string): Promise<unknown>;
+  upsertMember(organizationId: string, body: CompanyAccessMemberUpsertRequest): Promise<unknown>;
+  revokeMember(organizationId: string, memberId: string): Promise<unknown>;
+  createBundle(organizationId: string, body: CompanyAccessBundleCreateRequest): Promise<unknown>;
+  deleteBundle(organizationId: string, bundleId: string): Promise<unknown>;
+  getProject(projectId: string, environment: "dev" | "prod"): Promise<unknown>;
+  putProjectPolicy(
+    projectId: string,
+    environment: "dev" | "prod",
+    body: CompanyAccessPolicyPutRequest,
+  ): Promise<unknown>;
+  putProjectGrant(
+    projectId: string,
+    environment: "dev" | "prod",
+    body: CompanyAccessGrantPutRequest,
+  ): Promise<unknown>;
+  deleteProjectGrant(
+    projectId: string,
+    environment: "dev" | "prod",
+    grantId: string,
+  ): Promise<unknown>;
+  syncCloudflare(
+    projectId: string,
+    environment: "dev" | "prod",
+    body: CompanyAccessCloudflareSyncRequest,
+  ): Promise<unknown>;
+  listWebhooks(organizationId: string): Promise<unknown>;
+  createWebhook(organizationId: string, body: CompanyAccessWebhookCreateRequest): Promise<unknown>;
+  revokeWebhook(organizationId: string, webhookId: string): Promise<unknown>;
+  listOnboardingDeliveries(organizationId: string): Promise<unknown>;
+  getPortalSession(organizationId: string): Promise<unknown>;
+  listPortalApps(
+    organizationId: string,
+    query?: { readonly member_id?: string; readonly email?: string },
+  ): Promise<unknown>;
+  listPortalTemplates(organizationId: string, category?: string): Promise<unknown>;
+  listDatabaseGrants(projectId: string, environment: "dev" | "prod"): Promise<unknown>;
+  createDatabaseGrant(
+    projectId: string,
+    environment: "dev" | "prod",
+    body: DatabaseDataGrantCreateRequest,
+  ): Promise<unknown>;
+  getDatabaseGrant(
+    projectId: string,
+    environment: "dev" | "prod",
+    grantId: string,
+  ): Promise<unknown>;
+  updateDatabaseGrant(
+    projectId: string,
+    environment: "dev" | "prod",
+    grantId: string,
+    body: DatabaseDataGrantUpdateRequest,
+  ): Promise<unknown>;
+  revokeDatabaseGrant(
+    projectId: string,
+    environment: "dev" | "prod",
+    grantId: string,
+  ): Promise<unknown>;
+  introspectDatabaseGrantSchema(
+    projectId: string,
+    environment: "dev" | "prod",
+    grantId: string,
+    includeSynthetic?: boolean,
+  ): Promise<unknown>;
+  getDatabaseGrantBinding(projectId: string, environment: "dev" | "prod"): Promise<unknown>;
+  bindDatabaseGrant(
+    projectId: string,
+    environment: "dev" | "prod",
+    body: DatabaseDataGrantBindRequest,
+  ): Promise<unknown>;
+  unbindDatabaseGrant(projectId: string, environment: "dev" | "prod"): Promise<unknown>;
+  listDatabaseGrantApiKeys(
+    projectId: string,
+    environment: "dev" | "prod",
+    grantId: string,
+  ): Promise<unknown>;
+  createDatabaseGrantApiKey(
+    projectId: string,
+    environment: "dev" | "prod",
+    grantId: string,
+    body: DatabaseDataGrantApiKeyCreateRequest,
+  ): Promise<unknown>;
+  revokeDatabaseGrantApiKey(
+    projectId: string,
+    environment: "dev" | "prod",
+    grantId: string,
+    keyId: string,
+  ): Promise<unknown>;
+  executeDatabaseGrantQuery(
+    body: DatabaseDataGrantQueryRequest,
+    grantKey?: string,
+  ): Promise<unknown>;
 }
 
 /** A webhook answer that names another environment, webhook or delivery than the request did. */
@@ -2535,6 +2690,10 @@ export class GeneratedSdkProductApi implements ProductApi {
     return executeManagedMail(this.#client, input);
   }
 
+  public getProjectMailReputation(projectId: string) {
+    return getProjectMailReputation({ project_id: projectId }, { client: this.#client });
+  }
+
   public containerJob(operation: ContainerJobOperationId, input: Record<string, unknown>) {
     return executeContainerJob(this.#client, operation, input);
   }
@@ -2606,6 +2765,175 @@ export class GeneratedSdkProductApi implements ProductApi {
           },
         },
         { client: this.#client },
+      ),
+  };
+
+  public readonly companyAccess: CompanyAccessCliPort = {
+    getProvider: (organizationId) =>
+      getCompanyAccessProvider({ organization_id: organizationId }, { client: this.#client }),
+    putProvider: (organizationId, companyAccessProviderPutRequest) =>
+      putCompanyAccessProvider(
+        { organization_id: organizationId, companyAccessProviderPutRequest },
+        { client: this.#client },
+      ),
+    getMatrix: (organizationId) =>
+      getCompanyAccessMatrix({ organization_id: organizationId }, { client: this.#client }),
+    createGroup: (organizationId, companyAccessGroupCreateRequest) =>
+      createCompanyAccessGroup(
+        { organization_id: organizationId, companyAccessGroupCreateRequest },
+        { client: this.#client },
+      ),
+    deleteGroup: (organizationId, group_id) =>
+      deleteCompanyAccessGroup(
+        { organization_id: organizationId, group_id },
+        { client: this.#client },
+      ),
+    addGroupMember: (organizationId, group_id, member_id) =>
+      addCompanyAccessGroupMember(
+        { organization_id: organizationId, group_id, member_id },
+        { client: this.#client },
+      ),
+    removeGroupMember: (organizationId, group_id, member_id) =>
+      removeCompanyAccessGroupMember(
+        { organization_id: organizationId, group_id, member_id },
+        { client: this.#client },
+      ),
+    upsertMember: (organizationId, companyAccessMemberUpsertRequest) =>
+      upsertCompanyAccessMember(
+        { organization_id: organizationId, companyAccessMemberUpsertRequest },
+        { client: this.#client },
+      ),
+    revokeMember: (organizationId, member_id) =>
+      revokeCompanyAccessMember(
+        { organization_id: organizationId, member_id },
+        { client: this.#client },
+      ),
+    createBundle: (organizationId, companyAccessBundleCreateRequest) =>
+      createCompanyAccessBundle(
+        { organization_id: organizationId, companyAccessBundleCreateRequest },
+        { client: this.#client },
+      ),
+    deleteBundle: (organizationId, bundle_id) =>
+      deleteCompanyAccessBundle(
+        { organization_id: organizationId, bundle_id },
+        { client: this.#client },
+      ),
+    getProject: (project_id, environment) =>
+      getProjectCompanyAccess({ project_id, environment }, { client: this.#client }),
+    putProjectPolicy: (project_id, environment, companyAccessPolicyPutRequest) =>
+      putProjectCompanyAccessPolicy(
+        { project_id, environment, companyAccessPolicyPutRequest },
+        { client: this.#client },
+      ),
+    putProjectGrant: (project_id, environment, companyAccessGrantPutRequest) =>
+      putProjectCompanyAccessGrant(
+        { project_id, environment, companyAccessGrantPutRequest },
+        { client: this.#client },
+      ),
+    deleteProjectGrant: (project_id, environment, grant_id) =>
+      deleteProjectCompanyAccessGrant(
+        { project_id, environment, grant_id },
+        { client: this.#client },
+      ),
+    syncCloudflare: (project_id, environment, companyAccessCloudflareSyncRequest) =>
+      syncProjectCompanyAccessCloudflare(
+        { project_id, environment, companyAccessCloudflareSyncRequest },
+        { client: this.#client },
+      ),
+    listWebhooks: (organization_id) =>
+      listCompanyAccessWebhooks({ organization_id }, { client: this.#client }),
+    createWebhook: (organization_id, companyAccessWebhookCreateRequest) =>
+      createCompanyAccessWebhook(
+        { organization_id, companyAccessWebhookCreateRequest },
+        { client: this.#client },
+      ),
+    revokeWebhook: (organization_id, webhook_id) =>
+      revokeCompanyAccessWebhook({ organization_id, webhook_id }, { client: this.#client }),
+    listOnboardingDeliveries: (organization_id) =>
+      listCompanyAccessOnboardingDeliveries({ organization_id }, { client: this.#client }),
+    getPortalSession: (organization_id) =>
+      getOrganizationPortalSession({ organization_id }, { client: this.#client }),
+    listPortalApps: (organization_id, query) =>
+      listOrganizationPortalApps({ organization_id, ...(query ?? {}) }, { client: this.#client }),
+    listPortalTemplates: (organization_id, category) =>
+      listOrganizationPortalTemplates(
+        {
+          organization_id,
+          ...(category === undefined
+            ? {}
+            : {
+                category: category as
+                  | "collaboration"
+                  | "crm_sales"
+                  | "finance_legal"
+                  | "ops_support"
+                  | "marketing_growth"
+                  | "security_utilities",
+              }),
+        },
+        { client: this.#client },
+      ),
+    listDatabaseGrants: (project_id, environment) =>
+      listProjectDatabaseGrants({ project_id, environment }, { client: this.#client }),
+    createDatabaseGrant: (project_id, environment, databaseDataGrantCreateRequest) =>
+      createProjectDatabaseGrant(
+        { project_id, environment, databaseDataGrantCreateRequest },
+        { client: this.#client },
+      ),
+    getDatabaseGrant: (project_id, environment, grant_id) =>
+      getProjectDatabaseGrant({ project_id, environment, grant_id }, { client: this.#client }),
+    updateDatabaseGrant: (project_id, environment, grant_id, databaseDataGrantUpdateRequest) =>
+      updateProjectDatabaseGrant(
+        { project_id, environment, grant_id, databaseDataGrantUpdateRequest },
+        { client: this.#client },
+      ),
+    revokeDatabaseGrant: (project_id, environment, grant_id) =>
+      revokeProjectDatabaseGrant({ project_id, environment, grant_id }, { client: this.#client }),
+    introspectDatabaseGrantSchema: (project_id, environment, grant_id, includeSynthetic) =>
+      introspectProjectDatabaseGrantSchema(
+        {
+          project_id,
+          environment,
+          grant_id,
+          ...(includeSynthetic === undefined
+            ? {}
+            : { include_synthetic: includeSynthetic ? "true" : "false" }),
+        },
+        { client: this.#client },
+      ),
+    getDatabaseGrantBinding: (project_id, environment) =>
+      getProjectDatabaseGrantBinding({ project_id, environment }, { client: this.#client }),
+    bindDatabaseGrant: (project_id, environment, databaseDataGrantBindRequest) =>
+      bindProjectDatabaseGrant(
+        { project_id, environment, databaseDataGrantBindRequest },
+        { client: this.#client },
+      ),
+    unbindDatabaseGrant: (project_id, environment) =>
+      unbindProjectDatabaseGrant({ project_id, environment }, { client: this.#client }),
+    listDatabaseGrantApiKeys: (project_id, environment, grant_id) =>
+      listDatabaseGrantApiKeys({ project_id, environment, grant_id }, { client: this.#client }),
+    createDatabaseGrantApiKey: (
+      project_id,
+      environment,
+      grant_id,
+      databaseDataGrantApiKeyCreateRequest,
+    ) =>
+      createDatabaseGrantApiKey(
+        { project_id, environment, grant_id, databaseDataGrantApiKeyCreateRequest },
+        { client: this.#client },
+      ),
+    revokeDatabaseGrantApiKey: (project_id, environment, grant_id, key_id) =>
+      revokeDatabaseGrantApiKey(
+        { project_id, environment, grant_id, key_id },
+        { client: this.#client },
+      ),
+    executeDatabaseGrantQuery: (databaseDataGrantQueryRequest, grantKey) =>
+      executeDatabaseGrantQuery(
+        { databaseDataGrantQueryRequest },
+        {
+          client: this.#client,
+          ...(grantKey ? { headers: { Authorization: `Bearer ${grantKey}` } } : {}),
+        },
       ),
   };
 }

@@ -1394,6 +1394,26 @@ export const PROBLEM_POLICY = {
     action:
       "External availability probing requires public Prod access mode. Switch Prod access to public or disable the availability monitor before retrying.",
   },
+  company_access_conflict: {
+    side: "yours",
+    next_step:
+      "Call company_access_matrix_get to inspect the active Cloudflare Access provider, groups, bundles, and policies before retrying.",
+    status: 409,
+    retryable: true,
+    title: "Company access conflict",
+    action:
+      "The requested Company Login change conflicts with the workspace provider, existing slug, or bundle reference. Inspect 'ohmyhost company-access matrix --org ULID --json' first.",
+  },
+  database_data_grant_conflict: {
+    side: "yours",
+    next_step:
+      "Call database_grant_list to inspect existing scoped database data grants and schema tiers before retrying.",
+    status: 409,
+    retryable: true,
+    title: "Database data grant conflict",
+    action:
+      "The requested scoped database data grant conflicts with existing grant names, schema permissions, or PostgreSQL identifiers. Inspect 'ohmyhost database grant list --project ULID --environment dev --json' first.",
+  },
 } as const satisfies Readonly<
   Record<
     string,

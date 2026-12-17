@@ -76,6 +76,10 @@ export interface OhmyhostConfig {
   }>;
   readonly browser?: Readonly<{ enabled: boolean }>;
   readonly functions?: Readonly<{ crons: readonly string[] }>;
+  readonly access?: Readonly<{
+    roles?: readonly string[];
+    public_paths?: readonly string[];
+  }>;
 }
 
 const validateOhmyhostConfig = new Ajv2020({
@@ -168,6 +172,18 @@ function normalizeConfiguration(input: OhmyhostConfig): OhmyhostConfig {
       ? {}
       : {
           functions: Object.freeze({ crons: normalizeCrons(input.functions.crons) }),
+        }),
+    ...(input.access === undefined
+      ? {}
+      : {
+          access: Object.freeze({
+            ...(input.access.roles === undefined
+              ? {}
+              : { roles: Object.freeze([...input.access.roles]) }),
+            ...(input.access.public_paths === undefined
+              ? {}
+              : { public_paths: Object.freeze([...input.access.public_paths]) }),
+          }),
         }),
   };
 

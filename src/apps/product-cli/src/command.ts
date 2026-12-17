@@ -5,6 +5,12 @@ import {
   type TelemetryCliRequest,
   type TelemetryCommandLabel,
 } from "./telemetry.js";
+import {
+  parseCompanyAccessCommandLabel,
+  parseCompanyAccessRequest,
+  type CompanyAccessCliRequest,
+  type CompanyAccessCommandLabel,
+} from "./company-access.js";
 import { isUserSecretName } from "@ohmyhost/contracts/secret-names";
 import {
   parseMakeCredentialSelections,
@@ -119,6 +125,11 @@ export type ProductCliCommand =
   | {
       readonly kind: "telemetry";
       readonly request: TelemetryCliRequest;
+      readonly credentialStore: "native";
+    }
+  | {
+      readonly kind: "company-access";
+      readonly request: CompanyAccessCliRequest;
       readonly credentialStore: "native";
     }
   | {
@@ -1060,6 +1071,11 @@ export type ProductCliCommand =
       readonly credentialStore: "native";
     }
   | {
+      readonly kind: "mail-reputation";
+      readonly projectId: string;
+      readonly credentialStore: "native";
+    }
+  | {
       readonly kind: "managed-mail";
       readonly request: ManagedMailCommand;
       readonly label:
@@ -1540,6 +1556,7 @@ export type RecognizedCommandLabel =
   | "secret form status"
   | "mail setup"
   | "mail status"
+  | "mail reputation"
   | "mail webhook set"
   | "mail webhook verify"
   | "mail webhook disable"
@@ -1554,7 +1571,8 @@ export type RecognizedCommandLabel =
   | "dev cron trigger"
   | "dev webhook replay"
   | SharedMailCommandLabel
-  | TelemetryCommandLabel;
+  | TelemetryCommandLabel
+  | CompanyAccessCommandLabel;
 
 export type SharedMailCommandLabel =
   | "mail workspace list"
@@ -1763,6 +1781,10 @@ export const recognizedCommandLabel = (argv: readonly string[]): RecognizedComma
     }
     if (value === "database" && values[0] === "executions") return "database executions";
     if (value === "database" && values[0] === "psql") return "database psql";
+    if (value === "database" && values[0] === "grant") {
+      const label = parseCompanyAccessCommandLabel(values, "database");
+      if (label !== undefined) return label;
+    }
     if (value === "link" || value === "plan" || value === "deploy" || value === "logs")
       return value;
     if (value === "source" && values[0] === "publish" && values[1] === "complete")
@@ -1814,6 +1836,14 @@ export const recognizedCommandLabel = (argv: readonly string[]): RecognizedComma
     }
     if (value === "auth") return "auth";
     if (value === "telemetry") return parseTelemetryCommandLabel(values);
+    if (value === "company-access") {
+      const label = parseCompanyAccessCommandLabel(values, "company-access");
+      if (label !== undefined) return label;
+    }
+    if (value === "portal") {
+      const label = parseCompanyAccessCommandLabel(values, "portal");
+      if (label !== undefined) return label;
+    }
     if (value === "function" && values[0] === "runs") return "function runs";
     if (value === "mail") {
       if (["workspace", "binding", "identity"].includes(values[0] ?? "")) {
@@ -1823,6 +1853,7 @@ export const recognizedCommandLabel = (argv: readonly string[]): RecognizedComma
       }
       if (values[0] === "setup") return "mail setup";
       if (values[0] === "status") return "mail status";
+      if (values[0] === "reputation") return "mail reputation";
       if (values[0] === "webhook") {
         if (values[1] === "set") return "mail webhook set";
         if (values[1] === "verify") return "mail webhook verify";
@@ -4751,6 +4782,16 @@ export const parseProductCliCommand = (argv: readonly string[]): ProductCliComma
     }
     throw new InvalidCommandError();
   }
+  if (first === "mail" && values[0] === "reputation") {
+    if (yes || wait || follow || stdin || dryRun || revoke) throw new InvalidCommandError();
+    values.shift();
+    const options = parseOptions(values, ["--project"]);
+    return {
+      kind: "mail-reputation",
+      projectId: options["--project"],
+      credentialStore,
+    };
+  }
   if (first === "mail" && ["workspace", "binding", "identity"].includes(values[0] ?? "")) {
     if (wait || follow || stdin) throw new InvalidCommandError();
     return parseSharedMailCommand(values, yes);
@@ -4762,6 +4803,30 @@ export const parseProductCliCommand = (argv: readonly string[]): ProductCliComma
         values,
         { stdin, yes, wait, follow, dryRun, revoke },
         (detail) => new InvalidCommandError(detail),
+      ),
+      credentialStore,
+    };
+  }
+  if (first === "company-access" || first === "portal") {
+    return {
+      kind: "company-access",
+      request: parseCompanyAccessRequest(
+        values,
+        { stdin, yes, wait, follow, dryRun, revoke },
+        (detail) => new InvalidCommandError(detail),
+        first,
+      ),
+      credentialStore,
+    };
+  }
+  if (first === "database" && values[0] === "grant") {
+    return {
+      kind: "company-access",
+      request: parseCompanyAccessRequest(
+        values,
+        { stdin, yes, wait, follow, dryRun, revoke },
+        (detail) => new InvalidCommandError(detail),
+        "database",
       ),
       credentialStore,
     };

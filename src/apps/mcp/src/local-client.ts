@@ -181,6 +181,7 @@ import {
   listProjectDatabaseScheduleRuns,
   runProjectDatabaseSchedule,
   getProjectDatabaseExecutionUsage,
+  getProjectMailReputation,
   listTelemetryEvents,
   listTelemetrySinks,
   putTelemetrySink,
@@ -188,6 +189,38 @@ import {
   testTelemetrySink,
   getTelemetryMonitor,
   putTelemetryMonitor,
+  getCompanyAccessProvider,
+  putCompanyAccessProvider,
+  getCompanyAccessMatrix,
+  createCompanyAccessGroup,
+  deleteCompanyAccessGroup,
+  addCompanyAccessGroupMember,
+  removeCompanyAccessGroupMember,
+  upsertCompanyAccessMember,
+  revokeCompanyAccessMember,
+  createCompanyAccessBundle,
+  deleteCompanyAccessBundle,
+  getProjectCompanyAccess,
+  putProjectCompanyAccessPolicy,
+  putProjectCompanyAccessGrant,
+  deleteProjectCompanyAccessGrant,
+  listCompanyAccessWebhooks,
+  revokeCompanyAccessWebhook,
+  listCompanyAccessOnboardingDeliveries,
+  getOrganizationPortalSession,
+  listOrganizationPortalApps,
+  listOrganizationPortalTemplates,
+  listProjectDatabaseGrants,
+  createProjectDatabaseGrant,
+  getProjectDatabaseGrant,
+  updateProjectDatabaseGrant,
+  revokeProjectDatabaseGrant,
+  introspectProjectDatabaseGrantSchema,
+  getProjectDatabaseGrantBinding,
+  bindProjectDatabaseGrant,
+  unbindProjectDatabaseGrant,
+  listDatabaseGrantApiKeys,
+  revokeDatabaseGrantApiKey,
   planProjectDeletion,
   rollbackDeployment,
   reconcileOperation,
@@ -211,6 +244,7 @@ import {
 
 import type {
   IdentityReport,
+  LocalMcpCompanyAccessClient,
   LocalMcpProductClient,
   WorkspaceReport,
   WorkspaceSelectionReport,
@@ -1580,6 +1614,10 @@ export class GeneratedSdkLocalMcpClient implements LocalMcpProductClient {
     return executeManagedMail(this.#client, input);
   }
 
+  public getProjectMailReputation(projectId: string) {
+    return getProjectMailReputation({ project_id: projectId }, { client: this.#client });
+  }
+
   public containerJob(operation: ContainerJobOperationId, input: Record<string, unknown>) {
     return executeContainerJob(this.#client, operation, input);
   }
@@ -2048,6 +2086,262 @@ export class GeneratedSdkLocalMcpClient implements LocalMcpProductClient {
               : { interval_minutes: input.intervalMinutes }),
             ...(input.path === undefined ? {} : { path: input.path }),
           },
+        },
+        { client: this.#client },
+      ),
+  };
+
+  public readonly companyAccess: LocalMcpCompanyAccessClient = {
+    getProvider: (input) =>
+      getCompanyAccessProvider({ organization_id: input.organizationId }, { client: this.#client }),
+    putProvider: (input) =>
+      putCompanyAccessProvider(
+        {
+          organization_id: input.organizationId,
+          companyAccessProviderPutRequest: {
+            mode: input.mode,
+            ...(input.teamDomain === undefined ? {} : { team_domain: input.teamDomain }),
+          },
+        },
+        { client: this.#client },
+      ),
+    getMatrix: (input) =>
+      getCompanyAccessMatrix({ organization_id: input.organizationId }, { client: this.#client }),
+    createGroup: (input) =>
+      createCompanyAccessGroup(
+        {
+          organization_id: input.organizationId,
+          companyAccessGroupCreateRequest: {
+            slug: input.slug,
+            name: input.name,
+            ...(input.description === undefined ? {} : { description: input.description }),
+            ...(input.externalRef === undefined ? {} : { external_ref: input.externalRef }),
+          },
+        },
+        { client: this.#client },
+      ),
+    deleteGroup: (input) =>
+      deleteCompanyAccessGroup(
+        { organization_id: input.organizationId, group_id: input.groupId },
+        { client: this.#client },
+      ),
+    addGroupMember: (input) =>
+      addCompanyAccessGroupMember(
+        {
+          organization_id: input.organizationId,
+          group_id: input.groupId,
+          member_id: input.memberId,
+        },
+        { client: this.#client },
+      ),
+    removeGroupMember: (input) =>
+      removeCompanyAccessGroupMember(
+        {
+          organization_id: input.organizationId,
+          group_id: input.groupId,
+          member_id: input.memberId,
+        },
+        { client: this.#client },
+      ),
+    upsertMember: (input) =>
+      upsertCompanyAccessMember(
+        {
+          organization_id: input.organizationId,
+          companyAccessMemberUpsertRequest: {
+            issuer: input.issuer,
+            subject: input.subject,
+            ...(input.principalType === undefined ? {} : { principal_type: input.principalType }),
+            ...(input.email === undefined ? {} : { email: input.email }),
+            ...(input.displayName === undefined ? {} : { display_name: input.displayName }),
+            ...(input.groupIds === undefined ? {} : { group_ids: [...input.groupIds] }),
+          },
+        },
+        { client: this.#client },
+      ),
+    revokeMember: (input) =>
+      revokeCompanyAccessMember(
+        { organization_id: input.organizationId, member_id: input.memberId },
+        { client: this.#client },
+      ),
+    createBundle: (input) =>
+      createCompanyAccessBundle(
+        {
+          organization_id: input.organizationId,
+          companyAccessBundleCreateRequest: {
+            slug: input.slug,
+            name: input.name,
+            match_rule_type: input.matchRuleType,
+            ...(input.matchGroupId === undefined ? {} : { match_group_id: input.matchGroupId }),
+            items: input.items.map((i) => ({
+              project_id: i.projectId,
+              environment: i.environment,
+              role: i.role,
+            })),
+          },
+        },
+        { client: this.#client },
+      ),
+    deleteBundle: (input) =>
+      deleteCompanyAccessBundle(
+        { organization_id: input.organizationId, bundle_id: input.bundleId },
+        { client: this.#client },
+      ),
+    getProjectPolicy: (input) =>
+      getProjectCompanyAccess(
+        { project_id: input.projectId, environment: input.environment },
+        { client: this.#client },
+      ),
+    putProjectPolicy: (input) =>
+      putProjectCompanyAccessPolicy(
+        {
+          project_id: input.projectId,
+          environment: input.environment,
+          companyAccessPolicyPutRequest: {
+            mode: input.mode,
+            ...(input.cfAccessAud === undefined ? {} : { cf_access_aud: input.cfAccessAud }),
+            ...(input.blockDefaultHost === undefined
+              ? {}
+              : { block_default_host: input.blockDefaultHost }),
+            ...(input.allowAllWorkspaceMembers === undefined
+              ? {}
+              : { allow_all_workspace_members: input.allowAllWorkspaceMembers }),
+            ...(input.publicPaths === undefined ? {} : { public_paths: [...input.publicPaths] }),
+          },
+        },
+        { client: this.#client },
+      ),
+    putProjectGrant: (input) =>
+      putProjectCompanyAccessGrant(
+        {
+          project_id: input.projectId,
+          environment: input.environment,
+          companyAccessGrantPutRequest: {
+            subject_kind: input.subjectKind,
+            subject_id: input.subjectId,
+            role: input.role,
+          },
+        },
+        { client: this.#client },
+      ),
+    deleteProjectGrant: (input) =>
+      deleteProjectCompanyAccessGrant(
+        { project_id: input.projectId, environment: input.environment, grant_id: input.grantId },
+        { client: this.#client },
+      ),
+    listWebhooks: (input) =>
+      listCompanyAccessWebhooks(
+        { organization_id: input.organizationId },
+        { client: this.#client },
+      ),
+    revokeWebhook: (input) =>
+      revokeCompanyAccessWebhook(
+        { organization_id: input.organizationId, webhook_id: input.webhookId },
+        { client: this.#client },
+      ),
+    listOnboardingDeliveries: (input) =>
+      listCompanyAccessOnboardingDeliveries(
+        { organization_id: input.organizationId },
+        { client: this.#client },
+      ),
+    getPortalSession: (input) =>
+      getOrganizationPortalSession(
+        { organization_id: input.organizationId },
+        { client: this.#client },
+      ),
+    listPortalApps: (input) =>
+      listOrganizationPortalApps(
+        {
+          organization_id: input.organizationId,
+          ...(input.memberId === undefined ? {} : { member_id: input.memberId }),
+          ...(input.email === undefined ? {} : { email: input.email }),
+        },
+        { client: this.#client },
+      ),
+    listPortalTemplates: (input) =>
+      listOrganizationPortalTemplates(
+        {
+          organization_id: input.organizationId,
+          ...(input.category === undefined ? {} : { category: input.category }),
+        },
+        { client: this.#client },
+      ),
+    listDatabaseGrants: (input) =>
+      listProjectDatabaseGrants(
+        { project_id: input.projectId, environment: input.environment },
+        { client: this.#client },
+      ),
+    createDatabaseGrant: (input) =>
+      createProjectDatabaseGrant(
+        {
+          project_id: input.projectId,
+          environment: input.environment,
+          databaseDataGrantCreateRequest: input.body as never,
+        },
+        { client: this.#client },
+      ),
+    getDatabaseGrant: (input) =>
+      getProjectDatabaseGrant(
+        { project_id: input.projectId, environment: input.environment, grant_id: input.grantId },
+        { client: this.#client },
+      ),
+    updateDatabaseGrant: (input) =>
+      updateProjectDatabaseGrant(
+        {
+          project_id: input.projectId,
+          environment: input.environment,
+          grant_id: input.grantId,
+          databaseDataGrantUpdateRequest: input.body as never,
+        },
+        { client: this.#client },
+      ),
+    revokeDatabaseGrant: (input) =>
+      revokeProjectDatabaseGrant(
+        { project_id: input.projectId, environment: input.environment, grant_id: input.grantId },
+        { client: this.#client },
+      ),
+    introspectDatabaseGrantSchema: (input) =>
+      introspectProjectDatabaseGrantSchema(
+        {
+          project_id: input.projectId,
+          environment: input.environment,
+          grant_id: input.grantId,
+          ...(input.includeSynthetic === undefined
+            ? {}
+            : { include_synthetic: input.includeSynthetic ? "true" : "false" }),
+        },
+        { client: this.#client },
+      ),
+    getDatabaseGrantBinding: (input) =>
+      getProjectDatabaseGrantBinding(
+        { project_id: input.projectId, environment: input.environment },
+        { client: this.#client },
+      ),
+    bindDatabaseGrant: (input) =>
+      bindProjectDatabaseGrant(
+        {
+          project_id: input.projectId,
+          environment: input.environment,
+          databaseDataGrantBindRequest: { grant_id: input.grantId },
+        },
+        { client: this.#client },
+      ),
+    unbindDatabaseGrant: (input) =>
+      unbindProjectDatabaseGrant(
+        { project_id: input.projectId, environment: input.environment },
+        { client: this.#client },
+      ),
+    listDatabaseGrantApiKeys: (input) =>
+      listDatabaseGrantApiKeys(
+        { project_id: input.projectId, environment: input.environment, grant_id: input.grantId },
+        { client: this.#client },
+      ),
+    revokeDatabaseGrantApiKey: (input) =>
+      revokeDatabaseGrantApiKey(
+        {
+          project_id: input.projectId,
+          environment: input.environment,
+          grant_id: input.grantId,
+          key_id: input.keyId,
         },
         { client: this.#client },
       ),

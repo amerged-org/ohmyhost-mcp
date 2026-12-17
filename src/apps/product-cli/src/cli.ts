@@ -86,6 +86,7 @@ import {
   type ProductCliCommand,
 } from "./command.js";
 import { TelemetryAuthInputError, runTelemetryRequest } from "./telemetry.js";
+import { runCompanyAccessRequest } from "./company-access.js";
 import {
   CredentialStoreUnavailableError,
   type CredentialStore,
@@ -697,6 +698,8 @@ const HELP_USAGE = Object.freeze({
   "mail setup":
     "ohmyhost mail setup --project ULID --environment ULID --domain DOMAIN --sending true --receiving false --idempotency-key KEY --json",
   "mail status": "ohmyhost mail status --project ULID --environment ULID --json",
+  "mail reputation":
+    "ohmyhost mail reputation --project ULID --json (reads 30-day mail reputation metrics, suspension status, and sanitized bounce/complaint reasons)",
   "mail webhook set":
     "ohmyhost mail webhook set --project ULID --environment ULID --url HTTPS_URL --idempotency-key KEY --json",
   "mail webhook verify":
@@ -737,6 +740,72 @@ const HELP_USAGE = Object.freeze({
   "telemetry monitor get": "ohmyhost telemetry monitor get --project ULID --json",
   "telemetry monitor set":
     "ohmyhost telemetry monitor set --project ULID --enabled true|false [--interval 1|5|15] [--path /...] --json",
+  "company-access provider get": "ohmyhost company-access provider get --org ULID --json",
+  "company-access provider set":
+    "ohmyhost company-access provider set --org ULID --mode cloudflare_access|none [--team-domain SLUG_OR_URL] --json",
+  "company-access matrix": "ohmyhost company-access matrix --org ULID --json",
+  "company-access group create":
+    "ohmyhost company-access group create --org ULID --slug SLUG --name NAME [--description TEXT] [--external-ref REF] --json",
+  "company-access group delete":
+    "ohmyhost company-access group delete --org ULID --group ULID --yes --json",
+  "company-access group member-add":
+    "ohmyhost company-access group member-add --org ULID --group ULID --member ULID --json",
+  "company-access group member-remove":
+    "ohmyhost company-access group member-remove --org ULID --group ULID --member ULID --json",
+  "company-access member upsert":
+    "ohmyhost company-access member upsert --org ULID --issuer URL --subject SUB [--type user|service_token] [--email EMAIL] [--name NAME] [--groups ULID[,ULID...]] --json",
+  "company-access member revoke":
+    "ohmyhost company-access member revoke --org ULID --member ULID --yes --json",
+  "company-access bundle create":
+    "ohmyhost company-access bundle create --org ULID --slug SLUG --name NAME --match all_active_members|group|manual [--match-group ULID] --items-json JSON --json",
+  "company-access bundle delete":
+    "ohmyhost company-access bundle delete --org ULID --bundle ULID --yes --json",
+  "company-access project get":
+    "ohmyhost company-access project get --project ULID --environment dev|prod --json",
+  "company-access project policy-set":
+    "ohmyhost company-access project policy-set --project ULID --environment dev|prod --mode public|cloudflare_access [--aud TAG] [--block-default-host true|false] [--allow-all-members true|false] [--public-paths PATH[,PATH...]] --json",
+  "company-access project grant-set":
+    "ohmyhost company-access project grant-set --project ULID --environment dev|prod --subject-kind group|member --subject-id ULID --role viewer|editor|admin --json",
+  "company-access project grant-delete":
+    "ohmyhost company-access project grant-delete --project ULID --environment dev|prod --grant ULID --yes --json",
+  "company-access sync-cloudflare":
+    "ohmyhost company-access sync-cloudflare --project ULID --environment dev|prod --account HEX32 --cf-token TOKEN --domain HOST --name NAME [--session-duration 24h] [--app-id ID] [--apply-policy true|false] --json",
+  "company-access webhook list": "ohmyhost company-access webhook list --org ULID --json",
+  "company-access webhook create":
+    "ohmyhost company-access webhook create --org ULID --url HTTPS_URL [--events CSV] [--description TEXT] --json",
+  "company-access webhook revoke":
+    "ohmyhost company-access webhook revoke --org ULID --webhook ULID --yes --json",
+  "company-access onboarding-deliveries":
+    "ohmyhost company-access onboarding-deliveries --org ULID --json",
+  "portal session": "ohmyhost portal session --org ULID --json",
+  "portal apps": "ohmyhost portal apps --org ULID [--member ULID] [--email EMAIL] --json",
+  "portal templates": "ohmyhost portal templates --org ULID [--category CATEGORY] --json",
+  "database grant list":
+    "ohmyhost database grant list --project ULID --environment dev|prod --json",
+  "database grant create":
+    "ohmyhost database grant create --project ULID --environment dev|prod --name NAME [--owned-schema SCHEMA] --policy-json JSON [--allow-direct-sql true|false] [--allow-sql-export true|false] --json",
+  "database grant get":
+    "ohmyhost database grant get --project ULID --environment dev|prod --grant ULID --json",
+  "database grant update":
+    "ohmyhost database grant update --project ULID --environment dev|prod --grant ULID [--policy-json JSON] [--allow-direct-sql true|false] [--allow-sql-export true|false] --json",
+  "database grant revoke":
+    "ohmyhost database grant revoke --project ULID --environment dev|prod --grant ULID --yes --json",
+  "database grant schema":
+    "ohmyhost database grant schema --project ULID --environment dev|prod --grant ULID [--include-synthetic true|false] --json",
+  "database grant binding":
+    "ohmyhost database grant binding --project ULID --environment dev|prod --json",
+  "database grant bind":
+    "ohmyhost database grant bind --project ULID --environment dev|prod --grant ULID --json",
+  "database grant unbind":
+    "ohmyhost database grant unbind --project ULID --environment dev|prod --yes --json",
+  "database grant key-list":
+    "ohmyhost database grant key-list --project ULID --environment dev|prod --grant ULID --json",
+  "database grant key-create":
+    "ohmyhost database grant key-create --project ULID --environment dev|prod --grant ULID --name NAME --expires-at ISO --json",
+  "database grant key-revoke":
+    "ohmyhost database grant key-revoke --project ULID --environment dev|prod --grant ULID --key ULID --yes --json",
+  "database grant query":
+    "ohmyhost database grant query --sql SQL [--mode query|migrate] [--grant-key TOKEN] --json",
 } satisfies Readonly<Record<CustomerCommandLabel, string>>);
 
 const HELP_COMMANDS = Object.freeze(
@@ -1814,6 +1883,14 @@ export class ProductCli {
         if (!api.managedMail) throw new Error("Mail unavailable");
         return success(command.label, { mail: await api.managedMail(command.request) });
       }
+      if (command.kind === "mail-reputation") {
+        const api = await this.authenticatedApi(command.credentialStore, signal);
+        if (!api.getProjectMailReputation) throw new Error("Mail reputation unavailable");
+        return success("mail reputation", {
+          reputation: await api.getProjectMailReputation(command.projectId),
+          untrusted_customer_output: true,
+        });
+      }
       if (command.kind === "telemetry") {
         const api = await this.authenticatedApi(command.credentialStore, signal);
         if (!api.telemetry) throw new Error("Telemetry unavailable");
@@ -1826,6 +1903,12 @@ export class ProductCli {
             : { pollIntervalMs: this.dependencies.pollIntervalMilliseconds }),
           ...(this.dependencies.sleep === undefined ? {} : { sleep: this.dependencies.sleep }),
         });
+        return success(command.request.label, result);
+      }
+      if (command.kind === "company-access") {
+        const api = await this.authenticatedApi(command.credentialStore, signal);
+        if (!api.companyAccess) throw new Error("Company access unavailable");
+        const result = await runCompanyAccessRequest(command.request, api.companyAccess);
         return success(command.request.label, result);
       }
       if (command.kind === "secret-delete")
@@ -4935,7 +5018,9 @@ const parsedCommandName = (command: ProductCliCommand): CommandLabel => {
   if (command.kind === "secret-form-status") return "secret form status";
   if (command.kind === "native-auth") return "auth";
   if (command.kind === "shared-mail" || command.kind === "managed-mail") return command.label;
+  if (command.kind === "mail-reputation") return "mail reputation";
   if (command.kind === "telemetry") return command.request.label;
+  if (command.kind === "company-access") return command.request.label;
   if (command.kind === "profile-list") return "profile list";
   if (command.kind === "dev-edge") return "dev edge";
   if (command.kind === "dev-cron-trigger") return "dev cron trigger";

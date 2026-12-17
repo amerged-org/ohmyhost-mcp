@@ -13,6 +13,8 @@ import {
 import type {
   ActivateDatabaseWebhookSubscriptionErrors,
   ActivateDatabaseWebhookSubscriptionResponses,
+  AddCompanyAccessGroupMemberErrors,
+  AddCompanyAccessGroupMemberResponses,
   AddProjectDevelopmentEnvironmentErrors,
   AddProjectDevelopmentEnvironmentResponses,
   ApplicationDomainIdentityRequest,
@@ -24,6 +26,8 @@ import type {
   AuthorizeWorkspaceMailDomainDnsResponses,
   BeginConnectionErrors,
   BeginConnectionResponses,
+  BindProjectDatabaseGrantErrors,
+  BindProjectDatabaseGrantResponses,
   CancelContainerJobRunErrors,
   CancelContainerJobRunResponses,
   ChangeDatabaseComputeErrors,
@@ -35,6 +39,14 @@ import type {
   CommitManagedSourceUploadErrors,
   CommitManagedSourceUploadResponses,
   CommitSha,
+  CompanyAccessBundleCreateRequest,
+  CompanyAccessCloudflareSyncRequest,
+  CompanyAccessGrantPutRequest,
+  CompanyAccessGroupCreateRequest,
+  CompanyAccessMemberUpsertRequest,
+  CompanyAccessPolicyPutRequest,
+  CompanyAccessProviderPutRequest,
+  CompanyAccessWebhookCreateRequest,
   CompleteCloudflareDnsAuthorizationErrors,
   CompleteCloudflareDnsAuthorizationResponses,
   CompleteGithubSourceAuthorizationErrors,
@@ -60,10 +72,18 @@ import type {
   CreateCloudflareDnsAuthorizationErrors,
   CreateCloudflareDnsAuthorizationRequest,
   CreateCloudflareDnsAuthorizationResponses,
+  CreateCompanyAccessBundleErrors,
+  CreateCompanyAccessBundleResponses,
+  CreateCompanyAccessGroupErrors,
+  CreateCompanyAccessGroupResponses,
+  CreateCompanyAccessWebhookErrors,
+  CreateCompanyAccessWebhookResponses,
   CreateContainerJobDownloadErrors,
   CreateContainerJobDownloadResponses,
   CreateContainerJobUploadErrors,
   CreateContainerJobUploadResponses,
+  CreateDatabaseGrantApiKeyErrors,
+  CreateDatabaseGrantApiKeyResponses,
   CreateDeploymentErrors,
   CreateDeploymentRequest,
   CreateDeploymentResponses,
@@ -80,6 +100,8 @@ import type {
   CreateOrganizationResponses,
   CreateProjectDatabaseAccessErrors,
   CreateProjectDatabaseAccessResponses,
+  CreateProjectDatabaseGrantErrors,
+  CreateProjectDatabaseGrantResponses,
   CreateProjectDatabaseTableErrors,
   CreateProjectDatabaseTableResponses,
   CreateProjectDatabaseWatchErrors,
@@ -109,6 +131,11 @@ import type {
   CreateWorkspaceMailDomainErrors,
   CreateWorkspaceMailDomainRequest,
   CreateWorkspaceMailDomainResponses,
+  DatabaseDataGrantApiKeyCreateRequest,
+  DatabaseDataGrantBindRequest,
+  DatabaseDataGrantCreateRequest,
+  DatabaseDataGrantQueryRequest,
+  DatabaseDataGrantUpdateRequest,
   DatabaseScheduleSetRequest,
   DatabaseTableCreateRequest,
   DatabaseWatchCreateRequest,
@@ -117,6 +144,12 @@ import type {
   DeactivateDatabaseWebhookSubscriptionResponses,
   DeclareApplicationDomainIdentityErrors,
   DeclareApplicationDomainIdentityResponses,
+  DeleteCompanyAccessBundleErrors,
+  DeleteCompanyAccessBundleResponses,
+  DeleteCompanyAccessGroupErrors,
+  DeleteCompanyAccessGroupResponses,
+  DeleteCompanyAccessMemberErrors,
+  DeleteCompanyAccessMemberResponses,
   DeleteEnvironmentSecretErrors,
   DeleteEnvironmentSecretResponses,
   DeleteManagedMailDomainErrors,
@@ -125,6 +158,8 @@ import type {
   DeleteNativeAuthUserResponses,
   DeletePaidProjectDomainErrors,
   DeletePaidProjectDomainResponses,
+  DeleteProjectCompanyAccessGrantErrors,
+  DeleteProjectCompanyAccessGrantResponses,
   DeleteProjectDatabaseScheduleErrors,
   DeleteProjectDatabaseScheduleResponses,
   DeleteProjectDatabaseWatchErrors,
@@ -153,6 +188,8 @@ import type {
   EnsureProjectPreviewShareLinkResponses,
   EnsureProjectProdShareLinkErrors,
   EnsureProjectProdShareLinkResponses,
+  ExecuteDatabaseGrantQueryErrors,
+  ExecuteDatabaseGrantQueryResponses,
   ExecuteProjectDatabaseSqlErrors,
   ExecuteProjectDatabaseSqlResponses,
   ExpireUserApiKeyErrors,
@@ -170,6 +207,10 @@ import type {
   GetBillingRechargeResponses,
   GetCloudflareDnsAuthorizationStatusErrors,
   GetCloudflareDnsAuthorizationStatusResponses,
+  GetCompanyAccessMatrixErrors,
+  GetCompanyAccessMatrixResponses,
+  GetCompanyAccessProviderErrors,
+  GetCompanyAccessProviderResponses,
   GetConnectionRequestErrors,
   GetConnectionRequestResponses,
   GetContainerJobRunErrors,
@@ -216,16 +257,24 @@ import type {
   GetOrganizationCreditsResponses,
   GetOrganizationCreditUsageErrors,
   GetOrganizationCreditUsageResponses,
+  GetOrganizationPortalSessionErrors,
+  GetOrganizationPortalSessionResponses,
   GetOrganizationReferralErrors,
   GetOrganizationReferralResponses,
   GetPaidProjectDomainErrors,
   GetPaidProjectDomainResponses,
+  GetProjectCompanyAccessErrors,
+  GetProjectCompanyAccessResponses,
   GetProjectContextErrors,
   GetProjectContextResponses,
   GetProjectCreditBudgetErrors,
   GetProjectCreditBudgetResponses,
   GetProjectDatabaseExecutionUsageErrors,
   GetProjectDatabaseExecutionUsageResponses,
+  GetProjectDatabaseGrantBindingErrors,
+  GetProjectDatabaseGrantBindingResponses,
+  GetProjectDatabaseGrantErrors,
+  GetProjectDatabaseGrantResponses,
   GetProjectDatabaseScheduleErrors,
   GetProjectDatabaseScheduleResponses,
   GetProjectDatabaseWebhookErrors,
@@ -237,6 +286,8 @@ import type {
   GetProjectHandleAvailabilityResponses,
   GetProjectMailDomainBindingErrors,
   GetProjectMailDomainBindingResponses,
+  GetProjectMailReputationErrors,
+  GetProjectMailReputationResponses,
   GetProjectPoweredByFlagErrors,
   GetProjectPoweredByFlagResponses,
   GetProjectPreviewErrors,
@@ -262,6 +313,8 @@ import type {
   ImportConnectionResponses,
   InitializeManagedSourceErrors,
   InitializeManagedSourceResponses,
+  IntrospectProjectDatabaseGrantSchemaErrors,
+  IntrospectProjectDatabaseGrantSchemaResponses,
   JobPublishRequest,
   JobQuoteRequest,
   JobStartRequest,
@@ -271,10 +324,16 @@ import type {
   LinkProjectSourceResponses,
   ListAuditEventsErrors,
   ListAuditEventsResponses,
+  ListCompanyAccessOnboardingDeliveriesErrors,
+  ListCompanyAccessOnboardingDeliveriesResponses,
+  ListCompanyAccessWebhooksErrors,
+  ListCompanyAccessWebhooksResponses,
   ListConnectionProvidersErrors,
   ListConnectionProvidersResponses,
   ListConnectionsErrors,
   ListConnectionsResponses,
+  ListDatabaseGrantApiKeysErrors,
+  ListDatabaseGrantApiKeysResponses,
   ListDeploymentsErrors,
   ListDeploymentsResponses,
   ListEnvironmentSecretsErrors,
@@ -291,8 +350,14 @@ import type {
   ListNativeAuthUsersResponses,
   ListOrganizationMcpConnectionsErrors,
   ListOrganizationMcpConnectionsResponses,
+  ListOrganizationPortalAppsErrors,
+  ListOrganizationPortalAppsResponses,
+  ListOrganizationPortalTemplatesErrors,
+  ListOrganizationPortalTemplatesResponses,
   ListProjectDatabaseAccessErrors,
   ListProjectDatabaseAccessResponses,
+  ListProjectDatabaseGrantsErrors,
+  ListProjectDatabaseGrantsResponses,
   ListProjectDatabaseScheduleRunsErrors,
   ListProjectDatabaseScheduleRunsResponses,
   ListProjectDatabaseSchedulesErrors,
@@ -361,11 +426,17 @@ import type {
   PromoteDeploymentResponses,
   PublishContainerJobVersionErrors,
   PublishContainerJobVersionResponses,
+  PutCompanyAccessProviderErrors,
+  PutCompanyAccessProviderResponses,
   PutEnvironmentSecretErrors,
   PutEnvironmentSecretRequest,
   PutEnvironmentSecretResponses,
   PutManagedSourceBlobErrors,
   PutManagedSourceBlobResponses,
+  PutProjectCompanyAccessGrantErrors,
+  PutProjectCompanyAccessGrantResponses,
+  PutProjectCompanyAccessPolicyErrors,
+  PutProjectCompanyAccessPolicyResponses,
   PutProjectMailDomainBindingErrors,
   PutProjectMailDomainBindingResponses,
   PutTelemetryMonitorErrors,
@@ -384,6 +455,8 @@ import type {
   RecordSignupSourceResponses,
   RegisterFeatureInterestErrors,
   RegisterFeatureInterestResponses,
+  RemoveCompanyAccessGroupMemberErrors,
+  RemoveCompanyAccessGroupMemberResponses,
   ReplayProjectDatabaseWebhookDeliveryErrors,
   ReplayProjectDatabaseWebhookDeliveryResponses,
   ResendNativeAuthInvitationErrors,
@@ -400,14 +473,22 @@ import type {
   RevokeApplicationDomainIdentityDnsAuthorizationResponses,
   RevokeApplicationDomainIdentityErrors,
   RevokeApplicationDomainIdentityResponses,
+  RevokeCompanyAccessMemberErrors,
+  RevokeCompanyAccessMemberResponses,
+  RevokeCompanyAccessWebhookErrors,
+  RevokeCompanyAccessWebhookResponses,
   RevokeCurrentSessionErrors,
   RevokeCurrentSessionResponses,
+  RevokeDatabaseGrantApiKeyErrors,
+  RevokeDatabaseGrantApiKeyResponses,
   RevokeNativeAuthUserSessionsErrors,
   RevokeNativeAuthUserSessionsResponses,
   RevokeOrganizationMcpConnectionErrors,
   RevokeOrganizationMcpConnectionResponses,
   RevokeProjectDatabaseAccessErrors,
   RevokeProjectDatabaseAccessResponses,
+  RevokeProjectDatabaseGrantErrors,
+  RevokeProjectDatabaseGrantResponses,
   RevokeProjectDevShareLinkErrors,
   RevokeProjectDevShareLinkResponses,
   RevokeProjectPreviewShareLinkErrors,
@@ -472,6 +553,8 @@ import type {
   SuspendNativeAuthUserResponses,
   SwitchManagedSourceErrors,
   SwitchManagedSourceResponses,
+  SyncProjectCompanyAccessCloudflareErrors,
+  SyncProjectCompanyAccessCloudflareResponses,
   TelemetryEnvironment,
   TelemetryEventType,
   TelemetryMonitorPutRequest,
@@ -481,10 +564,16 @@ import type {
   TestTelemetrySinkErrors,
   TestTelemetrySinkResponses,
   Ulid,
+  UnbindProjectDatabaseGrantErrors,
+  UnbindProjectDatabaseGrantResponses,
   UpdateNativeAuthConfigurationErrors,
   UpdateNativeAuthConfigurationResponses,
   UpdateNativeAuthProviderErrors,
   UpdateNativeAuthProviderResponses,
+  UpdateProjectDatabaseGrantErrors,
+  UpdateProjectDatabaseGrantResponses,
+  UpsertCompanyAccessMemberErrors,
+  UpsertCompanyAccessMemberResponses,
   UserApiKeyId,
   VerifyApplicationDomainIdentityErrors,
   VerifyApplicationDomainIdentityResponses,
@@ -10269,6 +10358,54 @@ export const listAuditEvents = <ThrowOnError extends boolean = true>(
 };
 
 /**
+ * Read project mail reputation and recent bounce reasons
+ *
+ * Returns the project's 30-day rolling transactional mail reputation status, thresholds (15% hard-bounce rate, 0.1% complaint rate; window resets on operator reinstatement), metrics, and up to 25 recent sanitized bounce, complaint, and rejection events.
+ */
+export const getProjectMailReputation = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  GetProjectMailReputationResponses,
+  GetProjectMailReputationErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).get<
+    GetProjectMailReputationResponses,
+    GetProjectMailReputationErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/mail/reputation",
+    ...options,
+    ...params,
+  });
+};
+
+/**
  * Retire the project's mail domain while the project stays active
  *
  * Ends sending and receiving at once, removes the webhook, then removes the domain and its sending key from the mail provider and confirms their absence. DNS is not changed; dns_records lists the records to remove from the domain's DNS, including any that Cloudflare authorization added. Repeat the same idempotency key after an uncertain response. A later mail setup starts a new domain registration.
@@ -11301,6 +11438,1955 @@ export const putTelemetryMonitor = <ThrowOnError extends boolean = true>(
       },
     ],
     url: "/v1/projects/{project_id}/telemetry/monitor",
+    ...options,
+    ...params,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+      ...params.headers,
+    },
+  });
+};
+
+/**
+ * Read workspace Company Login provider
+ *
+ * Owner-only. Reads the organization Cloudflare Zero Trust Access provider configuration.
+ */
+export const getCompanyAccessProvider = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    organization_id: Ulid;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  GetCompanyAccessProviderResponses,
+  GetCompanyAccessProviderErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "organization_id" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).get<
+    GetCompanyAccessProviderResponses,
+    GetCompanyAccessProviderErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/organizations/{organization_id}/company-access/provider",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * Configure workspace Company Login provider
+ *
+ * Owner-only. Configures or disables BYO Cloudflare Zero Trust Access for the workspace.
+ */
+export const putCompanyAccessProvider = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    organization_id: Ulid;
+    companyAccessProviderPutRequest: CompanyAccessProviderPutRequest;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  PutCompanyAccessProviderResponses,
+  PutCompanyAccessProviderErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "organization_id" },
+          { key: "companyAccessProviderPutRequest", map: "body" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).put<
+    PutCompanyAccessProviderResponses,
+    PutCompanyAccessProviderErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/organizations/{organization_id}/company-access/provider",
+    ...options,
+    ...params,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+      ...params.headers,
+    },
+  });
+};
+
+/**
+ * Read workspace Company Login access matrix
+ *
+ * Owner-only. Returns provider configuration, groups, members, onboarding bundles, and per-project policies and grants.
+ */
+export const getCompanyAccessMatrix = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    organization_id: Ulid;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  GetCompanyAccessMatrixResponses,
+  GetCompanyAccessMatrixErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "organization_id" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).get<
+    GetCompanyAccessMatrixResponses,
+    GetCompanyAccessMatrixErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/organizations/{organization_id}/company-access/matrix",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * Create workspace Company Login group
+ *
+ * Owner-only. Creates a workspace access group referenced by onboarding bundles and project grants.
+ */
+export const createCompanyAccessGroup = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    organization_id: Ulid;
+    companyAccessGroupCreateRequest: CompanyAccessGroupCreateRequest;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  CreateCompanyAccessGroupResponses,
+  CreateCompanyAccessGroupErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "organization_id" },
+          { key: "companyAccessGroupCreateRequest", map: "body" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).post<
+    CreateCompanyAccessGroupResponses,
+    CreateCompanyAccessGroupErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/organizations/{organization_id}/company-access/groups",
+    ...options,
+    ...params,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+      ...params.headers,
+    },
+  });
+};
+
+/**
+ * Delete workspace Company Login group
+ *
+ * Owner-only. Deletes a workspace access group not referenced by an active onboarding bundle.
+ */
+export const deleteCompanyAccessGroup = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    organization_id: Ulid;
+    group_id: Ulid;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  DeleteCompanyAccessGroupResponses,
+  DeleteCompanyAccessGroupErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "organization_id" },
+          { in: "path", key: "group_id" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).delete<
+    DeleteCompanyAccessGroupResponses,
+    DeleteCompanyAccessGroupErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/organizations/{organization_id}/company-access/groups/{group_id}",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * Remove member from Company Login group
+ *
+ * Owner-only. Removes a workspace member from an access group immediately.
+ */
+export const removeCompanyAccessGroupMember = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    organization_id: Ulid;
+    group_id: Ulid;
+    member_id: Ulid;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  RemoveCompanyAccessGroupMemberResponses,
+  RemoveCompanyAccessGroupMemberErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "organization_id" },
+          { in: "path", key: "group_id" },
+          { in: "path", key: "member_id" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).delete<
+    RemoveCompanyAccessGroupMemberResponses,
+    RemoveCompanyAccessGroupMemberErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/organizations/{organization_id}/company-access/groups/{group_id}/members/{member_id}",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * Add member to Company Login group
+ *
+ * Owner-only. Enrolls an existing workspace member into an access group.
+ */
+export const addCompanyAccessGroupMember = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    organization_id: Ulid;
+    group_id: Ulid;
+    member_id: Ulid;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  AddCompanyAccessGroupMemberResponses,
+  AddCompanyAccessGroupMemberErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "organization_id" },
+          { in: "path", key: "group_id" },
+          { in: "path", key: "member_id" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).put<
+    AddCompanyAccessGroupMemberResponses,
+    AddCompanyAccessGroupMemberErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/organizations/{organization_id}/company-access/groups/{group_id}/members/{member_id}",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * Create or update workspace Company Login member
+ *
+ * Owner-only. Upserts an employee or service-token principal keyed by issuer and subject.
+ */
+export const upsertCompanyAccessMember = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    organization_id: Ulid;
+    companyAccessMemberUpsertRequest: CompanyAccessMemberUpsertRequest;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  UpsertCompanyAccessMemberResponses,
+  UpsertCompanyAccessMemberErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "organization_id" },
+          { key: "companyAccessMemberUpsertRequest", map: "body" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).post<
+    UpsertCompanyAccessMemberResponses,
+    UpsertCompanyAccessMemberErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/organizations/{organization_id}/company-access/members",
+    ...options,
+    ...params,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+      ...params.headers,
+    },
+  });
+};
+
+/**
+ * Revoke workspace Company Login member
+ *
+ * Owner-only. Immediately revokes a member across all bundled and granted apps on the next gateway request.
+ */
+export const revokeCompanyAccessMember = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    organization_id: Ulid;
+    member_id: Ulid;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  RevokeCompanyAccessMemberResponses,
+  RevokeCompanyAccessMemberErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "organization_id" },
+          { in: "path", key: "member_id" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).post<
+    RevokeCompanyAccessMemberResponses,
+    RevokeCompanyAccessMemberErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/organizations/{organization_id}/company-access/members/{member_id}:revoke",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * Create workspace onboarding access bundle
+ *
+ * Owner-only. Creates a birthright bundle granting group or all-active members role access across apps.
+ */
+export const createCompanyAccessBundle = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    organization_id: Ulid;
+    companyAccessBundleCreateRequest: CompanyAccessBundleCreateRequest;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  CreateCompanyAccessBundleResponses,
+  CreateCompanyAccessBundleErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "organization_id" },
+          { key: "companyAccessBundleCreateRequest", map: "body" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).post<
+    CreateCompanyAccessBundleResponses,
+    CreateCompanyAccessBundleErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/organizations/{organization_id}/company-access/bundles",
+    ...options,
+    ...params,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+      ...params.headers,
+    },
+  });
+};
+
+/**
+ * Delete workspace onboarding access bundle
+ *
+ * Owner-only. Removes a workspace onboarding bundle and its app role bindings.
+ */
+export const deleteCompanyAccessBundle = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    organization_id: Ulid;
+    bundle_id: Ulid;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  DeleteCompanyAccessBundleResponses,
+  DeleteCompanyAccessBundleErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "organization_id" },
+          { in: "path", key: "bundle_id" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).delete<
+    DeleteCompanyAccessBundleResponses,
+    DeleteCompanyAccessBundleErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/organizations/{organization_id}/company-access/bundles/{bundle_id}",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * Read project environment Company Login policy and grants
+ *
+ * Owner-only. Returns the Company Login enforcement policy and direct grants for a project environment.
+ */
+export const getProjectCompanyAccess = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    environment: "dev" | "prod";
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  GetProjectCompanyAccessResponses,
+  GetProjectCompanyAccessErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { in: "path", key: "environment" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).get<
+    GetProjectCompanyAccessResponses,
+    GetProjectCompanyAccessErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/environments/{environment}/company-access",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * Set project environment Company Login policy
+ *
+ * Owner-only. Sets public or cloudflare_access enforcement, default-host anti-bypass, and public path exemptions.
+ */
+export const putProjectCompanyAccessPolicy = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    environment: "dev" | "prod";
+    companyAccessPolicyPutRequest: CompanyAccessPolicyPutRequest;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  PutProjectCompanyAccessPolicyResponses,
+  PutProjectCompanyAccessPolicyErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { in: "path", key: "environment" },
+          { key: "companyAccessPolicyPutRequest", map: "body" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).put<
+    PutProjectCompanyAccessPolicyResponses,
+    PutProjectCompanyAccessPolicyErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/environments/{environment}/company-access/policy",
+    ...options,
+    ...params,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+      ...params.headers,
+    },
+  });
+};
+
+/**
+ * Grant group or member access to project environment
+ *
+ * Owner-only. Assigns viewer, editor, or admin access on a project environment to a group or member.
+ */
+export const putProjectCompanyAccessGrant = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    environment: "dev" | "prod";
+    companyAccessGrantPutRequest: CompanyAccessGrantPutRequest;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  PutProjectCompanyAccessGrantResponses,
+  PutProjectCompanyAccessGrantErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { in: "path", key: "environment" },
+          { key: "companyAccessGrantPutRequest", map: "body" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).put<
+    PutProjectCompanyAccessGrantResponses,
+    PutProjectCompanyAccessGrantErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/environments/{environment}/company-access/grants",
+    ...options,
+    ...params,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+      ...params.headers,
+    },
+  });
+};
+
+/**
+ * Delete project Company Login grant
+ *
+ * Owner-only. Removes a direct group or member grant from a project environment.
+ */
+export const deleteProjectCompanyAccessGrant = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    environment: "dev" | "prod";
+    grant_id: Ulid;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  DeleteProjectCompanyAccessGrantResponses,
+  DeleteProjectCompanyAccessGrantErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { in: "path", key: "environment" },
+          { in: "path", key: "grant_id" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).delete<
+    DeleteProjectCompanyAccessGrantResponses,
+    DeleteProjectCompanyAccessGrantErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/environments/{environment}/company-access/grants/{grant_id}",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * Sync Cloudflare Zero Trust Access application and allowlist policy
+ *
+ * Owner-only. Creates or updates a Cloudflare Zero Trust self-hosted Access application for this project environment from allowed workspace members.
+ */
+export const syncProjectCompanyAccessCloudflare = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    environment: "dev" | "prod";
+    companyAccessCloudflareSyncRequest: CompanyAccessCloudflareSyncRequest;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  SyncProjectCompanyAccessCloudflareResponses,
+  SyncProjectCompanyAccessCloudflareErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { in: "path", key: "environment" },
+          { key: "companyAccessCloudflareSyncRequest", map: "body" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).post<
+    SyncProjectCompanyAccessCloudflareResponses,
+    SyncProjectCompanyAccessCloudflareErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/environments/{environment}/company-access/sync-cloudflare",
+    ...options,
+    ...params,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+      ...params.headers,
+    },
+  });
+};
+
+/**
+ * Offboard and revoke a workspace member
+ *
+ * Owner-only. Marks a workspace member revoked and dispatches deprovisioning hooks.
+ */
+export const deleteCompanyAccessMember = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    organization_id: Ulid;
+    member_id: Ulid;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  DeleteCompanyAccessMemberResponses,
+  DeleteCompanyAccessMemberErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "organization_id" },
+          { in: "path", key: "member_id" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).delete<
+    DeleteCompanyAccessMemberResponses,
+    DeleteCompanyAccessMemberErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/organizations/{organization_id}/company-access/members/{member_id}",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * List workspace member onboarding webhooks
+ *
+ * Owner-only. Lists registered onboarding/offboarding webhook endpoints without signing secrets.
+ */
+export const listCompanyAccessWebhooks = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    organization_id: Ulid;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  ListCompanyAccessWebhooksResponses,
+  ListCompanyAccessWebhooksErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "organization_id" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).get<
+    ListCompanyAccessWebhooksResponses,
+    ListCompanyAccessWebhooksErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/organizations/{organization_id}/company-access/webhooks",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * Register workspace member onboarding webhook
+ *
+ * Owner-only. Registers a public HTTPS endpoint for signed workspace.member.provisioned and workspace.member.deprovisioned webhooks.
+ */
+export const createCompanyAccessWebhook = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    organization_id: Ulid;
+    companyAccessWebhookCreateRequest: CompanyAccessWebhookCreateRequest;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  CreateCompanyAccessWebhookResponses,
+  CreateCompanyAccessWebhookErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "organization_id" },
+          { key: "companyAccessWebhookCreateRequest", map: "body" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).post<
+    CreateCompanyAccessWebhookResponses,
+    CreateCompanyAccessWebhookErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/organizations/{organization_id}/company-access/webhooks",
+    ...options,
+    ...params,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+      ...params.headers,
+    },
+  });
+};
+
+/**
+ * Revoke workspace member onboarding webhook
+ *
+ * Owner-only. Revokes an active onboarding webhook endpoint. Requires confirmed true in MCP.
+ */
+export const revokeCompanyAccessWebhook = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    organization_id: Ulid;
+    webhook_id: Ulid;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  RevokeCompanyAccessWebhookResponses,
+  RevokeCompanyAccessWebhookErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "organization_id" },
+          { in: "path", key: "webhook_id" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).delete<
+    RevokeCompanyAccessWebhookResponses,
+    RevokeCompanyAccessWebhookErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/organizations/{organization_id}/company-access/webhooks/{webhook_id}",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * List workspace onboarding email and webhook deliveries
+ *
+ * Owner-only. Returns recent consolidated welcome email and signed webhook delivery audit rows.
+ */
+export const listCompanyAccessOnboardingDeliveries = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    organization_id: Ulid;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  ListCompanyAccessOnboardingDeliveriesResponses,
+  ListCompanyAccessOnboardingDeliveriesErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "organization_id" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).get<
+    ListCompanyAccessOnboardingDeliveriesResponses,
+    ListCompanyAccessOnboardingDeliveriesErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/organizations/{organization_id}/company-access/onboarding-deliveries",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * Get workspace portal session and counts
+ *
+ * Returns caller portal metadata, workspace Company Login provider state, and summary counts.
+ */
+export const getOrganizationPortalSession = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    organization_id: Ulid;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  GetOrganizationPortalSessionResponses,
+  GetOrganizationPortalSessionErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "organization_id" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).get<
+    GetOrganizationPortalSessionResponses,
+    GetOrganizationPortalSessionErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/organizations/{organization_id}/portal/session",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * List workspace portal apps and effective member roles
+ *
+ * Lists all active workspace apps and resolves effective access and roles for an optional member_id or email.
+ */
+export const listOrganizationPortalApps = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    organization_id: Ulid;
+    member_id?: Ulid;
+    email?: string;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  ListOrganizationPortalAppsResponses,
+  ListOrganizationPortalAppsErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "organization_id" },
+          { in: "query", key: "member_id" },
+          { in: "query", key: "email" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).get<
+    ListOrganizationPortalAppsResponses,
+    ListOrganizationPortalAppsErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/organizations/{organization_id}/portal/apps",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * List the 25 verified OSS SaaS replacement templates
+ *
+ * Returns the golden-path catalog of 25 live-verified OSS SaaS templates with roles, public_paths, and ohmyhost.yaml snippets.
+ */
+export const listOrganizationPortalTemplates = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    organization_id: Ulid;
+    category?:
+      | "collaboration"
+      | "crm_sales"
+      | "finance_legal"
+      | "ops_support"
+      | "marketing_growth"
+      | "security_utilities";
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  ListOrganizationPortalTemplatesResponses,
+  ListOrganizationPortalTemplatesErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "organization_id" },
+          { in: "query", key: "category" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).get<
+    ListOrganizationPortalTemplatesResponses,
+    ListOrganizationPortalTemplatesErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/organizations/{organization_id}/portal/templates",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * List scoped PostgreSQL database data grants
+ *
+ * Lists scoped PostgreSQL data governance grants defined for a project environment.
+ */
+export const listProjectDatabaseGrants = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    environment: "dev" | "prod";
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  ListProjectDatabaseGrantsResponses,
+  ListProjectDatabaseGrantsErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { in: "path", key: "environment" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).get<
+    ListProjectDatabaseGrantsResponses,
+    ListProjectDatabaseGrantsErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/environments/{environment}/database/grants",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * Create scoped PostgreSQL database data grant
+ *
+ * Creates a least-privilege PostgreSQL grant role and policy with schema_only, read_filtered SECURITY BARRIER views, append_only, write_scoped RPC, or schema_owner tiers.
+ */
+export const createProjectDatabaseGrant = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    environment: "dev" | "prod";
+    databaseDataGrantCreateRequest: DatabaseDataGrantCreateRequest;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  CreateProjectDatabaseGrantResponses,
+  CreateProjectDatabaseGrantErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { in: "path", key: "environment" },
+          { key: "databaseDataGrantCreateRequest", map: "body" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).post<
+    CreateProjectDatabaseGrantResponses,
+    CreateProjectDatabaseGrantErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/environments/{environment}/database/grants",
+    ...options,
+    ...params,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+      ...params.headers,
+    },
+  });
+};
+
+/**
+ * Revoke scoped PostgreSQL database data grant
+ *
+ * Revokes all privileges, drops owned SECURITY BARRIER views, and drops the underlying PostgreSQL grant role. Requires confirmed true in MCP.
+ */
+export const revokeProjectDatabaseGrant = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    environment: "dev" | "prod";
+    grant_id: Ulid;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  RevokeProjectDatabaseGrantResponses,
+  RevokeProjectDatabaseGrantErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { in: "path", key: "environment" },
+          { in: "path", key: "grant_id" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).delete<
+    RevokeProjectDatabaseGrantResponses,
+    RevokeProjectDatabaseGrantErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/environments/{environment}/database/grants/{grant_id}",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * Get scoped PostgreSQL database data grant
+ *
+ * Reads one scoped PostgreSQL data governance grant.
+ */
+export const getProjectDatabaseGrant = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    environment: "dev" | "prod";
+    grant_id: Ulid;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  GetProjectDatabaseGrantResponses,
+  GetProjectDatabaseGrantErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { in: "path", key: "environment" },
+          { in: "path", key: "grant_id" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).get<
+    GetProjectDatabaseGrantResponses,
+    GetProjectDatabaseGrantErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/environments/{environment}/database/grants/{grant_id}",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * Update scoped PostgreSQL database data grant
+ *
+ * Updates policy tiers, views, RPC allowlists, or SQL access toggles on a scoped database data grant and reconciles PostgreSQL privileges.
+ */
+export const updateProjectDatabaseGrant = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    environment: "dev" | "prod";
+    grant_id: Ulid;
+    databaseDataGrantUpdateRequest: DatabaseDataGrantUpdateRequest;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  UpdateProjectDatabaseGrantResponses,
+  UpdateProjectDatabaseGrantErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { in: "path", key: "environment" },
+          { in: "path", key: "grant_id" },
+          { key: "databaseDataGrantUpdateRequest", map: "body" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).patch<
+    UpdateProjectDatabaseGrantResponses,
+    UpdateProjectDatabaseGrantErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/environments/{environment}/database/grants/{grant_id}",
+    ...options,
+    ...params,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+      ...params.headers,
+    },
+  });
+};
+
+/**
+ * Introspect scoped PostgreSQL grant schema and synthetic fixtures
+ *
+ * Returns visible schema columns, BARRIER views, RPCs, and synthetic sample rows for schema_only tables without exposing real protected data or hidden schemas.
+ */
+export const introspectProjectDatabaseGrantSchema = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    environment: "dev" | "prod";
+    grant_id: Ulid;
+    include_synthetic?: "true" | "false";
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  IntrospectProjectDatabaseGrantSchemaResponses,
+  IntrospectProjectDatabaseGrantSchemaErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { in: "path", key: "environment" },
+          { in: "path", key: "grant_id" },
+          { in: "query", key: "include_synthetic" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).get<
+    IntrospectProjectDatabaseGrantSchemaResponses,
+    IntrospectProjectDatabaseGrantSchemaErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/environments/{environment}/database/grants/{grant_id}/schema",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * Unbind scoped database grant from consumer project
+ *
+ * Removes a consumer project environment's binding to an upstream database grant. Requires confirmed true in MCP.
+ */
+export const unbindProjectDatabaseGrant = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    environment: "dev" | "prod";
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  UnbindProjectDatabaseGrantResponses,
+  UnbindProjectDatabaseGrantErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { in: "path", key: "environment" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).delete<
+    UnbindProjectDatabaseGrantResponses,
+    UnbindProjectDatabaseGrantErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/environments/{environment}/database/bind-grant",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * Read consumer project scoped grant binding
+ *
+ * Reads the active scoped database grant bound to a consumer project environment.
+ */
+export const getProjectDatabaseGrantBinding = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    environment: "dev" | "prod";
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  GetProjectDatabaseGrantBindingResponses,
+  GetProjectDatabaseGrantBindingErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { in: "path", key: "environment" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).get<
+    GetProjectDatabaseGrantBindingResponses,
+    GetProjectDatabaseGrantBindingErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/environments/{environment}/database/bind-grant",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * Bind a scoped database grant to a consumer project environment
+ *
+ * Binds an organization database data grant from another project into this consumer app environment.
+ */
+export const bindProjectDatabaseGrant = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    environment: "dev" | "prod";
+    databaseDataGrantBindRequest: DatabaseDataGrantBindRequest;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  BindProjectDatabaseGrantResponses,
+  BindProjectDatabaseGrantErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { in: "path", key: "environment" },
+          { key: "databaseDataGrantBindRequest", map: "body" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).post<
+    BindProjectDatabaseGrantResponses,
+    BindProjectDatabaseGrantErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/environments/{environment}/database/bind-grant",
+    ...options,
+    ...params,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+      ...params.headers,
+    },
+  });
+};
+
+/**
+ * List scoped database grant API keys
+ *
+ * Lists scoped API key metadata for a database data grant without returning secret tokens.
+ */
+export const listDatabaseGrantApiKeys = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    environment: "dev" | "prod";
+    grant_id: Ulid;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  ListDatabaseGrantApiKeysResponses,
+  ListDatabaseGrantApiKeysErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { in: "path", key: "environment" },
+          { in: "path", key: "grant_id" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).get<
+    ListDatabaseGrantApiKeysResponses,
+    ListDatabaseGrantApiKeysErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/environments/{environment}/database/grants/{grant_id}/api-keys",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * Create scoped database grant API key
+ *
+ * Issues a scoped database grant API key (omh_dgk_*) returning the token once.
+ */
+export const createDatabaseGrantApiKey = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    environment: "dev" | "prod";
+    grant_id: Ulid;
+    databaseDataGrantApiKeyCreateRequest: DatabaseDataGrantApiKeyCreateRequest;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  CreateDatabaseGrantApiKeyResponses,
+  CreateDatabaseGrantApiKeyErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { in: "path", key: "environment" },
+          { in: "path", key: "grant_id" },
+          { key: "databaseDataGrantApiKeyCreateRequest", map: "body" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).post<
+    CreateDatabaseGrantApiKeyResponses,
+    CreateDatabaseGrantApiKeyErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/environments/{environment}/database/grants/{grant_id}/api-keys",
+    ...options,
+    ...params,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+      ...params.headers,
+    },
+  });
+};
+
+/**
+ * Revoke scoped database grant API key
+ *
+ * Revokes a scoped database grant API key immediately. Requires confirmed true in MCP.
+ */
+export const revokeDatabaseGrantApiKey = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    environment: "dev" | "prod";
+    grant_id: Ulid;
+    key_id: Ulid;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  RevokeDatabaseGrantApiKeyResponses,
+  RevokeDatabaseGrantApiKeyErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { in: "path", key: "environment" },
+          { in: "path", key: "grant_id" },
+          { in: "path", key: "key_id" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).delete<
+    RevokeDatabaseGrantApiKeyResponses,
+    RevokeDatabaseGrantApiKeyErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/environments/{environment}/database/grants/{grant_id}/api-keys/{key_id}",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * Execute scoped SQL query or AST-guarded migration with a grant API key
+ *
+ * Executes read, write, RPC, or pure-DDL owned-schema migration SQL constrained strictly by the resolved grant role.
+ */
+export const executeDatabaseGrantQuery = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    databaseDataGrantQueryRequest: DatabaseDataGrantQueryRequest;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  ExecuteDatabaseGrantQueryResponses,
+  ExecuteDatabaseGrantQueryErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { key: "databaseDataGrantQueryRequest", map: "body" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).post<
+    ExecuteDatabaseGrantQueryResponses,
+    ExecuteDatabaseGrantQueryErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/database-grants/query",
     ...options,
     ...params,
     headers: {
