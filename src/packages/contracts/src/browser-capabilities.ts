@@ -13,10 +13,12 @@ export type BrowserPolicy = Readonly<
   Record<BrowserResourceGroup, readonly string[]> & {
     workers: Readonly<{ self: boolean; blob: boolean }>;
     cors: Readonly<{ origins: readonly string[]; credentials: boolean }>;
+    geolocation?: true;
   }
 >;
 
-const POLICY_KEYS = [...RESOURCE_GROUPS, "workers", "cors"];
+const REQUIRED_POLICY_KEYS = [...RESOURCE_GROUPS, "workers", "cors"];
+const POLICY_KEYS = [...REQUIRED_POLICY_KEYS, "geolocation"];
 const MAX_ORIGINS = 16;
 
 /** Source declarations may omit capabilities; each omission retains the restrictive default. */
@@ -39,15 +41,21 @@ export function normalizeBrowserPolicy(value: unknown): BrowserPolicy {
       origins: normalizeOrigins(cors["origins"], false),
       credentials: normalizeBoolean(cors["credentials"]),
     }),
+    // Keep existing artifact and route policies byte-identical unless the app opts in.
+    ...(Object.hasOwn(input, "geolocation") && normalizeBoolean(input["geolocation"])
+      ? { geolocation: true as const }
+      : {}),
   });
 }
 
 /** Private routing and artifact custody accept the complete normalized policy only. */
 export function parseBrowserPolicy(value: unknown): BrowserPolicy {
-  const input = policyRecord(value, POLICY_KEYS, true);
+  const input = policyRecord(value, POLICY_KEYS);
   const workers = policyRecord(input["workers"], ["self", "blob"], true);
   const cors = policyRecord(input["cors"], ["origins", "credentials"], true);
   if (
+    REQUIRED_POLICY_KEYS.some((key) => !Object.hasOwn(input, key)) ||
+    (Object.hasOwn(input, "geolocation") && input["geolocation"] !== true) ||
     typeof workers["self"] !== "boolean" ||
     typeof workers["blob"] !== "boolean" ||
     typeof cors["credentials"] !== "boolean"

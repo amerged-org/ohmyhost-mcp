@@ -187,6 +187,10 @@
         "frameAncestors": {
           "$ref": "#/$defs/browserOrigins"
         },
+        "geolocation": {
+          "type": "boolean",
+          "description": "Allow this app's own origin to request location access from the browser. Disabled by default."
+        },
         "workers": {
           "type": "object",
           "additionalProperties": false,

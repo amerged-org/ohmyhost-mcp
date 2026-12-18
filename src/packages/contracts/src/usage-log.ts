@@ -22,6 +22,84 @@ export interface UsageLogRecord {
   http_status: number | null;
   error_code: string | null;
   platform_version: string | null;
+  /** Optional diagnostics. Absent on legacy rows; never emitted as null or undefined. */
+  client?: UsageClient;
+  request_id?: string;
+  failure_cause?: UsageFailureCause;
+  request_shape?: UsageRequestShape;
+}
+/** Only a server-verified client identity may yield a value other than "unknown". */
+export const USAGE_CLIENTS = ["chatgpt", "claude", "codex", "unknown"] as const;
+export type UsageClient = (typeof USAGE_CLIENTS)[number];
+/** Closed failure classes. Never an exception message. */
+export const USAGE_FAILURE_CAUSES = [
+  "tool_error",
+  "invalid_arguments",
+  "unauthorized",
+  "forbidden",
+  "not_found",
+  "conflict",
+  "rate_limited",
+  "upstream_unavailable",
+  "type_error",
+  "job_credit_cap_exceeded",
+  "internal_error",
+  "aborted",
+  "timeout",
+  "accepted_job_failed",
+] as const;
+export type UsageFailureCause = (typeof USAGE_FAILURE_CAUSES)[number];
+/** Bounded counters and flags only: no strings, values, paths or URLs. */
+export interface UsageRequestShape {
+  argument_count: number;
+  item_count: number;
+  payload_bytes: number;
+  has_cursor: boolean;
+  dry_run: boolean;
+}
+export const USAGE_REQUEST_SHAPE_CAPS = {
+  argument_count: 64,
+  item_count: 10000,
+  payload_bytes: 16777216,
+} as const;
+const shapeKeys = [
+  "argument_count",
+  "item_count",
+  "payload_bytes",
+  "has_cursor",
+  "dry_run",
+] as const;
+const optionalKeys = ["client", "request_id", "failure_cause", "request_shape"] as const;
+const requestIdPattern =
+  /^(?:req_)?[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
+export function isUsageRequestId(value: unknown): value is string {
+  return typeof value === "string" && requestIdPattern.test(value);
+}
+function validShape(value: unknown): value is UsageRequestShape {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const s = value as Record<string, unknown>;
+  if (Object.keys(s).length !== shapeKeys.length || shapeKeys.some((k) => !Object.hasOwn(s, k)))
+    return false;
+  const counter = (k: keyof typeof USAGE_REQUEST_SHAPE_CAPS) =>
+    Number.isSafeInteger(s[k]) &&
+    (s[k] as number) >= 0 &&
+    (s[k] as number) <= USAGE_REQUEST_SHAPE_CAPS[k];
+  return (
+    counter("argument_count") &&
+    counter("item_count") &&
+    counter("payload_bytes") &&
+    typeof s["has_cursor"] === "boolean" &&
+    typeof s["dry_run"] === "boolean"
+  );
+}
+function validOptional(v: Record<string, unknown>): boolean {
+  return (
+    (!Object.hasOwn(v, "client") || USAGE_CLIENTS.includes(v["client"] as UsageClient)) &&
+    (!Object.hasOwn(v, "request_id") || isUsageRequestId(v["request_id"])) &&
+    (!Object.hasOwn(v, "failure_cause") ||
+      USAGE_FAILURE_CAUSES.includes(v["failure_cause"] as UsageFailureCause)) &&
+    (!Object.hasOwn(v, "request_shape") || validShape(v["request_shape"]))
+  );
 }
 const keys = [
   "schema_version",
@@ -65,8 +143,13 @@ export function parseUsageLogRecord(input: unknown): UsageLogRecord {
     throw new TypeError("usage_record_invalid");
   const v = input as Record<string, unknown>;
   if (
-    Object.keys(v).length !== keys.length ||
+    Object.keys(v).some(
+      (key) =>
+        !(keys as readonly string[]).includes(key) &&
+        !(optionalKeys as readonly string[]).includes(key),
+    ) ||
     keys.some((key) => !Object.hasOwn(v, key)) ||
+    !validOptional(v) ||
     v["schema_version"] !== 1 ||
     typeof v["record_id"] !== "string" ||
     !uuid.test(v["record_id"]) ||
@@ -123,5 +206,13 @@ export function parseUsageLogRecord(input: unknown): UsageLogRecord {
         (v["outcome"] !== "failed" && v["outcome"] !== "cancelled" && v["error_code"] !== null))
   )
     throw new TypeError("usage_record_invalid");
-  return Object.fromEntries(keys.map((key) => [key, v[key]])) as unknown as UsageLogRecord;
+  const out: Record<string, unknown> = Object.fromEntries(keys.map((key) => [key, v[key]]));
+  for (const key of optionalKeys) {
+    if (!Object.hasOwn(v, key)) continue;
+    out[key] =
+      key === "request_shape"
+        ? Object.fromEntries(shapeKeys.map((k) => [k, (v[key] as Record<string, unknown>)[k]]))
+        : v[key];
+  }
+  return out as unknown as UsageLogRecord;
 }

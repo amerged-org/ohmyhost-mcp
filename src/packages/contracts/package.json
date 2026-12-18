@@ -241,6 +241,11 @@
       "source": "./src/telemetry.ts",
       "types": "./dist/telemetry.d.ts",
       "import": "./dist/telemetry.js"
+    },
+    "./customer-policy": {
+      "source": "./src/customer-policy.ts",
+      "types": "./dist/customer-policy.d.ts",
+      "import": "./dist/customer-policy.js"
     }
   },
   "scripts": {
