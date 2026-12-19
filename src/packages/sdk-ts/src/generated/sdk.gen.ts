@@ -599,7 +599,13 @@ export type Options<
    * used to access values that aren't defined as part of the SDK function.
    */
   meta?: keyof ClientMeta extends never ? Record<string, unknown> : ClientMeta;
-};
+} & (
+    | { throwOnError: ThrowOnError }
+    | {
+        throwOnError?: undefined;
+        client?: { getConfig(): { throwOnError?: ThrowOnError & NoInfer<ThrowOnError> } };
+      }
+  );
 
 /**
  * Publish a finite job version
@@ -7575,7 +7581,7 @@ export const getPaidProjectDomain = <ThrowOnError extends boolean = true>(
 /**
  * Apply one Paid customer-owned hostname
  *
- * Requires Paid access (a Stripe period or a grant) or, for a Free workspace, a project that currently shows the powered-by flag, and no expired credit-exhaustion grace. Returns paid_plan_required otherwise, or insufficient_organization_credits after seven days with no available credits, without provider mutation. Top-ups lift a credit-exhaustion block but never start or extend Paid access. Without an active Prod deployment, apply declares the hostname as awaiting_deployment, enabling Cloudflare consent without provider resources, DNS changes or domain charges. DNS authorization and publishing the live site are separate customer decisions. Ask before starting a Prod deployment. Once Prod is healthy, replay the same hostname and idempotency key to activate it. A key already used for this connection returns idempotency_key_reused (409) when its request changed or its connection has since ended. The same member's fresh key for this hostname's live connection is answered with that connection as it stands and provisions nothing; only the original key activates an awaiting_deployment connection. A fresh key for another hostname, or for a connection another member configured, answers domain_already_configured (409); the project's one connection must be deleted first to replace it. A connection still being deleted answers domain_deleting (409) until its deletion finishes.
+ * Requires Paid access (a Stripe period or a grant) or, for a Free workspace, a project that currently shows the powered-by flag, and no expired credit-exhaustion grace. Returns paid_plan_required otherwise, or insufficient_organization_credits after seven days with no available credits, without provider mutation. Top-ups lift a credit-exhaustion block but never start or extend Paid access. If ownership is unproven, apply returns domain_ownership_required (409). Read the project's paid-domain status, publish the returned _omh-project TXT record and repeat the same apply to verify it. The status read alone never verifies DNS. Without an active Prod deployment, apply declares the hostname as awaiting_deployment, enabling Cloudflare consent without provider resources, DNS changes or domain charges. DNS authorization and publishing the live site are separate customer decisions. Ask before starting a Prod deployment. Once Prod is healthy, replay the same hostname and idempotency key to activate it. A key already used for this connection returns idempotency_key_reused (409) when its request changed or its connection has since ended. The same member's fresh key for this hostname's live connection is answered with that connection as it stands and provisions nothing; only the original key activates an awaiting_deployment connection. A fresh key for another hostname, or for a connection another member configured, answers domain_already_configured (409); the project's one connection must be deleted first to replace it. A connection still being deleted answers domain_deleting (409) until its deletion finishes.
  */
 export const applyPaidProjectDomain = <ThrowOnError extends boolean = true>(
   parameters: {
@@ -11499,7 +11505,7 @@ export const getCompanyAccessProvider = <ThrowOnError extends boolean = true>(
 /**
  * Configure workspace Company Login provider
  *
- * Owner-only. Configures or disables BYO Cloudflare Zero Trust Access for the workspace.
+ * Owner-only on Paid workspaces (enabling cloudflare_access returns 402 paid_plan_required on Free; mode none remains allowed for cleanup). Configures or disables BYO Cloudflare Zero Trust Access for the workspace.
  */
 export const putCompanyAccessProvider = <ThrowOnError extends boolean = true>(
   parameters: {
@@ -11602,7 +11608,7 @@ export const getCompanyAccessMatrix = <ThrowOnError extends boolean = true>(
 /**
  * Create workspace Company Login group
  *
- * Owner-only. Creates a workspace access group referenced by onboarding bundles and project grants.
+ * Owner-only on Paid workspaces. Creates a workspace access group referenced by onboarding bundles and project grants.
  */
 export const createCompanyAccessGroup = <ThrowOnError extends boolean = true>(
   parameters: {
@@ -11759,7 +11765,7 @@ export const removeCompanyAccessGroupMember = <ThrowOnError extends boolean = tr
 /**
  * Add member to Company Login group
  *
- * Owner-only. Enrolls an existing workspace member into an access group.
+ * Owner-only on Paid workspaces. Enrolls an existing workspace member into an access group.
  */
 export const addCompanyAccessGroupMember = <ThrowOnError extends boolean = true>(
   parameters: {
@@ -11811,7 +11817,7 @@ export const addCompanyAccessGroupMember = <ThrowOnError extends boolean = true>
 /**
  * Create or update workspace Company Login member
  *
- * Owner-only. Upserts an employee or service-token principal keyed by issuer and subject.
+ * Owner-only on Paid workspaces. Upserts an employee or service-token principal keyed by issuer and subject.
  */
 export const upsertCompanyAccessMember = <ThrowOnError extends boolean = true>(
   parameters: {
@@ -11916,7 +11922,7 @@ export const revokeCompanyAccessMember = <ThrowOnError extends boolean = true>(
 /**
  * Create workspace onboarding access bundle
  *
- * Owner-only. Creates a birthright bundle granting group or all-active members role access across apps.
+ * Owner-only on Paid workspaces. Creates a birthright bundle granting group or all-active members role access across apps.
  */
 export const createCompanyAccessBundle = <ThrowOnError extends boolean = true>(
   parameters: {
@@ -12071,7 +12077,7 @@ export const getProjectCompanyAccess = <ThrowOnError extends boolean = true>(
 /**
  * Set project environment Company Login policy
  *
- * Owner-only. Sets public or cloudflare_access enforcement, default-host anti-bypass, and public path exemptions.
+ * Owner-only on Paid workspaces (enabling cloudflare_access requires Paid; mode public remains allowed for cleanup). Sets public or cloudflare_access enforcement, default-host anti-bypass, and public path exemptions.
  */
 export const putProjectCompanyAccessPolicy = <ThrowOnError extends boolean = true>(
   parameters: {
@@ -12128,7 +12134,7 @@ export const putProjectCompanyAccessPolicy = <ThrowOnError extends boolean = tru
 /**
  * Grant group or member access to project environment
  *
- * Owner-only. Assigns viewer, editor, or admin access on a project environment to a group or member.
+ * Owner-only on Paid workspaces. Assigns viewer, editor, or admin access on a project environment to a group or member.
  */
 export const putProjectCompanyAccessGrant = <ThrowOnError extends boolean = true>(
   parameters: {
@@ -12237,7 +12243,7 @@ export const deleteProjectCompanyAccessGrant = <ThrowOnError extends boolean = t
 /**
  * Sync Cloudflare Zero Trust Access application and allowlist policy
  *
- * Owner-only. Creates or updates a Cloudflare Zero Trust self-hosted Access application for this project environment from allowed workspace members.
+ * Owner-only on Paid workspaces. Creates or updates a Cloudflare Zero Trust self-hosted Access application for this project environment from allowed workspace members.
  */
 export const syncProjectCompanyAccessCloudflare = <ThrowOnError extends boolean = true>(
   parameters: {
@@ -12392,7 +12398,7 @@ export const listCompanyAccessWebhooks = <ThrowOnError extends boolean = true>(
 /**
  * Register workspace member onboarding webhook
  *
- * Owner-only. Registers a public HTTPS endpoint for signed workspace.member.provisioned and workspace.member.deprovisioned webhooks.
+ * Owner-only on Paid workspaces. Registers a public HTTPS endpoint for signed workspace.member.provisioned and workspace.member.deprovisioned webhooks.
  */
 export const createCompanyAccessWebhook = <ThrowOnError extends boolean = true>(
   parameters: {
@@ -12545,7 +12551,7 @@ export const listCompanyAccessOnboardingDeliveries = <ThrowOnError extends boole
 /**
  * Get workspace portal session and counts
  *
- * Returns caller portal metadata, workspace Company Login provider state, and summary counts.
+ * Paid workspace required. Returns caller portal metadata, workspace Company Login provider state, and summary counts.
  */
 export const getOrganizationPortalSession = <ThrowOnError extends boolean = true>(
   parameters: {
@@ -12593,7 +12599,7 @@ export const getOrganizationPortalSession = <ThrowOnError extends boolean = true
 /**
  * List workspace portal apps and effective member roles
  *
- * Lists all active workspace apps and resolves effective access and roles for an optional member_id or email.
+ * Paid workspace required. Lists all active workspace apps and resolves effective access and roles for an optional member_id or email.
  */
 export const listOrganizationPortalApps = <ThrowOnError extends boolean = true>(
   parameters: {
@@ -12645,7 +12651,7 @@ export const listOrganizationPortalApps = <ThrowOnError extends boolean = true>(
 /**
  * List the 25 verified OSS SaaS replacement templates
  *
- * Returns the golden-path catalog of 25 live-verified OSS SaaS templates with roles, public_paths, and ohmyhost.yaml snippets.
+ * Paid workspace required. Returns the golden-path catalog of 25 live-verified OSS SaaS templates with roles, public_paths, and ohmyhost.yaml snippets.
  */
 export const listOrganizationPortalTemplates = <ThrowOnError extends boolean = true>(
   parameters: {
@@ -12751,7 +12757,7 @@ export const listProjectDatabaseGrants = <ThrowOnError extends boolean = true>(
 /**
  * Create scoped PostgreSQL database data grant
  *
- * Creates a least-privilege PostgreSQL grant role and policy with schema_only, read_filtered SECURITY BARRIER views, append_only, write_scoped RPC, or schema_owner tiers.
+ * Available on Free and Paid workspaces. Creates a least-privilege PostgreSQL grant role and policy with schema_only, read_filtered SECURITY BARRIER views, append_only, write_scoped RPC, or schema_owner tiers.
  */
 export const createProjectDatabaseGrant = <ThrowOnError extends boolean = true>(
   parameters: {

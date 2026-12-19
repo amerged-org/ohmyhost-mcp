@@ -371,6 +371,18 @@ export function admitScopedGrantMigrations(
   const forbiddenKeywords = new Set([
     "definer",
     "select",
+    "as",
+    "values",
+    "with",
+    "into",
+    "from",
+    "using",
+    "returning",
+    "copy",
+    "execute",
+    "prepare",
+    "do",
+    "call",
     "like",
     "inherits",
     "inherit",
@@ -503,6 +515,25 @@ export function admitScopedGrantMigrations(
             throw new DatabaseMigrationAdmissionError(
               "unsupported",
               "CREATE TABLE in scoped grant migrations must declare column definitions directly in (...)",
+            );
+          }
+          let depth = 0;
+          let closeIdx = -1;
+          for (let i = targetIdx + 3; i < t.length; i += 1) {
+            const sym = t[i];
+            if (sym?.kind === "symbol" && sym.value === "(") depth += 1;
+            else if (sym?.kind === "symbol" && sym.value === ")") {
+              depth -= 1;
+              if (depth === 0) {
+                closeIdx = i;
+                break;
+              }
+            }
+          }
+          if (closeIdx !== t.length - 1) {
+            throw new DatabaseMigrationAdmissionError(
+              "unsupported",
+              "CREATE TABLE in scoped grant migrations cannot include trailing clauses such as AS TABLE or INHERITS",
             );
           }
         } else if ((second === "unique" && t[2]?.value === "index") || second === "index") {

@@ -4,6 +4,24 @@ export function isSaasCnameTarget(value: unknown): value is SaasCnameTarget {
   return value === "customers.omh.st" || value === "customers.ohmyho.st";
 }
 
+/** A reserved hostname may need its own TXT proof before it can have any routing or TLS records. */
+export function validAwaitingDeploymentRecords(
+  hostname: string,
+  records: readonly Record<string, unknown>[],
+): boolean {
+  if (records.length === 0) return true;
+  const [proof] = records;
+  return (
+    records.length === 1 &&
+    proof?.["type"] === "TXT" &&
+    proof["purpose"] === "ownership" &&
+    proof["name"] === `_omh-project.${hostname}` &&
+    proof["name"].length <= 253 &&
+    typeof proof["content"] === "string" &&
+    /^omh-domain-v1=[A-Za-z0-9_-]{43}$/u.test(proof["content"])
+  );
+}
+
 export {
   classifyPlatformGatewayHostname,
   createPinnedStorageGatewayOrigin,

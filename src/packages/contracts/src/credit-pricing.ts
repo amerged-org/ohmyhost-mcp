@@ -1,3 +1,11 @@
+/** Credits granted by one checkout. Only packs above the first ten earn the higher rate. */
+export function topupCreditsCount(packs: number): number {
+  if (!Number.isSafeInteger(packs) || packs < 1 || packs > 100) {
+    throw new TypeError("Top-up packs must be an integer from 1 to 100");
+  }
+  return Math.min(packs, 10) * 1_000 + Math.max(0, packs - 10) * 1_250;
+}
+
 export interface OrganizationCreditUsage {
   organization_id: string;
   as_of: string;

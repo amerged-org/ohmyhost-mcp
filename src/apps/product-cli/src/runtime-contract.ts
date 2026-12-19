@@ -38,6 +38,7 @@ import {
   isCloudflareDnsConfirmationUrl,
   isCloudflareProviderAuthorizationUrl,
   isSaasCnameTarget,
+  validAwaitingDeploymentRecords,
   type SaasCnameTarget,
 } from "@ohmyhost/contracts/platform-origins";
 import {
@@ -254,7 +255,7 @@ export const parsePaidDomain = (value: unknown): PublicPaidDomain => {
         input["custom_hostname_status"] !== null ||
         input["ssl_status"] !== null ||
         input["url"] !== null ||
-        records.length !== 0))
+        !validAwaitingDeploymentRecords(hostname, records)))
   ) {
     throw new ResponseContractError();
   }

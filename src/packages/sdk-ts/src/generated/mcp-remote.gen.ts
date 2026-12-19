@@ -94,9 +94,9 @@ import {
   writeProjectDatabase,
 } from "./sdk.gen.js";
 export const remoteMcpContractSha256 =
-  "1e14a6cb70949544bb89bd06eeeb953e2b41291b3d94fab9733aeec5835dd3ec";
+  "386922271a05fb2102ace02fef0bf5684af8dbcb998d6581dd5df2f14a9bca1a";
 export const remoteMcpContractVersion = "0.0.0";
-export const remoteMcpReleaseVersion = "0.1.118";
+export const remoteMcpReleaseVersion = "0.1.119";
 export interface RemoteMcpOperation {
   operationId: string;
   method: string;
@@ -17442,7 +17442,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     path: "/v1/projects/{project_id}/paid-domain",
     summary: "Apply one Paid customer-owned hostname",
     description:
-      "Requires Paid access (a Stripe period or a grant) or, for a Free workspace, a project that currently shows the powered-by flag, and no expired credit-exhaustion grace. Returns paid_plan_required otherwise, or insufficient_organization_credits after seven days with no available credits, without provider mutation. Top-ups lift a credit-exhaustion block but never start or extend Paid access. Without an active Prod deployment, apply declares the hostname as awaiting_deployment, enabling Cloudflare consent without provider resources, DNS changes or domain charges. DNS authorization and publishing the live site are separate customer decisions. Ask before starting a Prod deployment. Once Prod is healthy, replay the same hostname and idempotency key to activate it. A key already used for this connection returns idempotency_key_reused (409) when its request changed or its connection has since ended. The same member's fresh key for this hostname's live connection is answered with that connection as it stands and provisions nothing; only the original key activates an awaiting_deployment connection. A fresh key for another hostname, or for a connection another member configured, answers domain_already_configured (409); the project's one connection must be deleted first to replace it. A connection still being deleted answers domain_deleting (409) until its deletion finishes.",
+      "Requires Paid access (a Stripe period or a grant) or, for a Free workspace, a project that currently shows the powered-by flag, and no expired credit-exhaustion grace. Returns paid_plan_required otherwise, or insufficient_organization_credits after seven days with no available credits, without provider mutation. Top-ups lift a credit-exhaustion block but never start or extend Paid access. If ownership is unproven, apply returns domain_ownership_required (409). Read the project's paid-domain status, publish the returned _omh-project TXT record and repeat the same apply to verify it. The status read alone never verifies DNS. Without an active Prod deployment, apply declares the hostname as awaiting_deployment, enabling Cloudflare consent without provider resources, DNS changes or domain charges. DNS authorization and publishing the live site are separate customer decisions. Ask before starting a Prod deployment. Once Prod is healthy, replay the same hostname and idempotency key to activate it. A key already used for this connection returns idempotency_key_reused (409) when its request changed or its connection has since ended. The same member's fresh key for this hostname's live connection is answered with that connection as it stands and provisions nothing; only the original key activates an awaiting_deployment connection. A fresh key for another hostname, or for a connection another member configured, answers domain_already_configured (409); the project's one connection must be deleted first to replace it. A connection still being deleted answers domain_deleting (409) until its deletion finishes.",
     disposition: "named",
     toolNames: ["domain_paid_apply"],
     requestBody: {
@@ -17491,7 +17491,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     outputSchema: {
       type: "object",
       description:
-        "awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. validation_records holds only the _omh-project TXT ownership record while the hostname is not yet proven, and is empty once it is proven. Publish that record, authorize Cloudflare, deploy to Prod, then repeat the same apply.",
+        "awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. validation_records holds only the _omh-project TXT ownership record while the hostname is not yet proven, and is empty once it is proven. Publish that record and repeat the same apply to verify ownership. Cloudflare DNS authorization is optional. Ask before deploying to Prod, then repeat the original apply to activate the hostname.",
       additionalProperties: false,
       required: [
         "status",
@@ -17591,7 +17591,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     outputSchema: {
       type: "object",
       description:
-        "awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. validation_records holds only the _omh-project TXT ownership record while the hostname is not yet proven, and is empty once it is proven. Publish that record, authorize Cloudflare, deploy to Prod, then repeat the same apply.",
+        "awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. validation_records holds only the _omh-project TXT ownership record while the hostname is not yet proven, and is empty once it is proven. Publish that record and repeat the same apply to verify ownership. Cloudflare DNS authorization is optional. Ask before deploying to Prod, then repeat the original apply to activate the hostname.",
       additionalProperties: false,
       required: [
         "status",
@@ -17733,7 +17733,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     outputSchema: {
       type: "object",
       description:
-        "awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. validation_records holds only the _omh-project TXT ownership record while the hostname is not yet proven, and is empty once it is proven. Publish that record, authorize Cloudflare, deploy to Prod, then repeat the same apply.",
+        "awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. validation_records holds only the _omh-project TXT ownership record while the hostname is not yet proven, and is empty once it is proven. Publish that record and repeat the same apply to verify ownership. Cloudflare DNS authorization is optional. Ask before deploying to Prod, then repeat the original apply to activate the hostname.",
       additionalProperties: false,
       required: [
         "status",
@@ -28478,7 +28478,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     path: "/v1/organizations/{organization_id}/company-access/provider",
     summary: "Configure workspace Company Login provider",
     description:
-      "Owner-only. Configures or disables BYO Cloudflare Zero Trust Access for the workspace.",
+      "Owner-only on Paid workspaces (enabling cloudflare_access returns 402 paid_plan_required on Free; mode none remains allowed for cleanup). Configures or disables BYO Cloudflare Zero Trust Access for the workspace.",
     disposition: "named",
     toolNames: ["company_access_provider_set"],
     requestBody: {
@@ -28760,7 +28760,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     path: "/v1/organizations/{organization_id}/company-access/groups",
     summary: "Create workspace Company Login group",
     description:
-      "Owner-only. Creates a workspace access group referenced by onboarding bundles and project grants.",
+      "Owner-only on Paid workspaces. Creates a workspace access group referenced by onboarding bundles and project grants.",
     disposition: "named",
     toolNames: ["company_access_group_create"],
     requestBody: {
@@ -28914,7 +28914,8 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     method: "PUT",
     path: "/v1/organizations/{organization_id}/company-access/groups/{group_id}/members/{member_id}",
     summary: "Add member to Company Login group",
-    description: "Owner-only. Enrolls an existing workspace member into an access group.",
+    description:
+      "Owner-only on Paid workspaces. Enrolls an existing workspace member into an access group.",
     disposition: "named",
     toolNames: ["company_access_group_member_add"],
     parameters: [
@@ -29059,7 +29060,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     path: "/v1/organizations/{organization_id}/company-access/members",
     summary: "Create or update workspace Company Login member",
     description:
-      "Owner-only. Upserts an employee or service-token principal keyed by issuer and subject.",
+      "Owner-only on Paid workspaces. Upserts an employee or service-token principal keyed by issuer and subject.",
     disposition: "named",
     toolNames: ["company_access_member_upsert"],
     requestBody: {
@@ -29237,7 +29238,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     path: "/v1/organizations/{organization_id}/company-access/bundles",
     summary: "Create workspace onboarding access bundle",
     description:
-      "Owner-only. Creates a birthright bundle granting group or all-active members role access across apps.",
+      "Owner-only on Paid workspaces. Creates a birthright bundle granting group or all-active members role access across apps.",
     disposition: "named",
     toolNames: ["company_access_bundle_create"],
     requestBody: {
@@ -29525,7 +29526,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     path: "/v1/projects/{project_id}/environments/{environment}/company-access/policy",
     summary: "Set project environment Company Login policy",
     description:
-      "Owner-only. Sets public or cloudflare_access enforcement, default-host anti-bypass, and public path exemptions.",
+      "Owner-only on Paid workspaces (enabling cloudflare_access requires Paid; mode public remains allowed for cleanup). Sets public or cloudflare_access enforcement, default-host anti-bypass, and public path exemptions.",
     disposition: "named",
     toolNames: ["project_company_access_policy_set"],
     requestBody: {
@@ -29654,7 +29655,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     path: "/v1/projects/{project_id}/environments/{environment}/company-access/grants",
     summary: "Grant group or member access to project environment",
     description:
-      "Owner-only. Assigns viewer, editor, or admin access on a project environment to a group or member.",
+      "Owner-only on Paid workspaces. Assigns viewer, editor, or admin access on a project environment to a group or member.",
     disposition: "named",
     toolNames: ["project_company_access_grant_set"],
     requestBody: {
@@ -29824,7 +29825,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     path: "/v1/projects/{project_id}/environments/{environment}/company-access/sync-cloudflare",
     summary: "Sync Cloudflare Zero Trust Access application and allowlist policy",
     description:
-      "Owner-only. Creates or updates a Cloudflare Zero Trust self-hosted Access application for this project environment from allowed workspace members.",
+      "Owner-only on Paid workspaces. Creates or updates a Cloudflare Zero Trust self-hosted Access application for this project environment from allowed workspace members.",
     disposition: "excluded",
     toolNames: [],
     reason:
@@ -30071,7 +30072,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     path: "/v1/organizations/{organization_id}/company-access/webhooks",
     summary: "Register workspace member onboarding webhook",
     description:
-      "Owner-only. Registers a public HTTPS endpoint for signed workspace.member.provisioned and workspace.member.deprovisioned webhooks.",
+      "Owner-only on Paid workspaces. Registers a public HTTPS endpoint for signed workspace.member.provisioned and workspace.member.deprovisioned webhooks.",
     disposition: "excluded",
     toolNames: [],
     reason: "Returns an HMAC webhook signing secret once on creation; manage via REST or CLI.",
@@ -30308,7 +30309,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     path: "/v1/organizations/{organization_id}/portal/session",
     summary: "Get workspace portal session and counts",
     description:
-      "Returns caller portal metadata, workspace Company Login provider state, and summary counts.",
+      "Paid workspace required. Returns caller portal metadata, workspace Company Login provider state, and summary counts.",
     disposition: "named",
     toolNames: ["workspace_portal_session_get"],
     parameters: [
@@ -30382,7 +30383,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     path: "/v1/organizations/{organization_id}/portal/apps",
     summary: "List workspace portal apps and effective member roles",
     description:
-      "Lists all active workspace apps and resolves effective access and roles for an optional member_id or email.",
+      "Paid workspace required. Lists all active workspace apps and resolves effective access and roles for an optional member_id or email.",
     disposition: "named",
     toolNames: ["workspace_portal_apps_list"],
     parameters: [
@@ -30493,7 +30494,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     path: "/v1/organizations/{organization_id}/portal/templates",
     summary: "List the 25 verified OSS SaaS replacement templates",
     description:
-      "Returns the golden-path catalog of 25 live-verified OSS SaaS templates with roles, public_paths, and ohmyhost.yaml snippets.",
+      "Paid workspace required. Returns the golden-path catalog of 25 live-verified OSS SaaS templates with roles, public_paths, and ohmyhost.yaml snippets.",
     disposition: "named",
     toolNames: ["workspace_portal_templates_list"],
     parameters: [
@@ -30772,7 +30773,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     path: "/v1/projects/{project_id}/environments/{environment}/database/grants",
     summary: "Create scoped PostgreSQL database data grant",
     description:
-      "Creates a least-privilege PostgreSQL grant role and policy with schema_only, read_filtered SECURITY BARRIER views, append_only, write_scoped RPC, or schema_owner tiers.",
+      "Available on Free and Paid workspaces. Creates a least-privilege PostgreSQL grant role and policy with schema_only, read_filtered SECURITY BARRIER views, append_only, write_scoped RPC, or schema_owner tiers.",
     disposition: "named",
     toolNames: ["database_grant_create"],
     requestBody: {
@@ -36401,7 +36402,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
     name: "domain_paid_apply",
     title: "Apply one Paid customer-owned hostname",
     description:
-      "Declare or activate the explicitly requested customer hostname. Requires Paid access, or a Free workspace whose project shows the powered-by flag (only with the owner's consent), and `confirm: true`. Without an active Prod deployment, returns awaiting_deployment and reserves the hostname without provider resources, DNS changes or domain charges. Offer optional Cloudflare DNS authorization. DNS authorization and publishing the live site are separate customer decisions. Ask the customer before deploying to Prod. Once Prod is healthy, replay the original hostname/key to activate. Reconcile DNS through an authorized grant or give the customer the exact manual records. Preserve the original hostname/key after uncertainty; no arbitrary DNS or provider credentials are accepted.",
+      "Declare or activate the explicitly requested customer hostname. Requires Paid access, or a Free workspace whose project shows the powered-by flag with the owner's consent, and `confirm: true`. On domain_ownership_required, read the domain status, ask the customer to publish the exact ownership TXT record and repeat this apply with the original hostname and idempotency key to verify it. Without an active Prod deployment, the verified hostname stays reserved as awaiting_deployment without provider resources, routing changes or domain charges. Offer optional Cloudflare DNS authorization. Ask separately before deploying to Prod. Once Prod is healthy, replay the original hostname and key to activate. Reconcile DNS through an authorized grant or give the customer the exact manual records. Keep the same key after uncertainty. Never request provider credentials.",
     annotations: {
       readOnlyHint: false,
       destructiveHint: true,
@@ -36438,7 +36439,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
     outputSchema: {
       type: "object",
       description:
-        "awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. validation_records holds only the _omh-project TXT ownership record while the hostname is not yet proven, and is empty once it is proven. Publish that record, authorize Cloudflare, deploy to Prod, then repeat the same apply.",
+        "awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. validation_records holds only the _omh-project TXT ownership record while the hostname is not yet proven, and is empty once it is proven. Publish that record and repeat the same apply to verify ownership. Cloudflare DNS authorization is optional. Ask before deploying to Prod, then repeat the original apply to activate the hostname.",
       additionalProperties: false,
       required: [
         "status",
@@ -36503,7 +36504,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
     name: "domain_paid_status",
     title: "Read the Paid customer-owned hostname",
     description:
-      "Read DNS, TLS and effective access for the Paid domain, including the reason for any suspension. Status stays readable without Paid access. TLS readiness describes the hostname's certificate rather than the application's health.",
+      "Read DNS, TLS and effective access for the Paid domain, including the reason for any suspension. For domain_ownership_required, show the _omh-project TXT record in validation_records even when awaiting_deployment. After publication, repeat the domain apply with the original hostname and idempotency key to verify ownership. This read never verifies ownership. Status stays readable without Paid access. TLS readiness describes the hostname's certificate rather than the application's health.",
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,
@@ -36526,7 +36527,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
     outputSchema: {
       type: "object",
       description:
-        "awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. validation_records holds only the _omh-project TXT ownership record while the hostname is not yet proven, and is empty once it is proven. Publish that record, authorize Cloudflare, deploy to Prod, then repeat the same apply.",
+        "awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. validation_records holds only the _omh-project TXT ownership record while the hostname is not yet proven, and is empty once it is proven. Publish that record and repeat the same apply to verify ownership. Cloudflare DNS authorization is optional. Ask before deploying to Prod, then repeat the original apply to activate the hostname.",
       additionalProperties: false,
       required: [
         "status",
@@ -36628,7 +36629,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
     outputSchema: {
       type: "object",
       description:
-        "awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. validation_records holds only the _omh-project TXT ownership record while the hostname is not yet proven, and is empty once it is proven. Publish that record, authorize Cloudflare, deploy to Prod, then repeat the same apply.",
+        "awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. validation_records holds only the _omh-project TXT ownership record while the hostname is not yet proven, and is empty once it is proven. Publish that record and repeat the same apply to verify ownership. Cloudflare DNS authorization is optional. Ask before deploying to Prod, then repeat the original apply to activate the hostname.",
       additionalProperties: false,
       required: [
         "status",

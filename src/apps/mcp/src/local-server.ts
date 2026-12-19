@@ -1259,7 +1259,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
     server,
     dependencies,
     "domain_paid_apply",
-    "Declare or activate the explicitly requested customer hostname. Requires Paid access, or a Free workspace whose project shows the powered-by flag (only with the owner's consent). Requires `confirm: true`. Without an active Prod deployment, returns awaiting_deployment and reserves the hostname without provider resources, DNS changes or domain charges. Offer optional Cloudflare DNS authorization. DNS authorization and publishing the live site are separate customer decisions. Ask the customer before deploying to Prod. Once Prod is healthy, replay the original hostname/key to activate. Reconcile DNS through an authorized grant or give the customer the exact manual records. Preserve the original hostname/key after uncertainty; no arbitrary DNS or provider credentials are accepted.",
+    "Declare or activate the explicitly requested customer hostname. Requires Paid access, or a Free workspace whose project shows the powered-by flag with the owner's consent, and `confirm: true`. On domain_ownership_required, read the domain status, ask the customer to publish the exact ownership TXT record and repeat this apply with the original hostname and idempotency key to verify it. Without an active Prod deployment, the verified hostname stays reserved as awaiting_deployment without provider resources, routing changes or domain charges. Offer optional Cloudflare DNS authorization. Ask separately before deploying to Prod. Once Prod is healthy, replay the original hostname and key to activate. Reconcile DNS through an authorized grant or give the customer the exact manual records. Keep the same key after uncertainty. Never request provider credentials.",
     z.object({
       project_id: identifier,
       hostname: domainName,
@@ -1278,7 +1278,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
     server,
     dependencies,
     "domain_paid_status",
-    "Read DNS, TLS and effective access for the Paid domain, including the reason for any suspension. Status stays readable without Paid access. TLS readiness describes the hostname's certificate rather than the application's health.",
+    "Read DNS, TLS and effective access for the Paid domain, including the reason for any suspension. For domain_ownership_required, show the _omh-project TXT record in validation_records even when awaiting_deployment. After publication, repeat the domain apply with the original hostname and idempotency key to verify ownership. This read never verifies ownership. Status stays readable without Paid access. TLS readiness describes the hostname's certificate rather than the application's health.",
     z.object({ project_id: identifier }),
     (client, input) => client.getPaidDomain(input.project_id),
   );

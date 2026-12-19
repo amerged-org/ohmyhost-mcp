@@ -942,7 +942,7 @@ export type PaidDomainPlan = {
 };
 
 /**
- * awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. validation_records holds only the _omh-project TXT ownership record while the hostname is not yet proven, and is empty once it is proven. Publish that record, authorize Cloudflare, deploy to Prod, then repeat the same apply.
+ * awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. validation_records holds only the _omh-project TXT ownership record while the hostname is not yet proven, and is empty once it is proven. Publish that record and repeat the same apply to verify ownership. Cloudflare DNS authorization is optional. Ask before deploying to Prod, then repeat the original apply to activate the hostname.
  */
 export type PaidDomain = {
   status:
@@ -17492,6 +17492,10 @@ export type PutCompanyAccessProviderErrors = {
   /**
    * The request failed.
    */
+  402: ProblemDetails;
+  /**
+   * The request failed.
+   */
   403: ProblemDetails;
   /**
    * The resource does not exist or is not visible to the authenticated principal.
@@ -17609,6 +17613,10 @@ export type CreateCompanyAccessGroupErrors = {
    * The request failed.
    */
   401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  402: ProblemDetails;
   /**
    * The request failed.
    */
@@ -17814,6 +17822,10 @@ export type AddCompanyAccessGroupMemberErrors = {
   /**
    * The request failed.
    */
+  402: ProblemDetails;
+  /**
+   * The request failed.
+   */
   403: ProblemDetails;
   /**
    * The resource does not exist or is not visible to the authenticated principal.
@@ -17869,6 +17881,10 @@ export type UpsertCompanyAccessMemberErrors = {
    * The request failed.
    */
   401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  402: ProblemDetails;
   /**
    * The request failed.
    */
@@ -17993,6 +18009,10 @@ export type CreateCompanyAccessBundleErrors = {
    * The request failed.
    */
   401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  402: ProblemDetails;
   /**
    * The request failed.
    */
@@ -18186,6 +18206,10 @@ export type PutProjectCompanyAccessPolicyErrors = {
   /**
    * The request failed.
    */
+  402: ProblemDetails;
+  /**
+   * The request failed.
+   */
   403: ProblemDetails;
   /**
    * The resource does not exist or is not visible to the authenticated principal.
@@ -18249,6 +18273,10 @@ export type PutProjectCompanyAccessGrantErrors = {
    * The request failed.
    */
   401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  402: ProblemDetails;
   /**
    * The request failed.
    */
@@ -18381,6 +18409,10 @@ export type SyncProjectCompanyAccessCloudflareErrors = {
    * The request failed.
    */
   401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  402: ProblemDetails;
   /**
    * The request failed.
    */
@@ -18566,6 +18598,10 @@ export type CreateCompanyAccessWebhookErrors = {
   /**
    * The request failed.
    */
+  402: ProblemDetails;
+  /**
+   * The request failed.
+   */
   403: ProblemDetails;
   /**
    * The resource does not exist or is not visible to the authenticated principal.
@@ -18748,6 +18784,10 @@ export type GetOrganizationPortalSessionErrors = {
   /**
    * The request failed.
    */
+  402: ProblemDetails;
+  /**
+   * The request failed.
+   */
   403: ProblemDetails;
   /**
    * The resource does not exist or is not visible to the authenticated principal.
@@ -18806,6 +18846,10 @@ export type ListOrganizationPortalAppsErrors = {
    * The request failed.
    */
   401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  402: ProblemDetails;
   /**
    * The request failed.
    */
@@ -18872,6 +18916,10 @@ export type ListOrganizationPortalTemplatesErrors = {
    * The request failed.
    */
   401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  402: ProblemDetails;
   /**
    * The request failed.
    */

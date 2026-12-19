@@ -1,3 +1,4 @@
+import { topupCreditsCount } from "./credit-pricing.js";
 import {
   frameworkConversionDetail,
   hasConfigurationFields,
@@ -317,21 +318,21 @@ export const CHAT_MAIN_PATH_INSTRUCTIONS =
   "Preview, Dev site and live site are different: the preview is a private live preview for every plan; the Dev site (Paid only) and the live site are deployments. " +
   "When ready_to_show is true, give the user the preview link and ask whether they would like to see it. Publish with deployment_plan and deployment_create when the user asks to publish, deploy or go live. " +
   "A preview link works for at most 24 hours; if a result carries failure, follow its next_step instead of waiting. " +
-  "The preview shows the app but does not save data: saving works once the app is published (the Dev site on Paid, the live site on Free), after database_migrate has created its tables; never tell the user that the preview saves data. " +
+  "Preview writes can change the selected database. Warn when Dev shares Prod data. Neither ready_to_show nor data.state ready verifies saving. Only claim persistence after an authorized write and readback after reopening. " +
   "If data.state is needs_database or migrations_pending, ask the user where to apply the database changes (data.options) and call database_migrate only with their answer; data never delays the preview link, and not_required and ready need nothing. " +
   "Results may carry next_step for you and say_to_user for the user. Say it in the user's language. Share IDs, commits, states and codes only on request. " +
   "Public source for platform behavior and managed PostgreSQL (PGCF): https://github.com/amerged-org/ohmyhost and https://github.com/amerged-org/cloudflare-postgres. ";
 
 export const PREVIEW_OPEN_DESCRIPTION =
-  "Open or wake the private live preview for a saved project and environment, waiting briefly when managed starter files are still being prepared. Omitting environment selects dev when present on a Paid workspace and prod otherwise (Free projects have prod only). Returns the private link, state, saved and applied versions, expiry, failure details, database readiness, ready_to_show, and retry_after_seconds when source preparation is still pending. Links last at most 24 hours. Preview does not persist application data.";
+  "Open or wake the private live preview for a saved project and environment, waiting briefly when managed starter files are still being prepared. Omitting environment selects dev when present on a Paid workspace and prod otherwise (Free projects have prod only). Returns the private link, state, saved and applied versions, expiry, failure details, database readiness, ready_to_show, and retry_after_seconds when source preparation is still pending. Links last at most 24 hours. Writes can affect the selected database, including shared Prod data. Verify saving separately.";
 export const PREVIEW_GET_DESCRIPTION =
-  "Read the private live preview for a saved project and environment, returning HTTP 409 preview_not_open if no preview is open yet. Omitting environment selects dev when present on a Paid workspace and prod otherwise (Free projects have prod only). When open, returns its private link, state, saved and applied versions, expiry, failure details, database readiness and ready_to_show. Links last at most 24 hours. Database readiness is reported independently of ready_to_show. Preview does not persist application data.";
+  "Read the private live preview for a saved project and environment, returning HTTP 409 preview_not_open if no preview is open yet. Omitting environment selects dev when present on a Paid workspace and prod otherwise (Free projects have prod only). When open, returns its private link, state, saved and applied versions, expiry, failure details, database readiness and ready_to_show. Links last at most 24 hours. Database readiness is reported independently of ready_to_show. Writes can affect the selected database, including shared Prod data. Verify saving separately.";
 
 /** The question the user answers before database files are applied; the platform never chooses where. */
 function previewDataGuidance(view: ChatResult): ChatGuidance | null {
   const data = view["data"];
   if (typeof data !== "object" || data === null) return null;
-  const { state, options, shares_data_with, pending_files } = data as Record<string, unknown>;
+  const { state, options, pending_files } = data as Record<string, unknown>;
   if (state !== "needs_database" && state !== "migrations_pending") return null;
   // A newer saved version is still being applied: the database facts are those of the version it replaces.
   const applied = view["applied_source"],
@@ -346,7 +347,7 @@ function previewDataGuidance(view: ChatResult): ChatGuidance | null {
   )
     return null;
   const onlyProd = Array.isArray(options) && options.length === 1;
-  const shared = shares_data_with === "prod";
+
   const first = Array.isArray(pending_files) ? pending_files.slice(0, 3).join(", ") : "";
   const what =
     state === "needs_database" ? "Your app stores data." : "I saved new database changes.";
@@ -354,7 +355,7 @@ function previewDataGuidance(view: ChatResult): ChatGuidance | null {
     ? state === "needs_database"
       ? `${what} I can create its tables in your live database, which is the one your published site will use. Shall I do that?`
       : `${what} I can apply them to your live database, which is the one your published site uses. Shall I do that?`
-    : `${what} I can ${state === "needs_database" ? "create its tables" : "apply them"} in your Dev database, or in Dev and Prod. Which do you want?${shared ? " Dev and Prod are one database here, so either choice changes both." : ""}`;
+    : `${what} I can ${state === "needs_database" ? "create its tables" : "apply them"} in your Dev database, or in Dev and Prod. Which do you want?`;
   const source = view["source"];
   const commit =
     typeof source === "object" && source !== null
@@ -390,11 +391,23 @@ export function previewGuidance(view: ChatResult): ChatGuidance | null {
       typeof data === "object" && data !== null ? (data as Record<string, unknown>)["state"] : null;
     if (state !== "needs_database" && state !== "migrations_pending" && state !== "ready")
       return ready;
-    // The preview shows the app, never its data: the link is given first, and the database question follows it.
+    const database = data as Record<string, unknown>;
+    const target =
+      database["shares_data_with"] === "prod"
+        ? "Dev and Prod share this database. Changes can affect the live site."
+        : database["environment"] === "prod"
+          ? "This preview targets the live Prod database."
+          : database["environment"] === "dev"
+            ? "This preview targets the Dev database."
+            : "Check the preview’s database target before making changes.";
     const question = previewDataGuidance(view);
+    const verification =
+      state === "ready"
+        ? "The database schema is ready. Saving has not been verified."
+        : "Database setup is incomplete.";
     return {
-      next_step: `${ready.next_step} The preview shows the app but does not save data: saving works once the app is published (the Dev site on Paid, the live site on Free), after database_migrate has created its tables. Never say that the preview saves data.${question === null ? "" : ` ${question.next_step}`}`,
-      say_to_user: `${ready.say_to_user} The preview shows your app; saving data works once it is published.${question?.say_to_user === undefined ? "" : ` ${question.say_to_user}`}`,
+      next_step: `${ready.next_step} ${target} ${verification} ${question?.next_step ?? "Before claiming that data persists, save an authorized test record and read it back in a fresh session."}`,
+      say_to_user: `${ready.say_to_user} ${target} ${verification}${question?.say_to_user === undefined ? "" : ` ${question.say_to_user}`}`,
     };
   }
   const failure = view["failure"];
@@ -629,10 +642,7 @@ export function withChatGuidance(
       return {
         ...result,
         ...billingLinks(options.billingOrigin, orgId),
-        next_step:
-          tool === "organization_account_get"
-            ? "Share billing_plans.paid ($10/month Paid plan) or billing_plans.topup ($10 per 1,000-credit pack, available on Free and Paid; adjust packs=1..100) so the user can open billing and jump straight to Stripe Checkout."
-            : "Share billing_plans.topup ($10 per 1,000-credit pack, available on Free and Paid; adjust packs=1..100) or billing_plans.paid ($10/month Paid plan) so the user can open billing and jump straight to Stripe Checkout.",
+        next_step: `Share billing_plans.paid for the $10/month Paid plan or billing_plans.topup for a one-time purchase on Free or Paid. Choose 1–100 packs at $10 each before tax. In one checkout the first 10 packs grant 1,000 credits each and additional packs grant 1,250 each. 10 packs give ${topupCreditsCount(10).toLocaleString("en-US")} credits, 11 give ${topupCreditsCount(11).toLocaleString("en-US")} and 20 give ${topupCreditsCount(20).toLocaleString("en-US")}. Set packs to the requested count in the billing link.`,
       };
     }
     case "preview_get":

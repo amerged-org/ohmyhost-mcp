@@ -1082,7 +1082,7 @@ export const PROBLEM_POLICY = {
   domain_ownership_required: {
     side: "not_set_up",
     next_step:
-      "Use domain_paid_plan to read the ownership proof and ask the user to add the required DNS record. Retry domain_paid_apply after DNS verification.",
+      "Read domain_paid_status and ask the user to add the exact _omh-project TXT record in validation_records. Once published, repeat domain_paid_apply with the same hostname and idempotency key to verify ownership.",
     status: 409,
     retryable: false,
     action:

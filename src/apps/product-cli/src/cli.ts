@@ -1520,7 +1520,7 @@ export class ProductCli {
       if (command.kind === "database-migrate") {
         const api = await this.authenticatedApi(command.credentialStore, signal);
         let operation = parseOperation(await api.migrateDatabase(command));
-        if (command.wait) operation = await this.waitForOperation(api, operation, signal);
+        if (command.wait) operation = await this.waitForOperation(api, operation, signal, true);
         return success("database migrate", {
           status: command.wait ? "completed" : "accepted",
           operation,
@@ -4188,8 +4188,11 @@ export class ProductCli {
     api: ProductApi,
     initial: ReturnType<typeof parseOperation>,
     signal: AbortSignal,
+    retryMigrationRead = false,
   ): Promise<ReturnType<typeof parseOperation>> {
     let operation = initial;
+    let transientReads = 0;
+    let delay = 1_000;
     for (
       let attempt = 0;
       attempt < 120 &&
@@ -4198,10 +4201,29 @@ export class ProductCli {
       attempt += 1
     ) {
       await this.dependencies.waitUntil(
-        new Date(this.dependencies.now().getTime() + 1_000),
+        new Date(this.dependencies.now().getTime() + delay),
         signal,
       );
-      operation = parseOperation(await api.getOperation(operation.id));
+      try {
+        operation = parseOperation(await api.getOperation(operation.id));
+        transientReads = 0;
+        delay = 1_000;
+      } catch (error) {
+        // A temporary failure of the status read cannot tell us whether the migration committed.
+        if (!retryMigrationRead || signal.aborted || !looksLikeProblem(error)) throw error;
+        const problem = parseSafeProblem(error);
+        if (problem.code !== "service_unavailable" || !problem.retryable) throw error;
+        delay = (problem.retryAfterSeconds ?? 1) * 1_000;
+        if (++transientReads > 2 || delay > 5_000) {
+          throw new ProductCliFailure(
+            7,
+            problem.code,
+            true,
+            `The migration was accepted. Check 'ohmyhost operation get ${operation.id} --json' after ${delay / 1_000} seconds. Do not resubmit it.`,
+            operation,
+          );
+        }
+      }
     }
     if (operation.reconciliation?.state === "required")
       throw new ProductCliFailure(
