@@ -857,7 +857,7 @@ const PREVIEW_FAILURE_COPY: Readonly<
     say_to_user:
       "Your app could not start because a file in it does not meet the platform's rules. I am fixing it.",
     next_step: (detail) =>
-      `The saved source was refused${detail?.path ? ` in ${detail.path}` : ""}${detail?.rule ? ` (rule ${detail.rule})` : ""}. Fix it, save with source_changes, then call preview_open. deployment_plan on the saved commit prints the full explanation.`,
+      `The saved source was refused${detail?.path ? ` in ${detail.path}` : ""}${detail?.rule ? ` (rule ${detail.rule})` : ""}. ${detail?.rule === "better_auth_version_required" ? "Set better-auth to exactly 1.7.31 in package.json and the lockfile" : "Fix it"}, save with source_changes, then call preview_open. deployment_plan on the saved commit prints the full explanation.`,
   },
   source_configuration_missing: {
     retryable: false,
