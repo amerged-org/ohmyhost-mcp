@@ -1250,7 +1250,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
     server,
     dependencies,
     "domain_paid_plan",
-    "Read a plan for connecting a customer-owned production hostname before or after the first Prod deployment, without changing DNS. Connection eligibility requires Paid access or an enabled Powered by ohmyho.st flag on a Free project.",
+    "Plan a customer hostname without changing DNS. Check eligibility (Paid or a Free project with the powered-by flag) and root alias support. Keep cname_target for the first manual DNS instructions. Planning does not issue the TXT.",
     z.object({ project_id: identifier, hostname: domainName }),
     (client, input) =>
       client.planPaidDomain({ projectId: input.project_id, hostname: input.hostname }),
@@ -1259,7 +1259,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
     server,
     dependencies,
     "domain_paid_apply",
-    "Declare or activate the explicitly requested customer hostname. Requires Paid access, or a Free workspace whose project shows the powered-by flag with the owner's consent, and `confirm: true`. On domain_ownership_required, read the domain status, ask the customer to publish the exact ownership TXT record and repeat this apply with the original hostname and idempotency key to verify it. Without an active Prod deployment, the verified hostname stays reserved as awaiting_deployment without provider resources, routing changes or domain charges. Offer optional Cloudflare DNS authorization. Ask separately before deploying to Prod. Once Prod is healthy, replay the original hostname and key to activate. Reconcile DNS through an authorized grant or give the customer the exact manual records. Keep the same key after uncertainty. Never request provider credentials.",
+    "Declare or activate the requested hostname with Paid access or the owner's enabled powered-by flag and `confirm: true`. On domain_ownership_required, immediately read the hostname’s DNS status. For manual DNS, show every known record together, including the ownership TXT and hostname CNAME to cname_target. Keep existing traffic until cutover is approved and Prod is ready. Repeat this apply with the original hostname and idempotency key after TXT publication or uncertainty. Without a live deployment, awaiting_deployment reserves the name without routing, certificates or charges. Offer optional Cloudflare authorization. Ask before deploying Prod. Repeat the original apply after deployment. Never request DNS credentials.",
     z.object({
       project_id: identifier,
       hostname: domainName,
@@ -1278,7 +1278,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
     server,
     dependencies,
     "domain_paid_status",
-    "Read DNS, TLS and effective access for the Paid domain, including the reason for any suspension. For domain_ownership_required, show the _omh-project TXT record in validation_records even when awaiting_deployment. After publication, repeat the domain apply with the original hostname and idempotency key to verify ownership. This read never verifies ownership. Status stays readable without Paid access. TLS readiness describes the hostname's certificate rather than the application's health.",
+    "Read DNS, TLS and any suspension, even without Paid access. For manual DNS, present all validation_records and the hostname CNAME to cname_target together, once per record, in the first reply. Include the _omh-project TXT even when awaiting_deployment. Explain relative host labels and check root alias support. This read never verifies ownership. After TXT publication retry the original request to activate the domain with the same hostname and idempotency key. Show additional provider checks when issued. Verify the served site separately.",
     z.object({ project_id: identifier }),
     (client, input) => client.getPaidDomain(input.project_id),
   );

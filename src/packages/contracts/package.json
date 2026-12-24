@@ -246,6 +246,16 @@
       "source": "./src/customer-policy.ts",
       "types": "./dist/customer-policy.d.ts",
       "import": "./dist/customer-policy.js"
+    },
+    "./app-updates": {
+      "source": "./src/app-updates.ts",
+      "types": "./dist/app-updates.d.ts",
+      "import": "./dist/app-updates.js"
+    },
+    "./release-log": {
+      "source": "./src/release-log.ts",
+      "types": "./dist/release-log.d.ts",
+      "import": "./dist/release-log.js"
     }
   },
   "scripts": {

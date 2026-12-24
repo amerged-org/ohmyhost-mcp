@@ -5452,12 +5452,13 @@ export const addProjectDevelopmentEnvironment = <ThrowOnError extends boolean = 
 /**
  * Get the current project deployment status
  *
- * Returns the immutable project handle, current source, default environment, head deployment, independently evidenced dev and prod gateway origins, latest operation, and cleanup state without exposing provider credentials.
+ * Returns the immutable project handle, current source, default environment, head deployment, independently evidenced dev and prod gateway origins, latest operation, and cleanup state without exposing provider credentials. Set include_updates=true to also read the released changes that affect this app, based on what its live versions use.
  */
 export const getProjectStatus = <ThrowOnError extends boolean = true>(
   parameters: {
     "X-Request-Id"?: string;
     project_id: Ulid;
+    include_updates?: boolean;
   },
   options?: Options<never, ThrowOnError>,
 ): RequestResult<GetProjectStatusResponses, GetProjectStatusErrors, ThrowOnError, "data"> => {
@@ -5468,6 +5469,7 @@ export const getProjectStatus = <ThrowOnError extends boolean = true>(
         args: [
           { in: "headers", key: "X-Request-Id" },
           { in: "path", key: "project_id" },
+          { in: "query", key: "include_updates" },
         ],
       },
     ],
@@ -7581,7 +7583,7 @@ export const getPaidProjectDomain = <ThrowOnError extends boolean = true>(
 /**
  * Apply one Paid customer-owned hostname
  *
- * Requires Paid access (a Stripe period or a grant) or, for a Free workspace, a project that currently shows the powered-by flag, and no expired credit-exhaustion grace. Returns paid_plan_required otherwise, or insufficient_organization_credits after seven days with no available credits, without provider mutation. Top-ups lift a credit-exhaustion block but never start or extend Paid access. If ownership is unproven, apply returns domain_ownership_required (409). Read the project's paid-domain status, publish the returned _omh-project TXT record and repeat the same apply to verify it. The status read alone never verifies DNS. Without an active Prod deployment, apply declares the hostname as awaiting_deployment, enabling Cloudflare consent without provider resources, DNS changes or domain charges. DNS authorization and publishing the live site are separate customer decisions. Ask before starting a Prod deployment. Once Prod is healthy, replay the same hostname and idempotency key to activate it. A key already used for this connection returns idempotency_key_reused (409) when its request changed or its connection has since ended. The same member's fresh key for this hostname's live connection is answered with that connection as it stands and provisions nothing; only the original key activates an awaiting_deployment connection. A fresh key for another hostname, or for a connection another member configured, answers domain_already_configured (409); the project's one connection must be deleted first to replace it. A connection still being deleted answers domain_deleting (409) until its deletion finishes.
+ * Requires Paid access (a Stripe period or a grant) or, for a Free workspace, a project that currently shows the powered-by flag, and no expired credit-exhaustion grace. Returns paid_plan_required otherwise, or insufficient_organization_credits after seven days with no available credits, without provider mutation. Top-ups lift a credit-exhaustion block but never start or extend Paid access. If ownership is unproven, apply returns domain_ownership_required (409). Read the project's paid-domain status before asking for DNS changes. Present the ownership TXT and the website CNAME to cname_target together for manual setup. Check root alias support before switching an existing site. Repeat the same apply after TXT publication to verify ownership. A status read never verifies DNS. Without an active Prod deployment, apply declares the hostname as awaiting_deployment, enabling Cloudflare consent without provider resources, DNS changes or domain charges. DNS authorization and publishing the live site are separate customer decisions. Ask before starting a Prod deployment. Once Prod is healthy, replay the same hostname and idempotency key to activate it. A key already used for this connection returns idempotency_key_reused (409) when its request changed or its connection has since ended. The same member's fresh key for this hostname's live connection is answered with that connection as it stands and provisions nothing; only the original key activates an awaiting_deployment connection. A fresh key for another hostname, or for a connection another member configured, answers domain_already_configured (409); the project's one connection must be deleted first to replace it. A connection still being deleted answers domain_deleting (409) until its deletion finishes.
  */
 export const applyPaidProjectDomain = <ThrowOnError extends boolean = true>(
   parameters: {

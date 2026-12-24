@@ -1,3 +1,4 @@
+import { isAppUpdates } from "@ohmyhost/contracts/app-updates";
 import { parseFeedbackSubmissionDetail } from "@ohmyhost/contracts/feedback";
 import { MCP_CONNECTION_ID_PATTERN } from "@ohmyhost/contracts/organization-mcp-connections";
 import {
@@ -1005,6 +1006,7 @@ export const parseProjectStatus = (value: unknown): Readonly<Record<string, unkn
     "latest_operation",
     "cleanup_state",
     "custom_domains",
+    "updates",
   ]);
   const handle = input["handle"];
   if (
@@ -1041,7 +1043,8 @@ export const parseProjectStatus = (value: unknown): Readonly<Record<string, unkn
     (input["cleanup_state"] !== "not_started" &&
       input["cleanup_state"] !== "pending" &&
       input["cleanup_state"] !== "completed" &&
-      input["cleanup_state"] !== "reconciliation_required")
+      input["cleanup_state"] !== "reconciliation_required") ||
+    (input["updates"] !== undefined && !isAppUpdates(input["updates"]))
   ) {
     throw new ResponseContractError();
   }

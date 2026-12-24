@@ -94,9 +94,9 @@ import {
   writeProjectDatabase,
 } from "./sdk.gen.js";
 export const remoteMcpContractSha256 =
-  "386922271a05fb2102ace02fef0bf5684af8dbcb998d6581dd5df2f14a9bca1a";
+  "c549adadf3bb6e6cc50879e78930fcb4a9a454d280f1bdd2a6f87524ee86d0c3";
 export const remoteMcpContractVersion = "0.0.0";
-export const remoteMcpReleaseVersion = "0.1.121";
+export const remoteMcpReleaseVersion = "0.1.123";
 export interface RemoteMcpOperation {
   operationId: string;
   method: string;
@@ -10705,6 +10705,12 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
           pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
           description: "Project identifier.",
         },
+        include_updates: {
+          type: "boolean",
+          default: false,
+          description:
+            "Add the updates for this app to the status. The named CLI and MCP tools always ask for them.",
+        },
       },
       required: ["project_id"],
       additionalProperties: false,
@@ -10714,7 +10720,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     path: "/v1/projects/{project_id}/status",
     summary: "Get the current project deployment status",
     description:
-      "Returns the immutable project handle, current source, default environment, head deployment, independently evidenced dev and prod gateway origins, latest operation, and cleanup state without exposing provider credentials.",
+      "Returns the immutable project handle, current source, default environment, head deployment, independently evidenced dev and prod gateway origins, latest operation, and cleanup state without exposing provider credentials. Set include_updates=true to also read the released changes that affect this app, based on what its live versions use.",
     disposition: "named",
     toolNames: ["project_status"],
     parameters: [
@@ -10731,6 +10737,14 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
         description: "Project identifier.",
         required: true,
         schema: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+      },
+      {
+        name: "include_updates",
+        in: "query",
+        required: false,
+        schema: { type: "boolean", default: false },
+        description:
+          "Add the updates for this app to the status. The named CLI and MCP tools always ask for them.",
       },
     ],
     outputSchema: {
@@ -11346,6 +11360,70 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
         cleanup_state: {
           type: "string",
           enum: ["not_started", "pending", "completed", "reconciliation_required"],
+        },
+        updates: {
+          type: "array",
+          maxItems: 8,
+          description:
+            "Present only with include_updates=true. Released changes that affect this app, required ones first. An update is information, not permission to change the app.",
+          items: {
+            type: "object",
+            additionalProperties: false,
+            required: [
+              "id",
+              "type",
+              "published_on",
+              "environments",
+              "title",
+              "next_step",
+              "say_to_user",
+              "docs_url",
+            ],
+            properties: {
+              id: { type: "string", maxLength: 64, pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+              type: {
+                type: "string",
+                enum: ["required", "useful"],
+                description:
+                  "required means the platform refuses the next deployment until the change is made. useful means an optional improvement that ends after 90 days.",
+              },
+              published_on: { type: "string", format: "date" },
+              environments: {
+                type: "array",
+                minItems: 1,
+                maxItems: 2,
+                uniqueItems: true,
+                description: "The environments whose live version is affected.",
+                items: { type: "string", enum: ["dev", "prod"] },
+              },
+              title: { type: "string", minLength: 1, maxLength: 128 },
+              applies_when: {
+                type: "string",
+                minLength: 1,
+                maxLength: 512,
+                description:
+                  "What to look for in the app first. Ignore the update if it does not match.",
+              },
+              next_step: {
+                type: "string",
+                minLength: 1,
+                maxLength: 512,
+                description: "What to change once the user agrees.",
+              },
+              say_to_user: {
+                type: "string",
+                minLength: 1,
+                maxLength: 512,
+                description: "The offer to the user, to say in the user's language.",
+              },
+              docs_url: {
+                type: "string",
+                format: "uri",
+                maxLength: 256,
+                pattern: "^https://docs\\.ohmyho\\.st/",
+              },
+            },
+          },
         },
       },
     },
@@ -17442,7 +17520,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     path: "/v1/projects/{project_id}/paid-domain",
     summary: "Apply one Paid customer-owned hostname",
     description:
-      "Requires Paid access (a Stripe period or a grant) or, for a Free workspace, a project that currently shows the powered-by flag, and no expired credit-exhaustion grace. Returns paid_plan_required otherwise, or insufficient_organization_credits after seven days with no available credits, without provider mutation. Top-ups lift a credit-exhaustion block but never start or extend Paid access. If ownership is unproven, apply returns domain_ownership_required (409). Read the project's paid-domain status, publish the returned _omh-project TXT record and repeat the same apply to verify it. The status read alone never verifies DNS. Without an active Prod deployment, apply declares the hostname as awaiting_deployment, enabling Cloudflare consent without provider resources, DNS changes or domain charges. DNS authorization and publishing the live site are separate customer decisions. Ask before starting a Prod deployment. Once Prod is healthy, replay the same hostname and idempotency key to activate it. A key already used for this connection returns idempotency_key_reused (409) when its request changed or its connection has since ended. The same member's fresh key for this hostname's live connection is answered with that connection as it stands and provisions nothing; only the original key activates an awaiting_deployment connection. A fresh key for another hostname, or for a connection another member configured, answers domain_already_configured (409); the project's one connection must be deleted first to replace it. A connection still being deleted answers domain_deleting (409) until its deletion finishes.",
+      "Requires Paid access (a Stripe period or a grant) or, for a Free workspace, a project that currently shows the powered-by flag, and no expired credit-exhaustion grace. Returns paid_plan_required otherwise, or insufficient_organization_credits after seven days with no available credits, without provider mutation. Top-ups lift a credit-exhaustion block but never start or extend Paid access. If ownership is unproven, apply returns domain_ownership_required (409). Read the project's paid-domain status before asking for DNS changes. Present the ownership TXT and the website CNAME to cname_target together for manual setup. Check root alias support before switching an existing site. Repeat the same apply after TXT publication to verify ownership. A status read never verifies DNS. Without an active Prod deployment, apply declares the hostname as awaiting_deployment, enabling Cloudflare consent without provider resources, DNS changes or domain charges. DNS authorization and publishing the live site are separate customer decisions. Ask before starting a Prod deployment. Once Prod is healthy, replay the same hostname and idempotency key to activate it. A key already used for this connection returns idempotency_key_reused (409) when its request changed or its connection has since ended. The same member's fresh key for this hostname's live connection is answered with that connection as it stands and provisions nothing; only the original key activates an awaiting_deployment connection. A fresh key for another hostname, or for a connection another member configured, answers domain_already_configured (409); the project's one connection must be deleted first to replace it. A connection still being deleted answers domain_deleting (409) until its deletion finishes.",
     disposition: "named",
     toolNames: ["domain_paid_apply"],
     requestBody: {
@@ -17491,7 +17569,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     outputSchema: {
       type: "object",
       description:
-        "awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. validation_records holds only the _omh-project TXT ownership record while the hostname is not yet proven, and is empty once it is proven. Publish that record and repeat the same apply to verify ownership. Cloudflare DNS authorization is optional. Ask before deploying to Prod, then repeat the original apply to activate the hostname.",
+        "awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. In awaiting_deployment, validation_records holds only the unverified _omh-project TXT and is empty after verification. Show the planned website CNAME using hostname and cname_target in the same instructions. For a deployed site with a pending project proof, status includes the traffic CNAME alongside the TXT. A traffic row is a DNS instruction, not evidence of routing or a certificate. Include each record once. Further provider checks can be issued after proof. Cloudflare DNS authorization is optional. Repeat the same apply to verify the TXT and activate a deployed site. Ask before deploying to Prod.",
       additionalProperties: false,
       required: [
         "status",
@@ -17591,7 +17669,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     outputSchema: {
       type: "object",
       description:
-        "awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. validation_records holds only the _omh-project TXT ownership record while the hostname is not yet proven, and is empty once it is proven. Publish that record and repeat the same apply to verify ownership. Cloudflare DNS authorization is optional. Ask before deploying to Prod, then repeat the original apply to activate the hostname.",
+        "awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. In awaiting_deployment, validation_records holds only the unverified _omh-project TXT and is empty after verification. Show the planned website CNAME using hostname and cname_target in the same instructions. For a deployed site with a pending project proof, status includes the traffic CNAME alongside the TXT. A traffic row is a DNS instruction, not evidence of routing or a certificate. Include each record once. Further provider checks can be issued after proof. Cloudflare DNS authorization is optional. Repeat the same apply to verify the TXT and activate a deployed site. Ask before deploying to Prod.",
       additionalProperties: false,
       required: [
         "status",
@@ -17733,7 +17811,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     outputSchema: {
       type: "object",
       description:
-        "awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. validation_records holds only the _omh-project TXT ownership record while the hostname is not yet proven, and is empty once it is proven. Publish that record and repeat the same apply to verify ownership. Cloudflare DNS authorization is optional. Ask before deploying to Prod, then repeat the original apply to activate the hostname.",
+        "awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. In awaiting_deployment, validation_records holds only the unverified _omh-project TXT and is empty after verification. Show the planned website CNAME using hostname and cname_target in the same instructions. For a deployed site with a pending project proof, status includes the traffic CNAME alongside the TXT. A traffic row is a DNS instruction, not evidence of routing or a certificate. Include each record once. Further provider checks can be issued after proof. Cloudflare DNS authorization is optional. Repeat the same apply to verify the TXT and activate a deployed site. Ask before deploying to Prod.",
       additionalProperties: false,
       required: [
         "status",
@@ -36348,7 +36426,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
     name: "domain_paid_plan",
     title: "Plan one Paid customer-owned hostname",
     description:
-      "Read a plan for connecting a customer-owned production hostname before or after the first Prod deployment, without changing DNS. Connection eligibility requires Paid access or an enabled Powered by ohmyho.st flag on a Free project.",
+      "Plan a customer hostname without changing DNS. Check eligibility (Paid or a Free project with the powered-by flag) and root alias support. Keep cname_target for the first manual DNS instructions. Planning does not issue the TXT.",
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,
@@ -36402,7 +36480,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
     name: "domain_paid_apply",
     title: "Apply one Paid customer-owned hostname",
     description:
-      "Declare or activate the explicitly requested customer hostname. Requires Paid access, or a Free workspace whose project shows the powered-by flag with the owner's consent, and `confirm: true`. On domain_ownership_required, read the domain status, ask the customer to publish the exact ownership TXT record and repeat this apply with the original hostname and idempotency key to verify it. Without an active Prod deployment, the verified hostname stays reserved as awaiting_deployment without provider resources, routing changes or domain charges. Offer optional Cloudflare DNS authorization. Ask separately before deploying to Prod. Once Prod is healthy, replay the original hostname and key to activate. Reconcile DNS through an authorized grant or give the customer the exact manual records. Keep the same key after uncertainty. Never request provider credentials.",
+      "Declare or activate the requested hostname with Paid access or the owner's enabled powered-by flag and `confirm: true`. On domain_ownership_required, immediately read the hostname’s DNS status. For manual DNS, show every known record together, including the ownership TXT and hostname CNAME to cname_target. Keep existing traffic until cutover is approved and Prod is ready. Repeat this apply with the original hostname and idempotency key after TXT publication or uncertainty. Without a live deployment, awaiting_deployment reserves the name without routing, certificates or charges. Offer optional Cloudflare authorization. Ask before deploying Prod. Repeat the original apply after deployment. Never request DNS credentials.",
     annotations: {
       readOnlyHint: false,
       destructiveHint: true,
@@ -36439,7 +36517,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
     outputSchema: {
       type: "object",
       description:
-        "awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. validation_records holds only the _omh-project TXT ownership record while the hostname is not yet proven, and is empty once it is proven. Publish that record and repeat the same apply to verify ownership. Cloudflare DNS authorization is optional. Ask before deploying to Prod, then repeat the original apply to activate the hostname.",
+        "awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. In awaiting_deployment, validation_records holds only the unverified _omh-project TXT and is empty after verification. Show the planned website CNAME using hostname and cname_target in the same instructions. For a deployed site with a pending project proof, status includes the traffic CNAME alongside the TXT. A traffic row is a DNS instruction, not evidence of routing or a certificate. Include each record once. Further provider checks can be issued after proof. Cloudflare DNS authorization is optional. Repeat the same apply to verify the TXT and activate a deployed site. Ask before deploying to Prod.",
       additionalProperties: false,
       required: [
         "status",
@@ -36504,7 +36582,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
     name: "domain_paid_status",
     title: "Read the Paid customer-owned hostname",
     description:
-      "Read DNS, TLS and effective access for the Paid domain, including the reason for any suspension. For domain_ownership_required, show the _omh-project TXT record in validation_records even when awaiting_deployment. After publication, repeat the domain apply with the original hostname and idempotency key to verify ownership. This read never verifies ownership. Status stays readable without Paid access. TLS readiness describes the hostname's certificate rather than the application's health.",
+      "Read DNS, TLS and any suspension, even without Paid access. For manual DNS, present all validation_records and the hostname CNAME to cname_target together, once per record, in the first reply. Include the _omh-project TXT even when awaiting_deployment. Explain relative host labels and check root alias support. This read never verifies ownership. After TXT publication retry the original request to activate the domain with the same hostname and idempotency key. Show additional provider checks when issued. Verify the served site separately.",
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,
@@ -36527,7 +36605,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
     outputSchema: {
       type: "object",
       description:
-        "awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. validation_records holds only the _omh-project TXT ownership record while the hostname is not yet proven, and is empty once it is proven. Publish that record and repeat the same apply to verify ownership. Cloudflare DNS authorization is optional. Ask before deploying to Prod, then repeat the original apply to activate the hostname.",
+        "awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. In awaiting_deployment, validation_records holds only the unverified _omh-project TXT and is empty after verification. Show the planned website CNAME using hostname and cname_target in the same instructions. For a deployed site with a pending project proof, status includes the traffic CNAME alongside the TXT. A traffic row is a DNS instruction, not evidence of routing or a certificate. Include each record once. Further provider checks can be issued after proof. Cloudflare DNS authorization is optional. Repeat the same apply to verify the TXT and activate a deployed site. Ask before deploying to Prod.",
       additionalProperties: false,
       required: [
         "status",
@@ -36629,7 +36707,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
     outputSchema: {
       type: "object",
       description:
-        "awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. validation_records holds only the _omh-project TXT ownership record while the hostname is not yet proven, and is empty once it is proven. Publish that record and repeat the same apply to verify ownership. Cloudflare DNS authorization is optional. Ask before deploying to Prod, then repeat the original apply to activate the hostname.",
+        "awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. In awaiting_deployment, validation_records holds only the unverified _omh-project TXT and is empty after verification. Show the planned website CNAME using hostname and cname_target in the same instructions. For a deployed site with a pending project proof, status includes the traffic CNAME alongside the TXT. A traffic row is a DNS instruction, not evidence of routing or a certificate. Include each record once. Further provider checks can be issued after proof. Cloudflare DNS authorization is optional. Repeat the same apply to verify the TXT and activate a deployed site. Ask before deploying to Prod.",
       additionalProperties: false,
       required: [
         "status",

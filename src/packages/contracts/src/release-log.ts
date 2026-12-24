@@ -1,0 +1,751 @@
+import type { AppUpdateRule } from "./app-updates.js";
+
+/** One customer-visible change. `text` is Markdown; links to the documentation start with `/`. */
+export interface ReleaseChange {
+  readonly title: string;
+  readonly text: string;
+  /** Present only when the change matters to a specific app; the agent of that app then reads it. */
+  readonly update?: AppUpdateRule;
+}
+
+export interface Release {
+  readonly date: `${number}-${number}-${number}`;
+  /** The client release, absent for a change of the platform alone. */
+  readonly version?: `0.${number}.${number}`;
+  readonly changes: readonly ReleaseChange[];
+}
+
+/**
+ * The only release log, newest first. It produces the documentation and website changelogs, the
+ * Skill's version list and the updates each app receives. Write for the customer: what changed and
+ * what to do. Leave out internal work; a client release without a customer change keeps an entry
+ * with no changes.
+ */
+export const RELEASE_LOG: readonly Release[] = [
+  {
+    date: "2026-12-24",
+    version: "0.1.123",
+    changes: [
+      {
+        title: "Your agent sees the updates for your app",
+        text: "`ohmyhost project status` and the connected chat now list the changes that affect this app, based on what its live version uses. Your agent tells you about a required change before the next one it makes. [Updates for your app](/app-updates).",
+      },
+      {
+        title: "All DNS records for your domain at once",
+        text: "When you set up a domain by hand, your agent now gives you the ownership record and the record that brings visitors to your app in one list, with the host name to type at your DNS provider. It also tells you when a provider cannot connect a root domain such as `example.com`. [Other DNS providers](/domains#other-dns-providers).",
+      },
+    ],
+  },
+  {
+    date: "2026-12-23",
+    version: "0.1.121",
+    changes: [
+      {
+        title: "Managed login needs Better Auth 1.7.31",
+        text: "Apps with `auth.provider: better-auth` need `better-auth` at exactly `1.7.31` before their next deployment, live preview or database migration. Running sites, accounts, passwords and sessions stay as they are. [Three update steps](/application-auth#update-an-app-from-better-auth-1-7-7).",
+        update: {
+          id: "better-auth-1-7-31",
+          type: "required",
+          appliesTo: { auth: "better-auth", authVersionBelow: "1.7.31" },
+          nextStep:
+            "Set better-auth to exactly 1.7.31 in package.json, run the package manager's install command, save the updated lockfile and deploy. No database migration is needed. If Dev already runs 1.7.31, publishing it to Prod is enough.",
+          sayToUser:
+            "Your app's login needs a version update before the next deployment. Your users stay signed in. Shall I do it?",
+          docs: "application-auth#update-an-app-from-better-auth-1-7-7",
+        },
+      },
+    ],
+  },
+  {
+    date: "2026-12-21",
+    version: "0.1.120",
+    changes: [
+      {
+        title: "Find out why an app is slow",
+        text: "Your agent can now tell a slow first start after idle time from a database that is too small. The guide lists the CPU limit of every size. [Database sizes](/database#database-sizes).",
+      },
+    ],
+  },
+  {
+    date: "2026-12-19",
+    version: "0.1.119",
+    changes: [
+      {
+        title: "Prove a domain before you deploy",
+        text: "The ownership TXT record is available before the first deployment. Publish it, then repeat the same command to verify it. [Domains](/domains).",
+      },
+      {
+        title: "Safer preview claims",
+        text: "Claiming a guest preview now checks that all rows arrived. A preview also says when it uses the live database. [Live previews](/previews).",
+      },
+      {
+        title: "SDK clients throw on errors",
+        text: "A custom SDK client throws on errors by default. Set `throwOnError: false` if you want to check for a missing result yourself. [SDK](/sdk).",
+      },
+    ],
+  },
+  {
+    date: "2026-12-18",
+    version: "0.1.118",
+    changes: [
+      {
+        title: "Ask visitors for their location",
+        text: "Apps can use the browser's location on their own address after you turn on `runtime.browser.geolocation`. The browser still asks each visitor. [Browser geolocation](/browser-security#browser-geolocation).",
+        update: {
+          id: "browser-location",
+          type: "useful",
+          appliesTo: { runtimes: ["static", "edge"] },
+          appliesWhen:
+            "The app shows a map, nearby places or distances, or its code already calls navigator.geolocation.",
+          nextStep:
+            "Turn on runtime.browser.geolocation in ohmyhost.yaml as the guide shows, save and deploy.",
+          sayToUser: "Your app can now ask visitors for their location. Shall I turn that on?",
+          docs: "browser-security#browser-geolocation",
+        },
+      },
+      {
+        title: "Saving several files at once works again",
+        text: "Batch saves of managed source from a connected chat no longer fail. [Managed source](/sources).",
+      },
+    ],
+  },
+  {
+    date: "2026-12-17",
+    version: "0.1.117",
+    changes: [
+      {
+        title: "Mail problems you can read",
+        text: "Your agent can read why messages bounced. Sending now stops at 15% hard bounces within 30 days instead of 5%, with a clear error. [Mail reputation](/email#inspect-mail-reputation-and-request-reactivation).",
+      },
+      {
+        title: "Company login",
+        text: "Paid workspaces can put their internal apps behind the company's own Cloudflare Zero Trust login, with groups and roles. [Company login](/company-login).",
+      },
+      {
+        title: "Limited database access",
+        text: "Give another app, a team or an agent access to selected tables, columns or rows of a database only. [Scoped database grants](/database-grants).",
+      },
+    ],
+  },
+  {
+    date: "2026-12-16",
+    version: "0.1.116",
+    changes: [
+      {
+        title: "One stream of what happens in your app",
+        text: "Read errors, deployments and availability changes with `ohmyhost telemetry events` or follow them with `ohmyhost telemetry tail`. Paid workspaces can send them to a webhook or an OpenTelemetry service and have the live site checked regularly.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-16",
+    version: "0.1.115",
+    changes: [
+      {
+        title: "Up to 50 databases",
+        text: "A Paid workspace can have 50 live databases. [Limits](/limits).",
+      },
+    ],
+  },
+  {
+    date: "2026-12-15",
+    version: "0.1.114",
+    changes: [
+      {
+        title: "API tokens with an end date",
+        text: "Set an expiry when you create a token. You can move it earlier later, never further out. [Login and API tokens](/login-tokens).",
+      },
+    ],
+  },
+  {
+    date: "2026-12-14",
+    version: "0.1.113",
+    changes: [
+      {
+        title: "More outgoing requests per visit",
+        text: "An app can make 50 outgoing requests while it answers one visit, up from 10. Set `runtime.subrequests` for up to 250. Going over the limit now returns an error that says so. [Limits](/limits).",
+        update: {
+          id: "more-subrequests",
+          type: "useful",
+          appliesTo: { runtimes: ["edge", "functions"] },
+          appliesWhen:
+            "One request of the app makes many database or service calls, or its logs show RUNTIME_RESOURCE_LIMIT_EXCEEDED, database_subrequest_limit_exceeded or gateway_subrequest_limit_exceeded.",
+          nextStep:
+            "Combine calls where possible. If the app still needs more than 50 per request, set runtime.subrequests (1 to 250) in ohmyhost.yaml, save and deploy. Database calls stay limited to 32 per request.",
+          sayToUser:
+            "Your app may now make more outgoing requests per visit. Shall I raise its limit?",
+          docs: "limits",
+        },
+      },
+    ],
+  },
+  {
+    date: "2026-12-14",
+    version: "0.1.112",
+    changes: [
+      {
+        title: "Tell visitors that the database is waking up",
+        text: "Database calls accept `reportRestoring: true`. Your app then learns that an archived database is still starting and when to try again, instead of a general error. [Postgres](/database).",
+        update: {
+          id: "database-waking-message",
+          type: "useful",
+          appliesTo: { database: true },
+          appliesWhen:
+            "Visitors see a database error on the first visit after a long quiet period, or the app has no message for that moment.",
+          nextStep:
+            "Pass reportRestoring: true to the OHMYHOST_DATABASE query or transaction, and show a short waiting message on the error code database_restoring before retrying after retryAfterSeconds.",
+          sayToUser:
+            "Your app can show a short waiting message while its database starts after a quiet period, instead of an error. Shall I add that?",
+          docs: "database",
+        },
+      },
+      {
+        title: "Check your setup with one command",
+        text: "`ohmyhost doctor --json` checks the client version, login, linked folder and project without changing anything. [CLI](/cli).",
+      },
+    ],
+  },
+  {
+    date: "2026-12-13",
+    version: "0.1.111",
+    changes: [
+      {
+        title: "Column types in query results",
+        text: "Pass `includeFields: true` to a database call to receive the name and type of each column. [Postgres](/database).",
+      },
+    ],
+  },
+  {
+    date: "2026-12-10",
+    version: "0.1.107",
+    changes: [
+      {
+        title: "Outdated agent instructions are noticed",
+        text: "Skills carry their release number, so your agent sees when its copy is old and how to refresh it. [Skills](/skills).",
+      },
+    ],
+  },
+  {
+    date: "2026-12-09",
+    version: "0.1.106",
+    changes: [
+      {
+        title: "Top-ups on Free",
+        text: "Free workspaces can buy one-time credits too. [Billing](/billing).",
+      },
+    ],
+  },
+  {
+    date: "2026-12-07",
+    version: "0.1.102",
+    changes: [
+      {
+        title: "Protect your live address and previews",
+        text: "You can put the `check.omh.st` address and live previews behind a share link. Your own domain stays public.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-07",
+    version: "0.1.101",
+    changes: [
+      {
+        title: "Projects name themselves",
+        text: "A new project gets a friendly two-word name when you don't give one. Cards in the chat show the name of your app instead of internal numbers.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-06",
+    version: "0.1.100",
+    changes: [
+      {
+        title: "Full SQL on Dev and Prod",
+        text: "Run any PostgreSQL statement against either environment with `ohmyhost database sql` or from the connected chat. [Run full PostgreSQL SQL](/database#run-full-postgresql-sql).",
+      },
+      {
+        title: "Migrations can change and remove",
+        text: "Migration files may now use `DROP`, `TRUNCATE`, extensions and data changes. Earlier only additions were allowed. [Migrations](/migrations).",
+      },
+      {
+        title: "Reset one database",
+        text: "Empty Dev or Prod on its own, without touching files, secrets, deployments or the other environment. [Reset Dev or Prod](/environments#reset-dev-or-prod-independently).",
+      },
+    ],
+  },
+  {
+    date: "2026-12-06",
+    version: "0.1.99",
+    changes: [
+      {
+        title: "Clear cards in the chat",
+        text: "ChatGPT, Claude and other hosts that support it show your app, projects, publishing progress and data as cards. [Connect your agent](/agents/mcp).",
+      },
+    ],
+  },
+  {
+    date: "2026-12-05",
+    version: "0.1.97",
+    changes: [
+      {
+        title: "Secrets after a transfer",
+        text: "A project that moved to another workspace receives its secrets again on the next deployment. [Runtime secrets](/secrets).",
+      },
+    ],
+  },
+  {
+    date: "2026-12-04",
+    changes: [
+      {
+        title: "Post-quantum connections",
+        text: "Websites, API and database connections use TLS 1.3 with a hybrid post-quantum key exchange when the visitor's software supports it. [Post-quantum security](/post-quantum-security).",
+      },
+      {
+        title: "Stricter database webhook addresses",
+        text: "Webhooks need `https://` on port 443. Private addresses and addresses of ohmyho.st itself are refused. [Database webhooks](/database#webhooks-schedules-and-executions).",
+      },
+    ],
+  },
+  {
+    date: "2026-12-01",
+    changes: [
+      {
+        title: "No more occasional 503 on custom domains",
+        text: "One visitor leaving early no longer breaks other visitors' requests.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-01",
+    version: "0.1.93",
+    changes: [
+      {
+        title: "Errors with their log lines",
+        text: "Deployment logs show failed requests with route, status and the first three error or warning lines, for every framework. Deploy once to pick this up. [Read deployment logs](/troubleshooting#read-diagnostic-pages).",
+      },
+    ],
+  },
+  {
+    date: "2026-12-01",
+    version: "0.1.92",
+    changes: [
+      {
+        title: "Fewer steps to the first app",
+        text: "Every new account gets a workspace automatically, and the agent opens a preview first. Free projects deploy straight to their public address. [Quickstart](/quickstart).",
+      },
+    ],
+  },
+  {
+    date: "2026-11-29",
+    version: "0.1.91",
+    changes: [
+      {
+        title: "Clearer errors before a deployment",
+        text: "Checks name the exact setting, file or SQL statement to fix, and ignore test files and everything in `.gitignore`. Database errors name the limit that was exceeded. [Troubleshooting](/troubleshooting).",
+      },
+      {
+        title: "Tokens with fewer rights",
+        text: "Create an API token that can only do what you list, for example `--permissions runtime:use` for local development. [Login and API tokens](/login-tokens).",
+      },
+      {
+        title: "CommonJS and tsx",
+        text: "The runtime, auth and SDK packages also load with `require()`. [Local development](/local-development).",
+      },
+    ],
+  },
+  {
+    date: "2026-11-29",
+    version: "0.1.90",
+    changes: [
+      {
+        title: "Secret links last 24 hours",
+        text: "A private link for entering a secret works for 24 hours instead of one, until its first save. [Runtime secrets](/secrets).",
+      },
+    ],
+  },
+  {
+    date: "2026-11-29",
+    version: "0.1.89",
+    changes: [
+      {
+        title: "Larger server files",
+        text: "A single server file can be up to 1 MiB, up from 256 KiB. The error names the file when it is larger. [Limits](/limits).",
+      },
+      {
+        title: "Audio and video play without setup",
+        text: "Media from your own address works by default. The microphone stays off until you allow it. [Media and microphone](/browser-security#media-and-microphone).",
+      },
+    ],
+  },
+  {
+    date: "2026-11-28",
+    version: "0.1.87",
+    changes: [
+      {
+        title: "Develop on your computer with the hosted services",
+        text: "Your local app can use the project's database, files, mail, AI and jobs. `ohmyhost dev` sets it up. [Local development](/local-development).",
+      },
+    ],
+  },
+  {
+    date: "2026-11-27",
+    version: "0.1.86",
+    changes: [
+      {
+        title: "Preview before you sign in",
+        text: "A connected chat can show your app for 24 hours without an account, with a small temporary database. A link lets you keep it. [Preview drafts](/previews#loginless-preview-drafts).",
+      },
+    ],
+  },
+  {
+    date: "2026-11-26",
+    version: "0.1.85",
+    changes: [
+      {
+        title: "Know the address before you deploy",
+        text: "The project status shows the future Dev and Prod addresses, so you can set up sign-in callbacks and webhooks early. [Status](/status).",
+      },
+    ],
+  },
+  {
+    date: "2026-11-26",
+    version: "0.1.84",
+    changes: [
+      {
+        title: "Run your own programs on files",
+        text: "Paid workspaces can run a Linux program from their project on private files, for example to turn photos into a PDF. [Container jobs](/container-jobs).",
+      },
+    ],
+  },
+  {
+    date: "2026-11-26",
+    version: "0.1.83",
+    changes: [
+      {
+        title: "Secret forms from the command line",
+        text: "`ohmyhost secret form create` returns a private form for secret values, so they never pass through the chat. [Runtime secrets](/secrets).",
+      },
+      {
+        title: "Let your DNS administrator connect the domain",
+        text: "You can pass the private Cloudflare authorization link to whoever manages the domain. [Domains](/domains).",
+      },
+    ],
+  },
+  {
+    date: "2026-11-25",
+    version: "0.1.82",
+    changes: [
+      {
+        title: "Password hashing for your own login",
+        text: "Apps with their own accounts can hash and check passwords through the database connection. Existing Better Auth hashes keep working. [App-owned passwords](/application-auth#app-owned-password-hashing).",
+      },
+    ],
+  },
+  {
+    date: "2026-11-24",
+    version: "0.1.81",
+    changes: [
+      {
+        title: "Replace functions and triggers",
+        text: "A later migration can replace a function or trigger, and the plan lists it first. [Migrations](/migrations#replace-a-function-or-trigger).",
+      },
+    ],
+  },
+  {
+    date: "2026-11-24",
+    version: "0.1.80",
+    changes: [
+      {
+        title: "Database changes from the chat",
+        text: "Your agent can apply saved migrations to Dev or Prod and creates the database if there is none. [Migrations](/migrations).",
+      },
+      {
+        title: "Large saves",
+        text: "Saving many or large files to a managed project no longer fails. [Managed source](/sources).",
+      },
+    ],
+  },
+  {
+    date: "2026-11-23",
+    version: "0.1.79",
+    changes: [
+      {
+        title: "Follow a deletion",
+        text: "The status keeps answering while a project is being deleted. With many files that can take ten minutes. [Status](/status).",
+      },
+    ],
+  },
+  {
+    date: "2026-11-23",
+    version: "0.1.78",
+    changes: [
+      {
+        title: "Previews last 24 hours",
+        text: "After that, opening the preview gives you a new link. A preview that does not start says why and what to do. [Live previews](/previews#preview-lifetime).",
+      },
+    ],
+  },
+  {
+    date: "2026-11-21",
+    version: "0.1.72",
+    changes: [
+      {
+        title: "Logins stay in containers",
+        text: "The command line keeps its login in containers and cloud sessions. [Login and API tokens](/login-tokens).",
+      },
+    ],
+  },
+  {
+    date: "2026-11-18",
+    changes: [
+      {
+        title: "Next.js needs 16.4.5 or later",
+        text: "Older versions have known security problems and are refused at the next deployment. Running sites stay online, but need a new deployment to be safe. [Next.js](/frameworks/nextjs#supported-versions-and-build).",
+        update: {
+          id: "nextjs-16-4-5",
+          type: "required",
+          appliesTo: { adapters: ["nextjs"], plannedBefore: "2026-11-19" },
+          appliesWhen: "package.json or the lockfile names a Next.js version below 16.4.5.",
+          nextStep:
+            "Update next to 16.4.5 or later, run the package manager's install command, save the updated lockfile and deploy.",
+          sayToUser:
+            "Your app uses a Next.js version with known security problems, and the next deployment needs a newer one. Shall I update it?",
+          docs: "frameworks/nextjs#supported-versions-and-build",
+        },
+      },
+    ],
+  },
+  {
+    date: "2026-11-16",
+    version: "0.1.59",
+    changes: [
+      {
+        title: "Realtime voice",
+        text: "Apps can hold spoken conversations through the AI gateway. A session ends after five minutes at most. [Realtime voice](/ai#realtime-voice).",
+      },
+    ],
+  },
+  {
+    date: "2026-11-15",
+    version: "0.1.57",
+    changes: [
+      {
+        title: "Start with Prod only",
+        text: "Create a project without Dev and add Dev later on Paid. [Environments](/environments).",
+      },
+      {
+        title: "PDFs from HTML",
+        text: "Paid apps can turn their own HTML into a PDF on the server. [Render HTML as PDF](/browser-pdf).",
+      },
+      {
+        title: "Refresh Next.js pages on demand",
+        text: "Next.js apps can opt in to `revalidatePath` at request time. [Next.js](/frameworks/nextjs#opt-into-request-time-revalidatepath).",
+      },
+    ],
+  },
+  {
+    date: "2026-11-14",
+    version: "0.1.56",
+    changes: [
+      {
+        title: "Manage connected apps and keys",
+        text: "Owners can review and disconnect connected chat clients, disconnect GitHub, and replace AI, mail, storage or login keys. [Login and API tokens](/login-tokens).",
+      },
+    ],
+  },
+  {
+    date: "2026-11-14",
+    version: "0.1.55",
+    changes: [
+      {
+        title: "Domains need proof of ownership",
+        text: "A custom domain is served only after its `_omh-project` TXT record is verified. [Domains](/domains).",
+      },
+      {
+        title: "Separate download link for exports",
+        text: "Request a signed 24-hour link once your database export is ready. [Export your database](/backups).",
+      },
+    ],
+  },
+  {
+    date: "2026-11-03",
+    version: "0.1.48",
+    changes: [
+      {
+        title: "AI calls without a recorded cost",
+        text: "Chat and Responses calls use a cost of USD 0.01 when the provider reports none. A reported cost always wins. [AI billing](/ai#credits-and-budgets).",
+      },
+    ],
+  },
+  {
+    date: "2026-11-03",
+    version: "0.1.47",
+    changes: [
+      {
+        title: "AI in your app",
+        text: "Paid apps can use chat, image, speech and text recognition models without a provider account of their own. [Build AI features](/ai).",
+      },
+    ],
+  },
+  {
+    date: "2026-11-01",
+    version: "0.1.46",
+    changes: [
+      {
+        title: "Create a table with one command",
+        text: "`ohmyhost database table create` adds a table without a migration file. [Create a table](/database#create-a-table).",
+      },
+    ],
+  },
+  {
+    date: "2026-11-01",
+    version: "0.1.45",
+    changes: [
+      {
+        title: "React to changed rows",
+        text: "A table watch sends a signed webhook for each new, changed or deleted row, with the columns you choose. [Table watches](/database#table-watches).",
+        update: {
+          id: "table-watches",
+          type: "useful",
+          appliesTo: { database: true },
+          appliesWhen:
+            "The app checks its own tables again and again for changes, or another service has to learn about new or changed rows.",
+          nextStep:
+            "Create a watch for the table and the columns the receiver needs (ohmyhost database watch create), and verify the webhook signature in the receiver.",
+          sayToUser:
+            "Your app can be notified when rows change instead of checking for changes all the time. Shall I set that up?",
+          docs: "database#table-watches",
+        },
+      },
+    ],
+  },
+  {
+    date: "2026-10-31",
+    version: "0.1.44",
+    changes: [
+      {
+        title: "Scheduled SQL without its own price",
+        text: "A run costs only the time its database is awake. Schedules stop when the project reaches its Stop budget. [Schedules](/database#webhooks-schedules-and-executions).",
+      },
+    ],
+  },
+  {
+    date: "2026-10-31",
+    version: "0.1.43",
+    changes: [
+      {
+        title: "Shorter credit balance",
+        text: "The balance no longer lists meters and prices. Clients older than 0.1.43 cannot read it. [Usage](/usage).",
+      },
+    ],
+  },
+  {
+    date: "2026-10-31",
+    version: "0.1.42",
+    changes: [
+      {
+        title: "Database webhooks and schedules",
+        text: "Get a signed webhook when a database starts, sleeps or changes, and run SQL on a schedule. [Webhooks and schedules](/database#webhooks-schedules-and-executions).",
+      },
+    ],
+  },
+  {
+    date: "2026-10-30",
+    version: "0.1.41",
+    changes: [
+      {
+        title: "Bought credits don't expire",
+        text: "Top-up, bonus and referral credits stay, also after a move to Free. Monthly credits still end with their month and are used first. [Billing](/billing).",
+      },
+      {
+        title: "One credit account per workspace",
+        text: "All projects share it, and the usage report covers the last 14 days. [Usage](/usage).",
+      },
+      {
+        title: "Databases run on PGCF",
+        text: "Customer databases run on our open source PostgreSQL platform. [Postgres](/database).",
+      },
+    ],
+  },
+  {
+    date: "2026-10-26",
+    version: "0.1.39",
+    changes: [
+      {
+        title: "Connect with psql",
+        text: "Open a time-limited connection to your database with standard PostgreSQL tools. [Connect with psql](/database#connect-with-psql-or-a-sql-client).",
+      },
+    ],
+  },
+  {
+    date: "2026-10-17",
+    version: "0.1.35",
+    changes: [
+      {
+        title: "Astro",
+        text: "Deploy static and server-rendered Astro sites. [Astro](/frameworks/astro).",
+      },
+    ],
+  },
+  {
+    date: "2026-10-16",
+    version: "0.1.34",
+    changes: [
+      {
+        title: "See which account you use",
+        text: "`ohmyhost whoami` and the connected chat show the account's email and workspace names. [Check the current account](/login-tokens#check-the-current-account).",
+      },
+    ],
+  },
+  {
+    date: "2026-10-10",
+    version: "0.1.33",
+    changes: [
+      {
+        title: "Next.js 16.4 with Cache Components",
+        text: "Next.js apps can use Cache Components. [Cache Components](/frameworks/nextjs#cache-components).",
+      },
+    ],
+  },
+  {
+    date: "2026-10-09",
+    version: "0.1.30",
+    changes: [
+      {
+        title: "Row-level security",
+        text: "Let PostgreSQL decide which rows each user of your app may read and change. You turn it on per table. [Row-level security](/row-level-security).",
+        update: {
+          id: "row-level-security",
+          type: "useful",
+          appliesTo: { database: true },
+          appliesWhen:
+            "The app keeps data of several customers, teams or users in the same tables and separates them only in its own code.",
+          nextStep:
+            "Read the guide first. Add policies and enforcement in new migrations and pass the verified user through database.withRls(). Test on Dev before Prod.",
+          sayToUser:
+            "Your database can now make sure that each user only reaches their own data, in addition to the checks in your app. Shall I plan that?",
+          docs: "row-level-security",
+        },
+      },
+    ],
+  },
+  {
+    date: "2026-09-28",
+    version: "0.1.24",
+    changes: [
+      {
+        title: "Share or separate Dev and Prod data",
+        text: "Change later whether Dev uses its own database or the live one. No records are copied. [Data assignments](/environments#change-data-assignments).",
+      },
+    ],
+  },
+  {
+    date: "2026-09-16",
+    changes: [
+      {
+        title: "Open sign-up",
+        text: "Everyone can create an account, without an invitation or waiting list. [Quickstart](/quickstart).",
+      },
+    ],
+  },
+];

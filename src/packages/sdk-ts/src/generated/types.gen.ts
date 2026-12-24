@@ -942,7 +942,7 @@ export type PaidDomainPlan = {
 };
 
 /**
- * awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. validation_records holds only the _omh-project TXT ownership record while the hostname is not yet proven, and is empty once it is proven. Publish that record and repeat the same apply to verify ownership. Cloudflare DNS authorization is optional. Ask before deploying to Prod, then repeat the original apply to activate the hostname.
+ * awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. In awaiting_deployment, validation_records holds only the unverified _omh-project TXT and is empty after verification. Show the planned website CNAME using hostname and cname_target in the same instructions. For a deployed site with a pending project proof, status includes the traffic CNAME alongside the TXT. A traffic row is a DNS instruction, not evidence of routing or a certificate. Include each record once. Further provider checks can be issued after proof. Cloudflare DNS authorization is optional. Repeat the same apply to verify the TXT and activate a deployed site. Ask before deploying to Prod.
  */
 export type PaidDomain = {
   status:
@@ -2443,6 +2443,33 @@ export type ProjectHandleAvailability = {
   alternatives: Array<string>;
 };
 
+export type AppUpdate = {
+  id: string;
+  /**
+   * required means the platform refuses the next deployment until the change is made. useful means an optional improvement that ends after 90 days.
+   */
+  type: "required" | "useful";
+  published_on: string;
+  /**
+   * The environments whose live version is affected.
+   */
+  environments: Array<"dev" | "prod">;
+  title: string;
+  /**
+   * What to look for in the app first. Ignore the update if it does not match.
+   */
+  applies_when?: string;
+  /**
+   * What to change once the user agrees.
+   */
+  next_step: string;
+  /**
+   * The offer to the user, to say in the user's language.
+   */
+  say_to_user: string;
+  docs_url: string;
+};
+
 export type ProjectStatus = {
   /**
    * Custom hostnames of this project with their environment and current configuration state.
@@ -2480,6 +2507,10 @@ export type ProjectStatus = {
   expected_prod_url?: string | null;
   latest_operation: Operation | null;
   cleanup_state: "not_started" | "pending" | "completed" | "reconciliation_required";
+  /**
+   * Present only with include_updates=true. Released changes that affect this app, required ones first. An update is information, not permission to change the app.
+   */
+  updates?: Array<AppUpdate>;
 };
 
 /**
@@ -9908,7 +9939,12 @@ export type GetProjectStatusData = {
      */
     project_id: Ulid;
   };
-  query?: never;
+  query?: {
+    /**
+     * Add the updates for this app to the status. The named CLI and MCP tools always ask for them.
+     */
+    include_updates?: boolean;
+  };
   url: "/v1/projects/{project_id}/status";
 };
 

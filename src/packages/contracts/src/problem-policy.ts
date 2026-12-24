@@ -6,6 +6,9 @@ export interface ProblemChatGuidance {
   readonly say_to_user?: string;
 }
 
+const manualDomainAction =
+  "Run ohmyhost domain paid status --project ULID --json. Show the _omh-project.HOST TXT for ownership and HOST CNAME to cname_target for traffic together. Use relative names if the DNS editor adds the zone. Check root alias support before switching an existing site. After TXT publication repeat ohmyhost domain paid apply --project ULID --hostname HOST --idempotency-key KEY --yes --json with the original key.";
+
 export const PROBLEM_POLICY = {
   job_request_conflict: {
     side: "yours",
@@ -1082,13 +1085,11 @@ export const PROBLEM_POLICY = {
   domain_ownership_required: {
     side: "not_set_up",
     next_step:
-      "Read domain_paid_status and ask the user to add the exact _omh-project TXT record in validation_records. Once published, repeat domain_paid_apply with the same hostname and idempotency key to verify ownership.",
+      "Read domain_paid_status now. For manual DNS, show all validation_records and hostname CNAME to cname_target together, once per record. The _omh-project TXT proves ownership only. Explain relative names and check apex support before cutover. Repeat domain_paid_apply with the original hostname and idempotency key after TXT publication.",
     status: 409,
     retryable: false,
-    action:
-      "This hostname is not verified for this project yet. Add the _omh-project.HOST TXT record that ohmyhost domain paid status --project ULID --json shows for it, then apply again with ohmyhost domain paid apply --project ULID --hostname HOST --idempotency-key KEY --yes --json. Repeating before the record is published cannot work.",
-    restAction:
-      "This hostname is not verified for this project yet. Add the _omh-project.HOST TXT record that ohmyhost domain paid status --project ULID --json shows for it, then apply again with ohmyhost domain paid apply --project ULID --hostname HOST --idempotency-key KEY --yes --json. Repeating before the record is published cannot work.",
+    action: manualDomainAction,
+    restAction: manualDomainAction,
     title: "Verify the domain before connecting it",
   },
   domain_dns_conflict: {

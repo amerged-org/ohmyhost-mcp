@@ -276,6 +276,7 @@ export type {
   ApplyPaidProjectDomainErrors,
   ApplyPaidProjectDomainResponse,
   ApplyPaidProjectDomainResponses,
+  AppUpdate,
   AuditCursor,
   AuditEvent,
   AuditEventPage,

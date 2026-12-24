@@ -1094,7 +1094,10 @@ export class GeneratedSdkLocalMcpClient implements LocalMcpProductClient {
     return { ...status, scopes: [...status.scopes] };
   }
   public getProjectStatus(projectId: string) {
-    return getProjectStatus({ project_id: projectId }, { client: this.#client });
+    return getProjectStatus(
+      { project_id: projectId, include_updates: true },
+      { client: this.#client },
+    );
   }
   public async writeDatabase(input: Parameters<LocalMcpProductClient["writeDatabase"]>[0]) {
     const value = await writeProjectDatabase(

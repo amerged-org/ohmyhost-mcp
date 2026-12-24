@@ -1459,7 +1459,10 @@ export class GeneratedSdkProductApi implements ProductApi {
   }
 
   public async getProjectStatus(projectId: string): Promise<ProjectStatus> {
-    return getProjectStatus({ project_id: projectId }, { client: this.#client });
+    return getProjectStatus(
+      { project_id: projectId, include_updates: true },
+      { client: this.#client },
+    );
   }
 
   public async writeProjectDatabase(
