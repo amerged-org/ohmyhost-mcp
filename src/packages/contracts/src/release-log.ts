@@ -23,6 +23,93 @@ export interface Release {
  */
 export const RELEASE_LOG: readonly Release[] = [
   {
+    date: "2026-12-27",
+    version: "0.1.124",
+    changes: [
+      {
+        title: "Saving a guest preview keeps all of its data",
+        text: "Saving a preview that was built without an account could fail when its database used the managed login or tables outside the `public` schema, or when you had changed rows that came with the app. This is fixed. If saving failed for you, open the same claim link again. [Live previews](/previews#loginless-preview-drafts).",
+      },
+      {
+        title: "Scoped database grants are stricter",
+        text: "A grant can no longer create triggers in its own schema or open the login tables, and a rule for one table now always wins over access to its whole schema. Creating, changing and revoking grants and their keys needs a token with `projects:write`. [Scoped database grants](/database-grants).",
+      },
+      {
+        title: "Site checks work with company login",
+        text: "The availability check reported a site behind company login as down, because the check cannot sign in. It now needs an address that company login leaves open. Add a public path such as `/health` to the company login settings of the app and set the check to that path. [Company login](/company-login).",
+      },
+      {
+        title: "Grant keys stay out of the command line",
+        text: "`ohmyhost database grant query` reads the grant key from `OHMYHOST_GRANT_KEY` or, with `--grant-key-stdin`, from standard input. The option `--grant-key` is gone, because other programs on the computer and the shell history could read the key. [Scoped database grants](/database-grants).",
+      },
+      {
+        title: "Your agent asks before more changes",
+        text: "The local MCP server now marks more tools that remove or replace something, such as restoring an earlier version, changing company login or deleting a group. Your agent can then ask you first.",
+      },
+      {
+        title: "Company login on Dev keeps the Dev address open",
+        text: "Turning on company login for Dev without naming `block_default_host` no longer blocks the only address a Dev site has. On Prod it still blocks the `check.omh.st` address. [Company login](/company-login).",
+      },
+    ],
+  },
+  {
+    date: "2026-12-26",
+    changes: [
+      {
+        title: "A visitor who leaves no longer holds up the next ones",
+        text: "When a visitor left a live site at the wrong moment, the next visitors on its ohmyho.st address could wait without an answer. The same could happen to AI calls after an app had cancelled many of them. Both are fixed. You do not need to do anything.",
+      },
+      {
+        title: "Company login accepts your members",
+        text: "An app behind company login answered members with a valid sign-in with `503`. This is fixed. Ask members who saw the error to open the app again. [Company login](/company-login).",
+      },
+      {
+        title: "Telemetry keeps events for the next try",
+        text: "If the address of a destination cannot be found for a moment, its events are now sent later instead of being dropped. A slow destination no longer delays the others.",
+      },
+      {
+        title: "A job says when its maximum charge is too low",
+        text: "Starting a job from your app with a maximum charge below the price of the run now answers `409` instead of `503`. Get a new quote and accept its maximum. Repeating the same call does not help. [Jobs](/container-jobs).",
+      },
+    ],
+  },
+  {
+    date: "2026-12-26",
+    changes: [
+      {
+        title: "Uploads in the chat say how to finish them",
+        text: "A prepared source upload, for example when moving a project from GitHub to managed source, looked like it was still running although it was waiting for its last step. Your agent now sees that the upload is waiting, which files it still has to send and how to finish it. If an earlier upload expired, ask your agent to start it again.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-25",
+    changes: [
+      {
+        title: "Live previews of larger apps start reliably",
+        text: "The first start of a live preview could stop with `backup_recovery` when installing the app's packages took longer. This is fixed. Open the preview again if yours stopped this way.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-24",
+    changes: [
+      {
+        title: "Delete a project whose first deployment failed",
+        text: "Deleting a project could get stuck if its first deployment never finished. This is fixed. If a project still shows that it is being deleted, delete it once more. [Delete a project](/environments#delete-a-project).",
+      },
+    ],
+  },
+  {
+    date: "2026-12-24",
+    changes: [
+      {
+        title: "Host an MCP server with sign-in",
+        text: "A Vite app can now answer the OAuth discovery addresses under `/.well-known/` from its server code, and discovery files are served as JSON. MCP clients can then find out how to sign in. Publish a new build of your app to use it. [Host an MCP server](/mcp-hosting).",
+      },
+    ],
+  },
+  {
     date: "2026-12-24",
     version: "0.1.123",
     changes: [

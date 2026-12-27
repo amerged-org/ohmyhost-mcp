@@ -282,7 +282,7 @@ export function renderChatProblem(
             ? `Set max_build_credit_micros (for container_job_version_publish) or max_credit_micros (for container_job_start) to at least ${jobCapMicros} and retry.`
             : "Increase max_build_credit_micros (at least 9639498 for image builds) or max_credit_micros (at least the quote's max_credit_micros) and retry."
           : diagnostic?.code === "companion_entry_required"
-            ? "Add a Worker module with export default { fetch } at the named file with source_changes, then call deployment_plan again. Only paths under /api/ reach the module."
+            ? "Add a Worker module with export default { fetch } at the named file with source_changes, then call deployment_plan again. Only paths under /api/ and /.well-known/ reach the module."
             : configuration !== null
               ? "Read ohmyhost.yaml with source_files and correct the reported fields using valid_example when present. Preserve valid project settings. Save with source_changes and call deployment_plan again."
               : code === "service_unavailable" && hasRetryDelay
@@ -485,6 +485,17 @@ export function deploymentGuidance(result: ChatResult): ChatGuidance | null {
     : null;
 }
 
+const UPLOAD_FINISH =
+  "Send every file of the complete source with source_blob_put, unchanged files too. Then finish a switch upload with source_switch and any other upload with source_upload_commit.";
+
+/** An open upload waits for its client. Nothing runs on the platform until the client finishes it. */
+const uploadNextStep = (mode: "initialize" | "commit" | "switch") =>
+  `Do not wait: this upload is yours to finish. Send every file of the complete source with source_blob_put, then finish with ${
+    mode === "switch"
+      ? "source_switch, passing this operation ID as upload_operation_id. source_upload_commit does not finish a switch"
+      : "source_upload_commit. The new version contains only the files of this upload, so saved files you did not send are deleted"
+  }. The upload expires one hour after it was prepared.`;
+
 export const OPERATION_RECONCILE_DESCRIPTION =
   "Recover an operation in reconciliation_required using the original write's idempotency key and confirmed: true. Returns a receipt identifying the original operation. Exhausted recovery leaves the original resource in place.";
 
@@ -535,9 +546,10 @@ export function operationWorkGuidance(input: {
   blocking?: boolean;
   reconciliation?: { state: "required" | "pending"; can_reconcile?: boolean };
   deploymentNextStep?: string;
+  upload?: "initialize" | "commit" | "switch";
 }): OperationWork {
-  const { kind, state, reconciliation } = input;
-  const step = input.step ?? state;
+  const { kind, state, reconciliation, upload } = input;
+  const step = upload === undefined ? (input.step ?? state) : "waiting_for_upload";
   const active = state === "queued" || state === "running";
   const age_seconds = Math.max(
     0,
@@ -546,6 +558,8 @@ export function operationWorkGuidance(input: {
   const usual_duration_seconds = usualOperationSeconds[kind];
   const work = { kind, step, age_seconds, usual_duration_seconds };
   if (!active) return work;
+  if (upload !== undefined)
+    return { ...work, wait_reason: step, next_step: uploadNextStep(upload) };
   if (reconciliation)
     return {
       ...work,
@@ -661,6 +675,15 @@ export function withChatGuidance(
     case "source_changes":
     case "source_upload_commit":
       guidance = sourceSaveGuidance(result);
+      break;
+    case "source_upload_prepare":
+      guidance =
+        result["state"] === "running" || result["state"] === "queued"
+          ? { next_step: UPLOAD_FINISH }
+          : null;
+      break;
+    case "source_upload":
+      guidance = result["state"] === "staging" ? { next_step: UPLOAD_FINISH } : null;
       break;
     case "project_create":
       guidance = projectCreateGuidance(result, options.starterRequested);

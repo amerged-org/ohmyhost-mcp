@@ -296,6 +296,8 @@ export interface ProductCliDependencies {
   readonly linkedSourceProvider?: "github" | "managed";
   readonly linkedProjectId?: string;
   readonly apiToken?: string;
+  /** OHMYHOST_GRANT_KEY; used only by `database grant query`. */
+  readonly grantKey?: string;
   readonly commandPrefix: string;
   /** One credential store for a run without saved logins; a chosen saved login uses its own. */
   readonly credentialStore?: (kind: "native") => CredentialStore;
@@ -805,7 +807,7 @@ const HELP_USAGE = Object.freeze({
   "database grant key-revoke":
     "ohmyhost database grant key-revoke --project ULID --environment dev|prod --grant ULID --key ULID --yes --json",
   "database grant query":
-    "ohmyhost database grant query --sql SQL [--mode query|migrate] [--grant-key TOKEN] --json",
+    "ohmyhost database grant query --sql SQL [--mode query] [--grant-key-stdin] --json (the grant key comes from OHMYHOST_GRANT_KEY or standard input; no login is used)",
 } satisfies Readonly<Record<CustomerCommandLabel, string>>);
 
 const HELP_COMMANDS = Object.freeze(
@@ -1906,7 +1908,11 @@ export class ProductCli {
         return success(command.request.label, result);
       }
       if (command.kind === "company-access") {
-        const api = await this.authenticatedApi(command.credentialStore, signal);
+        // A scoped grant query runs on its key alone; its holder need not have an account.
+        const api =
+          command.request.label === "database grant query"
+            ? await this.grantKeyApi(command.request.grantKeyStdin, signal)
+            : await this.authenticatedApi(command.credentialStore, signal);
         if (!api.companyAccess) throw new Error("Company access unavailable");
         const result = await runCompanyAccessRequest(command.request, api.companyAccess);
         return success(command.request.label, result);
@@ -4260,6 +4266,21 @@ export class ProductCli {
     return operation;
   }
 
+  private async grantKeyApi(stdin: boolean, signal: AbortSignal): Promise<ProductApi> {
+    const key = stdin
+      ? (await this.dependencies.readSecretValue(signal)).replace(/\r?\n$/u, "")
+      : this.dependencies.grantKey;
+    // A second line or any other character that a request header cannot carry is no key either.
+    if (key === undefined || !/^[\x21-\x7e]+$/u.test(key))
+      throw new ProductCliFailure(
+        2,
+        "grant_key_required",
+        false,
+        "Set OHMYHOST_GRANT_KEY to one scoped database grant key, or pipe only that key with --grant-key-stdin. Nothing was sent.",
+      );
+    return this.dependencies.productApi(() => Promise.resolve(key), signal);
+  }
+
   private async authenticatedApi(
     credentialStore: "native",
     signal: AbortSignal,
@@ -4582,7 +4603,10 @@ const classifyFailure = (
         7,
         problem.code,
         problem.retryable,
-        problem.suggestedAction,
+        // The holder of a grant key need not have an account, so signing in cannot help.
+        command === "database grant query" && problem.code === "unauthenticated"
+          ? "The grant key is unknown, expired or revoked. Ask the project owner for a new grant key."
+          : problem.suggestedAction,
         undefined,
         problem.retryAfterSeconds,
         problem.requestId,

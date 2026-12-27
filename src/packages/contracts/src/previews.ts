@@ -217,6 +217,25 @@ export const GUEST_DATABASE_LIMIT_ERROR_CODE = "guest_database_limit_exceeded";
 export const GUEST_DATABASE_LIMIT_MESSAGE =
   "Temporary guest preview databases are limited to 5 tables and 5 MiB. Claim your preview and sign up at ohmyho.st to unlock full Postgres databases.";
 
+/** Schemas of a guest database that hold the draft's own data, in any schema the app created. */
+export const GUEST_DATABASE_SCHEMA_SQL = `n.nspname NOT IN ('ohmyhost','pgcf','information_schema') AND n.nspname !~ '^pg_'`;
+
+/** The draft's own tables. Tables of an extension and the platform's migration ledger do not belong to it. */
+export const GUEST_DATABASE_TABLES_SQL = `SELECT n.nspname AS schema_name, c.relname AS table_name, c.oid AS table_oid
+  FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+ WHERE c.relkind IN ('r','p') AND ${GUEST_DATABASE_SCHEMA_SQL}
+   AND NOT (n.nspname='public' AND c.relname='_ohmyhost_migrations')
+   AND NOT EXISTS (
+     SELECT 1 FROM pg_catalog.pg_depend d
+      WHERE d.classid='pg_catalog.pg_class'::regclass AND d.objid=c.oid
+        AND d.refclassid='pg_catalog.pg_extension'::regclass AND d.deptype='e')`;
+
+/** Usage against the draft limits. The five managed sign-in tables are not the draft's, but their rows use space. */
+export const GUEST_DATABASE_USAGE_SQL = `SELECT count(*) FILTER (WHERE NOT (schema_name='auth'
+    AND table_name IN ('user','session','account','verification','rateLimit')))::int AS table_count,
+  COALESCE(sum(pg_catalog.pg_total_relation_size(table_oid)), 0)::bigint AS total_bytes
+FROM (${GUEST_DATABASE_TABLES_SQL}) AS guest_tables`;
+
 export type OrganizationTier = "guest" | "free" | "paid";
 
 /** Explicit, centrally-owned capability policy per organization tier (extensible for Enterprise plans). */
@@ -287,12 +306,15 @@ export interface GuestDatabaseTargetRef {
 }
 
 export interface GuestDatabaseTableSnapshot {
+  /** Absent for `public`, and in every archive written before other schemas were transferred. */
+  readonly schema?: string;
   readonly name: string;
   readonly columns: readonly string[];
   readonly rows: readonly (readonly unknown[])[];
 }
 
 export interface GuestDatabaseSequenceSnapshot {
+  readonly schema?: string;
   readonly name: string;
   readonly lastValue: number | string;
 }

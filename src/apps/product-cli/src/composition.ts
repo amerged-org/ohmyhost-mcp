@@ -105,6 +105,8 @@ import { resolveDeviceTokenExpiresAt } from "./device-token-expiry.js";
 export type ProductCliEnvironment = Readonly<{
   OHMYHOST_ENVIRONMENT?: string;
   OHMYHOST_TOKEN?: string;
+  /** A scoped database grant key; only `database grant query` reads it. */
+  OHMYHOST_GRANT_KEY?: string;
   /** Binds this process to one saved login by name; a request for another login is refused. */
   OHMYHOST_PROFILE?: string;
 }>;
@@ -765,9 +767,13 @@ export const runProductionCli = async (
       ),
     );
   }
+  // A scoped grant query needs no account, so no login or user key is read or verified for it.
+  const grantKeyOnly =
+    command.kind === "company-access" && command.request.label === "database grant query";
+  const account = grantKeyOnly ? {} : environment;
   let apiToken: string | undefined;
   try {
-    apiToken = environmentToken(environment);
+    apiToken = environmentToken(account);
   } catch {
     return written(
       errorDocument(
@@ -781,7 +787,7 @@ export const runProductionCli = async (
   }
   let bound: string | undefined;
   try {
-    bound = environmentProfile(environment);
+    bound = environmentProfile(account);
   } catch {
     return written(
       errorDocument(
@@ -857,7 +863,9 @@ export const runProductionCli = async (
     createBoundedFetch(fetch, parentSignal, requestTimeoutMs, MAX_PUBLIC_RESPONSE_BYTES);
   let profile: LocalProfile | undefined;
   try {
-    if (apiToken !== undefined) {
+    if (grantKeyOnly) {
+      // Nothing to select.
+    } else if (apiToken !== undefined) {
       if (command.kind !== "profile-list")
         await verifyEnvironmentTokenContext({
           token: apiToken,
@@ -974,6 +982,9 @@ export const runProductionCli = async (
           linkedProjectId: boundSource.project_id,
         }),
     ...(apiToken === undefined ? {} : { apiToken }),
+    ...(environment.OHMYHOST_GRANT_KEY === undefined
+      ? {}
+      : { grantKey: environment.OHMYHOST_GRANT_KEY }),
     commandPrefix: platform.commandPrefix,
     profiles: registry,
     ...(selected === undefined ? {} : { profile: selected }),

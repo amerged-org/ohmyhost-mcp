@@ -12079,7 +12079,7 @@ export const getProjectCompanyAccess = <ThrowOnError extends boolean = true>(
 /**
  * Set project environment Company Login policy
  *
- * Owner-only on Paid workspaces (enabling cloudflare_access requires Paid; mode public remains allowed for cleanup). Sets public or cloudflare_access enforcement, default-host anti-bypass, and public path exemptions.
+ * Owner-only on Paid workspaces (enabling cloudflare_access requires Paid; mode public remains allowed for cleanup). Sets public or cloudflare_access enforcement, default-host anti-bypass, and public path exemptions. Each call replaces the whole policy; an omitted cf_access_aud is cleared, block_default_host becomes true for prod and false for dev, allow_all_workspace_members becomes false and public_paths becomes empty.
  */
 export const putProjectCompanyAccessPolicy = <ThrowOnError extends boolean = true>(
   parameters: {
@@ -12759,7 +12759,7 @@ export const listProjectDatabaseGrants = <ThrowOnError extends boolean = true>(
 /**
  * Create scoped PostgreSQL database data grant
  *
- * Available on Free and Paid workspaces. Creates a least-privilege PostgreSQL grant role and policy with schema_only, read_filtered SECURITY BARRIER views, append_only, write_scoped RPC, or schema_owner tiers.
+ * Available on Free and Paid workspaces. Creates a least-privilege PostgreSQL grant role and policy with schema_only, read_filtered SECURITY BARRIER views, append_only, write_scoped RPC, or schema_owner tiers. Needs projects:write. Rules for auth and platform schemas are refused, and each read_filtered rule needs its own view_name.
  */
 export const createProjectDatabaseGrant = <ThrowOnError extends boolean = true>(
   parameters: {
@@ -12920,7 +12920,7 @@ export const getProjectDatabaseGrant = <ThrowOnError extends boolean = true>(
 /**
  * Update scoped PostgreSQL database data grant
  *
- * Updates policy tiers, views, RPC allowlists, or SQL access toggles on a scoped database data grant and reconciles PostgreSQL privileges.
+ * Updates policy tiers, views, RPC allowlists, or SQL access toggles on a scoped database data grant and reconciles PostgreSQL privileges. Needs projects:write.
  */
 export const updateProjectDatabaseGrant = <ThrowOnError extends boolean = true>(
   parameters: {
@@ -13353,9 +13353,9 @@ export const revokeDatabaseGrantApiKey = <ThrowOnError extends boolean = true>(
 };
 
 /**
- * Execute scoped SQL query or AST-guarded migration with a grant API key
+ * Execute a scoped SQL query with a grant API key
  *
- * Executes read, write, RPC, or pure-DDL owned-schema migration SQL constrained strictly by the resolved grant role.
+ * Executes read, write or RPC SQL constrained strictly by the resolved grant role. Migration mode is disabled for scoped keys.
  */
 export const executeDatabaseGrantQuery = <ThrowOnError extends boolean = true>(
   parameters: {

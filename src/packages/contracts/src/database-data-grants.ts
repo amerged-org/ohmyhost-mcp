@@ -67,6 +67,8 @@ export interface IntrospectedGrantObject {
   readonly synthetic_rows?: readonly Readonly<Record<string, unknown>>[];
 }
 
+// PostgreSQL keeps 63 bytes of a name, and `v_<8 characters of the grant>_` takes the first 11.
+const GRANT_VIEW_NAME_MAX = 52;
 const PG_IDENTIFIER = /^[a-z_][a-z0-9_]{0,62}$/u;
 const RESERVED_SCHEMAS = new Set([
   "information_schema",
@@ -109,6 +111,24 @@ export function assertNonReservedPgSchema(schema: unknown): string {
   if (normalized.startsWith("pg_") || RESERVED_SCHEMAS.has(normalized)) {
     throw new TypeError(
       `Reserved PostgreSQL schema "${normalized}" cannot be governed by data grants`,
+    );
+  }
+  return normalized;
+}
+
+/**
+ * A schema a grant may open. The platform's sign-in tables and the shared view schema can only be
+ * named by a `hidden` rule, which grants nothing.
+ */
+function assertGrantablePgSchema(schema: unknown): string {
+  const normalized = assertNonReservedPgSchema(schema);
+  if (
+    normalized === "auth" ||
+    normalized === "omh_grant_views" ||
+    normalized.startsWith("omh_auth_")
+  ) {
+    throw new TypeError(
+      `Reserved platform schema "${normalized}" cannot be opened by a data grant`,
     );
   }
   return normalized;
@@ -206,7 +226,7 @@ function parseRpcFunctions(raw: unknown): readonly string[] | undefined {
     if (parts.length !== 2) {
       throw new TypeError("rpc_functions entries must use schema.function_name format");
     }
-    const schema = assertNonReservedPgSchema(parts[0]);
+    const schema = assertGrantablePgSchema(parts[0]);
     const fnName = assertValidPgIdentifier(parts[1], "function");
     out.push(`${schema}.${fnName}`);
   }
@@ -225,10 +245,9 @@ export function parseDatabaseDataGrantPolicy(
     throw new TypeError("Grant policy requires 1 to 200 rules");
   }
   const normalizedOwned =
-    ownedSchema === undefined || ownedSchema === null
-      ? null
-      : assertNonReservedPgSchema(ownedSchema);
+    ownedSchema === undefined || ownedSchema === null ? null : assertGrantablePgSchema(ownedSchema);
   const seenTargets = new Set<string>();
+  const seenViews = new Set<string>();
   const rules: DatabaseDataGrantRule[] = [];
 
   for (const rawRule of obj["rules"]) {
@@ -243,7 +262,10 @@ export function parseDatabaseDataGrantPolicy(
     ) {
       throw new TypeError("Invalid grant rule tier");
     }
-    const schema = assertNonReservedPgSchema(r["schema"]);
+    const schema =
+      tier === "hidden"
+        ? assertNonReservedPgSchema(r["schema"])
+        : assertGrantablePgSchema(r["schema"]);
     const table =
       r["table"] === undefined || r["table"] === null
         ? null
@@ -273,6 +295,15 @@ export function parseDatabaseDataGrantPolicy(
           ? `${schema}_${table}_view`
           : null
         : assertValidPgIdentifier(r["view_name"], "view_name");
+    if (tier === "read_filtered" && viewName !== null) {
+      const stored = viewName.slice(0, GRANT_VIEW_NAME_MAX);
+      if (seenViews.has(stored)) {
+        throw new TypeError(
+          `Rules for "${targetKey}" and another table would share the view "${stored}"; set a distinct view_name`,
+        );
+      }
+      seenViews.add(stored);
+    }
     const rowFilterSql =
       r["row_filter_sql"] === undefined || r["row_filter_sql"] === null
         ? null

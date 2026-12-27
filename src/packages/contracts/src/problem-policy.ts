@@ -62,7 +62,7 @@ export const PROBLEM_POLICY = {
   source_upload_conflict: {
     side: "yours",
     next_step:
-      "Read source_upload and operation_get for the original upload. If an earlier save is still finishing, check source_get and continue if it already contains your change, otherwise repeat the unchanged request with the same key.",
+      "Read source_upload and operation_get for the original upload. Finish a switch upload with source_switch and any other upload with source_upload_commit. If an earlier save is still finishing, check source_get and continue if it already contains your change, otherwise repeat the unchanged request with the same key.",
     not_helpful: "Changing the manifest or request body while reusing the same key will not help.",
     status: 409,
     retryable: false,
@@ -91,7 +91,7 @@ export const PROBLEM_POLICY = {
   source_snapshot_invalid: {
     side: "yours",
     next_step:
-      "Read source_get and verify the snapshot against the current binding. For a remote upload, use source_blob_put for missing files and source_upload_commit for the full receipt manifest. For a local snapshot, inspect it with source_inspect before retrying source_publish.",
+      "Read source_get and verify the snapshot against the current binding. For a remote upload, send every file of the complete source with source_blob_put, unchanged files too, then list exactly those receipts when you finish it. To change only some files, use source_changes. For a local snapshot, inspect it with source_inspect before retrying source_publish.",
     status: 409,
     retryable: false,
     action:
@@ -1388,12 +1388,12 @@ export const PROBLEM_POLICY = {
   prod_access_protected: {
     side: "not_set_up",
     next_step:
-      "Use telemetry_monitor_get and project_status to verify that production runtime access is public before enabling availability monitoring.",
+      "Use telemetry_monitor_get and project_status to check that Prod access is public; with Company Login, set the monitor to one of its public paths.",
     status: 409,
     retryable: false,
     title: "Production runtime access is protected",
     action:
-      "External availability probing requires public Prod access mode. Switch Prod access to public or disable the availability monitor before retrying.",
+      "External availability probing sends no login. Switch Prod access to public, or with Company Login monitor one of its public paths on an address Company Login does not block, or disable the availability monitor.",
   },
   company_access_conflict: {
     side: "yours",

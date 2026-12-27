@@ -1011,10 +1011,8 @@ export interface CompanyAccessCliPort {
     grantId: string,
     keyId: string,
   ): Promise<unknown>;
-  executeDatabaseGrantQuery(
-    body: DatabaseDataGrantQueryRequest,
-    grantKey?: string,
-  ): Promise<unknown>;
+  /** Needs a client whose token is the grant key itself. */
+  executeDatabaseGrantQuery(body: DatabaseDataGrantQueryRequest): Promise<unknown>;
 }
 
 /** A webhook answer that names another environment, webhook or delivery than the request did. */
@@ -2930,13 +2928,7 @@ export class GeneratedSdkProductApi implements ProductApi {
         { project_id, environment, grant_id, key_id },
         { client: this.#client },
       ),
-    executeDatabaseGrantQuery: (databaseDataGrantQueryRequest, grantKey) =>
-      executeDatabaseGrantQuery(
-        { databaseDataGrantQueryRequest },
-        {
-          client: this.#client,
-          ...(grantKey ? { headers: { Authorization: `Bearer ${grantKey}` } } : {}),
-        },
-      ),
+    executeDatabaseGrantQuery: (databaseDataGrantQueryRequest) =>
+      executeDatabaseGrantQuery({ databaseDataGrantQueryRequest }, { client: this.#client }),
   };
 }

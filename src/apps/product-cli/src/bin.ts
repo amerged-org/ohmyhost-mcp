@@ -15,6 +15,9 @@ process.exitCode = await runProductionCli(
     ...(process.env["OHMYHOST_TOKEN"] === undefined
       ? {}
       : { OHMYHOST_TOKEN: process.env["OHMYHOST_TOKEN"] }),
+    ...(process.env["OHMYHOST_GRANT_KEY"] === undefined
+      ? {}
+      : { OHMYHOST_GRANT_KEY: process.env["OHMYHOST_GRANT_KEY"] }),
     ...(process.env["OHMYHOST_PROFILE"] === undefined
       ? {}
       : { OHMYHOST_PROFILE: process.env["OHMYHOST_PROFILE"] }),

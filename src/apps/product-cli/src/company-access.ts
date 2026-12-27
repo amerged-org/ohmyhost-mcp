@@ -107,7 +107,7 @@ export const COMPANY_ACCESS_HELP_USAGE = {
   "database grant key-revoke":
     "ohmyhost database grant key-revoke --project ULID --environment dev|prod --grant ULID --key ULID --yes --json",
   "database grant query":
-    "ohmyhost database grant query --sql SQL [--mode query|migrate] [--grant-key TOKEN] --json",
+    "ohmyhost database grant query --sql SQL [--mode query] [--grant-key-stdin] --json (the grant key comes from OHMYHOST_GRANT_KEY or standard input; no login is used)",
 } as const satisfies Readonly<Record<CompanyAccessCommandLabel, string>>;
 
 export type CompanyAccessCliRequest =
@@ -330,8 +330,8 @@ export type CompanyAccessCliRequest =
   | {
       readonly label: "database grant query";
       readonly sql: string;
-      readonly mode: "query" | "migrate";
-      readonly grantKey?: string;
+      readonly mode: "query";
+      readonly grantKeyStdin: boolean;
     };
 
 export function parseCompanyAccessCommandLabel(
@@ -926,17 +926,19 @@ export function parseCompanyAccessRequest(
       };
     }
     case "database grant query": {
-      const opts = parseFlags(values, ["--sql", "--mode", "--grant-key"], fail);
+      // A secret argument would stay in shell history and the process list.
+      if (values.some((v) => v === "--grant-key" || v.startsWith("--grant-key=")))
+        throw fail(
+          "Raw --grant-key arguments are not accepted; set OHMYHOST_GRANT_KEY or use --grant-key-stdin instead.",
+        );
+      const stdinAt = values.indexOf("--grant-key-stdin");
+      if (stdinAt >= 0) values.splice(stdinAt, 1);
+      const opts = parseFlags(values, ["--sql", "--mode"], fail);
       const sql = opts["--sql"]?.trim();
       const mode = opts["--mode"] ?? "query";
       if (!sql) throw fail("--sql is required.");
-      if (mode !== "query" && mode !== "migrate") throw fail("--mode must be query or migrate.");
-      return {
-        label,
-        sql,
-        mode,
-        ...(opts["--grant-key"] ? { grantKey: opts["--grant-key"] } : {}),
-      };
+      if (mode !== "query") throw fail("--mode must be query.");
+      return { label, sql, mode, grantKeyStdin: stdinAt >= 0 };
     }
   }
 }
@@ -1255,10 +1257,10 @@ export async function runCompanyAccessRequest(
       };
     case "database grant query":
       return {
-        ...((await api.executeDatabaseGrantQuery(
-          { sql: request.sql, mode: request.mode },
-          request.grantKey,
-        )) as Record<string, unknown>),
+        ...((await api.executeDatabaseGrantQuery({
+          sql: request.sql,
+          mode: request.mode,
+        })) as Record<string, unknown>),
         status: "succeeded",
       };
   }

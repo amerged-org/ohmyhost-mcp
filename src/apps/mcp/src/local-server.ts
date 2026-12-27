@@ -1159,7 +1159,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
         commitSha: input.commit_sha,
         idempotencyKey: input.idempotency_key,
       }),
-    mutationAnnotations(),
+    destructiveAnnotations(),
   );
   const readProjectContext: ReadResourceTemplateCallback = async (uri, variables, context) => {
     const projectId = identifier.parse(variables["project_id"]);
@@ -1272,7 +1272,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
         hostname: input.hostname,
         idempotencyKey: input.idempotency_key,
       }),
-    mutationAnnotations(),
+    destructiveAnnotations(),
   );
   registerProductTool(
     server,
@@ -3534,7 +3534,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
         mode: input.mode,
         ...(input.team_domain === undefined ? {} : { teamDomain: input.team_domain }),
       }),
-    mutationAnnotations(),
+    destructiveAnnotations(),
   );
   registerProductTool(
     server,
@@ -3583,7 +3583,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
         organizationId: input.organization_id,
         groupId: input.group_id,
       }),
-    mutationAnnotations(),
+    destructiveAnnotations(),
   );
   registerProductTool(
     server,
@@ -3611,7 +3611,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
         groupId: input.group_id,
         memberId: input.member_id,
       }),
-    mutationAnnotations(),
+    destructiveAnnotations(),
   );
   registerProductTool(
     server,
@@ -3650,7 +3650,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
         organizationId: input.organization_id,
         memberId: input.member_id,
       }),
-    mutationAnnotations(),
+    destructiveAnnotations(),
   );
   registerProductTool(
     server,
@@ -3704,7 +3704,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
         organizationId: input.organization_id,
         bundleId: input.bundle_id,
       }),
-    mutationAnnotations(),
+    destructiveAnnotations(),
   );
   registerProductTool(
     server,
@@ -3722,7 +3722,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
     server,
     dependencies,
     "project_company_access_policy_set",
-    "Owner-only. Configures Company Login mode (public or cloudflare_access), default-host anti-bypass, and public path exemptions for a project environment.",
+    "Owner-only. Configures Company Login mode (public or cloudflare_access), default-host anti-bypass, and public path exemptions for a project environment. Each call replaces the whole policy; an omitted cf_access_aud is cleared, block_default_host becomes true for prod and false for dev, allow_all_workspace_members becomes false and public_paths becomes empty.",
     z.object({
       project_id: identifier,
       environment: z.enum(["dev", "prod"]),
@@ -3746,7 +3746,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
           : { allowAllWorkspaceMembers: input.allow_all_workspace_members }),
         ...(input.public_paths === undefined ? {} : { publicPaths: input.public_paths }),
       }),
-    mutationAnnotations(),
+    destructiveAnnotations(),
   );
   registerProductTool(
     server,
@@ -3787,7 +3787,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
         environment: input.environment,
         grantId: input.grant_id,
       }),
-    mutationAnnotations(),
+    destructiveAnnotations(),
   );
   registerProductTool(
     server,
@@ -3811,7 +3811,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
         organizationId: input.organization_id,
         webhookId: input.webhook_id,
       }),
-    mutationAnnotations(),
+    destructiveAnnotations(),
   );
   registerProductTool(
     server,
@@ -4010,7 +4010,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
             : { allow_sql_export: input.allow_sql_export }),
         },
       }),
-    mutationAnnotations(),
+    destructiveAnnotations(),
   );
   registerProductTool(
     server,
@@ -4032,7 +4032,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
         environment: input.environment,
         grantId: input.grant_id,
       }),
-    mutationAnnotations(),
+    destructiveAnnotations(),
   );
   registerProductTool(
     server,
@@ -4112,7 +4112,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
         projectId: input.project_id,
         environment: input.environment,
       }),
-    mutationAnnotations(),
+    destructiveAnnotations(),
   );
   registerProductTool(
     server,
@@ -4156,7 +4156,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
         grantId: input.grant_id,
         keyId: input.key_id,
       }),
-    mutationAnnotations(),
+    destructiveAnnotations(),
   );
   registerProductTool(
     server,
@@ -4238,7 +4238,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
         idempotencyKey: input.idempotency_key,
       });
     },
-    mutationAnnotations(),
+    destructiveAnnotations(),
   );
   registerProductTool(
     server,
@@ -4262,7 +4262,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
         idempotencyKey: input.idempotency_key,
       });
     },
-    mutationAnnotations(),
+    destructiveAnnotations(),
   );
   registerProductTool(
     server,
@@ -4339,7 +4339,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
         idempotencyKey: input.idempotency_key,
       });
     },
-    mutationAnnotations(),
+    destructiveAnnotations(),
   );
   registerProductTool(
     server,
@@ -4457,7 +4457,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
         idempotencyKey: input.idempotency_key,
       });
     },
-    mutationAnnotations(),
+    destructiveAnnotations(),
   );
   registerProductTool(
     server,
@@ -4538,7 +4538,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
         idempotencyKey: input.idempotency_key,
       });
     },
-    mutationAnnotations(),
+    destructiveAnnotations(),
   );
   registerProductTool(
     server,
@@ -5126,6 +5126,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
         instruction: `Pass the provider secret on stdin in a local terminal; ${account.runs}. Never put it in MCP, arguments, source, or logs.`,
       };
     },
+    mutationAnnotations(),
   );
 
   registerProductTool(
@@ -5481,7 +5482,7 @@ function registerManagedSourceTools(
           restore_commit_sha: input.restore_commit_sha,
         }),
       }),
-    mutationAnnotations(),
+    destructiveAnnotations(),
   );
   registerProductTool(
     server,

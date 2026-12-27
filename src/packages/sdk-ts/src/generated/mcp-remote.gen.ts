@@ -94,9 +94,9 @@ import {
   writeProjectDatabase,
 } from "./sdk.gen.js";
 export const remoteMcpContractSha256 =
-  "c549adadf3bb6e6cc50879e78930fcb4a9a454d280f1bdd2a6f87524ee86d0c3";
+  "52f7d741dd26565899ec5c4d5db6bc66afa8cbd638b02a027317e0e904129670";
 export const remoteMcpContractVersion = "0.0.0";
-export const remoteMcpReleaseVersion = "0.1.123";
+export const remoteMcpReleaseVersion = "0.1.124";
 export interface RemoteMcpOperation {
   operationId: string;
   method: string;
@@ -29604,7 +29604,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     path: "/v1/projects/{project_id}/environments/{environment}/company-access/policy",
     summary: "Set project environment Company Login policy",
     description:
-      "Owner-only on Paid workspaces (enabling cloudflare_access requires Paid; mode public remains allowed for cleanup). Sets public or cloudflare_access enforcement, default-host anti-bypass, and public path exemptions.",
+      "Owner-only on Paid workspaces (enabling cloudflare_access requires Paid; mode public remains allowed for cleanup). Sets public or cloudflare_access enforcement, default-host anti-bypass, and public path exemptions. Each call replaces the whole policy; an omitted cf_access_aud is cleared, block_default_host becomes true for prod and false for dev, allow_all_workspace_members becomes false and public_paths becomes empty.",
     disposition: "named",
     toolNames: ["project_company_access_policy_set"],
     requestBody: {
@@ -30851,7 +30851,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     path: "/v1/projects/{project_id}/environments/{environment}/database/grants",
     summary: "Create scoped PostgreSQL database data grant",
     description:
-      "Available on Free and Paid workspaces. Creates a least-privilege PostgreSQL grant role and policy with schema_only, read_filtered SECURITY BARRIER views, append_only, write_scoped RPC, or schema_owner tiers.",
+      "Available on Free and Paid workspaces. Creates a least-privilege PostgreSQL grant role and policy with schema_only, read_filtered SECURITY BARRIER views, append_only, write_scoped RPC, or schema_owner tiers. Needs projects:write. Rules for auth and platform schemas are refused, and each read_filtered rule needs its own view_name.",
     disposition: "named",
     toolNames: ["database_grant_create"],
     requestBody: {
@@ -31211,7 +31211,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     path: "/v1/projects/{project_id}/environments/{environment}/database/grants/{grant_id}",
     summary: "Update scoped PostgreSQL database data grant",
     description:
-      "Updates policy tiers, views, RPC allowlists, or SQL access toggles on a scoped database data grant and reconciles PostgreSQL privileges.",
+      "Updates policy tiers, views, RPC allowlists, or SQL access toggles on a scoped database data grant and reconciles PostgreSQL privileges. Needs projects:write.",
     disposition: "named",
     toolNames: ["database_grant_update"],
     requestBody: {
@@ -32151,9 +32151,9 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     operationId: "executeDatabaseGrantQuery",
     method: "POST",
     path: "/v1/database-grants/query",
-    summary: "Execute scoped SQL query or AST-guarded migration with a grant API key",
+    summary: "Execute a scoped SQL query with a grant API key",
     description:
-      "Executes read, write, RPC, or pure-DDL owned-schema migration SQL constrained strictly by the resolved grant role.",
+      "Executes read, write or RPC SQL constrained strictly by the resolved grant role. Migration mode is disabled for scoped keys.",
     disposition: "excluded",
     toolNames: [],
     reason:
@@ -36775,7 +36775,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
       "Apply the migration files at commit_sha to the project's selected Dev or Prod database, provisioning it if needed. Dev requires active Paid access. Prod and Dev with shared data require publication permission. Shared Dev and Prod use the same database. The job skips applied files, rejects edits to applied files and changes the database without building, deploying or publishing. Missing migrations, noncanonical filenames and missing database configuration are rejected before queuing. Returns an operation that starts within about a minute. A failed file is identified in error.migration. A job ending in database_migrate_unavailable leaves no partially applied file. Requires confirm: true.",
     annotations: {
       readOnlyHint: false,
-      destructiveHint: false,
+      destructiveHint: true,
       idempotentHint: true,
       openWorldHint: false,
     },
