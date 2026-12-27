@@ -41,6 +41,7 @@ export {
 
 export * from "./user-token-file.js";
 export * from "./native-auth.js";
+export * from "./shared-backends.js";
 export * from "./dev-edge.js";
 export * from "./dev-cron.js";
 export * from "./dev-webhook.js";

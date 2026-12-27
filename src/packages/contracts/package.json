@@ -182,6 +182,26 @@
       "types": "./dist/database-data-grants.d.ts",
       "import": "./dist/database-data-grants.js"
     },
+    "./shared-backends": {
+      "source": "./src/shared-backends.ts",
+      "types": "./dist/shared-backends.d.ts",
+      "import": "./dist/shared-backends.js"
+    },
+    "./shared-database-policy": {
+      "source": "./src/shared-database-policy.ts",
+      "types": "./dist/shared-database-policy.d.ts",
+      "import": "./dist/shared-database-policy.js"
+    },
+    "./shared-storage-policy": {
+      "source": "./src/shared-storage-policy.ts",
+      "types": "./dist/shared-storage-policy.d.ts",
+      "import": "./dist/shared-storage-policy.js"
+    },
+    "./shared-identity": {
+      "source": "./src/shared-identity.ts",
+      "types": "./dist/shared-identity.d.ts",
+      "import": "./dist/shared-identity.js"
+    },
     "./database-tables": {
       "source": "./src/database-tables.ts",
       "types": "./dist/database-tables.d.ts",

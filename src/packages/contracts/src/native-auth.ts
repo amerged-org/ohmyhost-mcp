@@ -159,6 +159,8 @@ const PUBLIC_ROUTES: Readonly<Record<string, readonly string[]>> = Object.freeze
     "/callback/google",
     "/callback/github",
     "/list-accounts",
+    "/shared-identity-consent",
+    "/callback/shared-identity",
   ]),
   POST: Object.freeze([
     "/sign-up/email",
@@ -174,6 +176,9 @@ const PUBLIC_ROUTES: Readonly<Record<string, readonly string[]>> = Object.freeze
     "/accept-invitation",
     "/reauthenticate",
     "/enroll-recovery",
+    "/link-shared-identity",
+    "/unlink-shared-identity",
+    "/shared-identity-consent",
   ]),
 });
 

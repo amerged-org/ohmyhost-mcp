@@ -1415,6 +1415,46 @@ export const PROBLEM_POLICY = {
     action:
       "The requested scoped database data grant conflicts with existing grant names, schema permissions, or PostgreSQL identifiers. Inspect 'ohmyhost database grant list --project ULID --environment dev --json' first.",
   },
+  shared_backend_changed: {
+    side: "yours",
+    next_step:
+      "Call shared_backend_get and compare its rights, state and revision with what you were about to do. Show the user the current rights again before an approval.",
+    status: 409,
+    retryable: false,
+    title: "Shared backend changed",
+    action:
+      "Read it with 'ohmyhost shared-backends get --project ULID --environment ENV --share ULID --json', check its current rights and state, then repeat the change with its current revision.",
+  },
+  shared_backend_refused: {
+    side: "yours",
+    next_step:
+      "Read detail: it names the rule that stopped this. Correct the table or project it names, or change the rights with shared_backend_update. Do not widen the rights to get past the refusal.",
+    status: 409,
+    retryable: false,
+    title: "Shared backend refused",
+    action:
+      "Read detail for the rule that stopped this, correct the share, the table or the project it names, then repeat the request.",
+  },
+  shared_backend_dependents_exist: {
+    side: "yours",
+    next_step:
+      "Call shared_backend_list for dev and prod with direction provided, tell the user which apps would lose their data, and end those shares with shared_backend_revoke only after the user confirms.",
+    status: 409,
+    retryable: false,
+    title: "Other apps use this backend",
+    action:
+      "List the shares with 'ohmyhost shared-backends list --project ULID --environment ENV --json', end each active one deliberately, then plan the deletion again.",
+  },
+  shared_identity_roles_not_admitted: {
+    side: "yours",
+    next_step:
+      "Call shared_identity_get for the project's roles and shared_backend_people_list for the roles this share allows. Add the role there first if the user wants it.",
+    status: 409,
+    retryable: false,
+    title: "Shared role not allowed",
+    action:
+      "Define the role with 'ohmyhost shared-backends identity-set' and allow it for the share with 'ohmyhost shared-backends roles-set', then assign it.",
+  },
 } as const satisfies Readonly<
   Record<
     string,

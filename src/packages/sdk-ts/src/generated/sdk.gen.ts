@@ -20,6 +20,8 @@ import type {
   ApplicationDomainIdentityRequest,
   ApplyPaidProjectDomainErrors,
   ApplyPaidProjectDomainResponses,
+  ApproveSharedBackendErrors,
+  ApproveSharedBackendResponses,
   AuthorizeApplicationDomainIdentityDnsErrors,
   AuthorizeApplicationDomainIdentityDnsResponses,
   AuthorizeWorkspaceMailDomainDnsErrors,
@@ -126,6 +128,8 @@ import type {
   CreateSecretInputRequest,
   CreateSecretInputRequestErrors,
   CreateSecretInputRequestResponses,
+  CreateSharedBackendErrors,
+  CreateSharedBackendResponses,
   CreateUserApiKeyErrors,
   CreateUserApiKeyResponses,
   CreateWorkspaceMailDomainErrors,
@@ -303,6 +307,10 @@ import type {
   GetPublicDeploymentStatsResponses,
   GetSecretInputRequestErrors,
   GetSecretInputRequestResponses,
+  GetSharedBackendErrors,
+  GetSharedBackendResponses,
+  GetSharedIdentityErrors,
+  GetSharedIdentityResponses,
   GetTelemetryMonitorErrors,
   GetTelemetryMonitorResponses,
   GetWorkspaceMailDomainDnsAuthorizationErrors,
@@ -370,6 +378,12 @@ import type {
   ListProjectDatabaseWebhooksResponses,
   ListProjectsErrors,
   ListProjectsResponses,
+  ListSharedBackendEventsErrors,
+  ListSharedBackendEventsResponses,
+  ListSharedBackendPeopleErrors,
+  ListSharedBackendPeopleResponses,
+  ListSharedBackendsErrors,
+  ListSharedBackendsResponses,
   ListTelemetryEventsErrors,
   ListTelemetryEventsResponses,
   ListTelemetrySinksErrors,
@@ -495,6 +509,8 @@ import type {
   RevokeProjectPreviewShareLinkResponses,
   RevokeProjectProdShareLinkErrors,
   RevokeProjectProdShareLinkResponses,
+  RevokeSharedBackendErrors,
+  RevokeSharedBackendResponses,
   RevokeUserApiKeyErrors,
   RevokeUserApiKeyResponses,
   RevokeWorkspaceMailDomainDnsAuthorizationErrors,
@@ -534,7 +550,15 @@ import type {
   SetProjectPreviewAccessModeResponses,
   SetProjectProdAccessModeErrors,
   SetProjectProdAccessModeResponses,
+  SetSharedBackendRolesErrors,
+  SetSharedBackendRolesResponses,
+  SharedBackendApproveRequest,
+  SharedBackendCreateRequest,
+  SharedBackendPersonUpdateRequest,
+  SharedBackendUpdateRequest,
+  SharedIdentityUpdateRequest,
   SharedMailDnsAuthorizationRequest,
+  SharedRolesRequest,
   StartContainerJobRunErrors,
   StartContainerJobRunResponses,
   StopProjectPreviewErrors,
@@ -572,6 +596,12 @@ import type {
   UpdateNativeAuthProviderResponses,
   UpdateProjectDatabaseGrantErrors,
   UpdateProjectDatabaseGrantResponses,
+  UpdateSharedBackendErrors,
+  UpdateSharedBackendPersonErrors,
+  UpdateSharedBackendPersonResponses,
+  UpdateSharedBackendResponses,
+  UpdateSharedIdentityErrors,
+  UpdateSharedIdentityResponses,
   UpsertCompanyAccessMemberErrors,
   UpsertCompanyAccessMemberResponses,
   UserApiKeyId,
@@ -12703,6 +12733,640 @@ export const listOrganizationPortalTemplates = <ThrowOnError extends boolean = t
     url: "/v1/organizations/{organization_id}/portal/templates",
     ...options,
     ...params,
+  });
+};
+
+/**
+ * List shared backends
+ *
+ * Lists the shares of a project environment: provided to other apps, or consumed from another project. Needs projects:read.
+ */
+export const listSharedBackends = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    environment: "dev" | "prod";
+    direction?: "provided" | "consumed";
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<ListSharedBackendsResponses, ListSharedBackendsErrors, ThrowOnError, "data"> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { in: "path", key: "environment" },
+          { in: "query", key: "direction" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).get<
+    ListSharedBackendsResponses,
+    ListSharedBackendsErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/environments/{environment}/shared-backends",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * Propose a shared backend
+ *
+ * Proposes exact rights for one other project of the same workspace, region and environment. The share stays pending and opens nothing until it is approved. Available on Free and Paid. Needs projects:write in both projects.
+ */
+export const createSharedBackend = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    environment: "dev" | "prod";
+    sharedBackendCreateRequest: SharedBackendCreateRequest;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<CreateSharedBackendResponses, CreateSharedBackendErrors, ThrowOnError, "data"> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { in: "path", key: "environment" },
+          { key: "sharedBackendCreateRequest", map: "body" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).post<
+    CreateSharedBackendResponses,
+    CreateSharedBackendErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/environments/{environment}/shared-backends",
+    ...options,
+    ...params,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+      ...params.headers,
+    },
+  });
+};
+
+/**
+ * End a shared backend
+ *
+ * Ends the share for good, from either side. New access stops at once. A file link that was already issued works for up to 60 seconds, an upload that was already started for up to five minutes. All data stays with its owner. Needs projects:write.
+ */
+export const revokeSharedBackend = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    environment: "dev" | "prod";
+    share_id: Ulid;
+    expected_revision?: number;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<RevokeSharedBackendResponses, RevokeSharedBackendErrors, ThrowOnError, "data"> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { in: "path", key: "environment" },
+          { in: "path", key: "share_id" },
+          { in: "query", key: "expected_revision" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).delete<
+    RevokeSharedBackendResponses,
+    RevokeSharedBackendErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/environments/{environment}/shared-backends/{share_id}",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * Read a shared backend
+ *
+ * Reads one share from either side. Needs projects:read.
+ */
+export const getSharedBackend = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    environment: "dev" | "prod";
+    share_id: Ulid;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<GetSharedBackendResponses, GetSharedBackendErrors, ThrowOnError, "data"> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { in: "path", key: "environment" },
+          { in: "path", key: "share_id" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).get<
+    GetSharedBackendResponses,
+    GetSharedBackendErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/environments/{environment}/shared-backends/{share_id}",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * Change the rights of a shared backend
+ *
+ * Replaces the named parts of the rights. The share stops at once and stays pending until it is approved again. Only the project that owns the data can change it. Needs projects:write.
+ */
+export const updateSharedBackend = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    environment: "dev" | "prod";
+    share_id: Ulid;
+    sharedBackendUpdateRequest: SharedBackendUpdateRequest;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<UpdateSharedBackendResponses, UpdateSharedBackendErrors, ThrowOnError, "data"> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { in: "path", key: "environment" },
+          { in: "path", key: "share_id" },
+          { key: "sharedBackendUpdateRequest", map: "body" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).patch<
+    UpdateSharedBackendResponses,
+    UpdateSharedBackendErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/environments/{environment}/shared-backends/{share_id}",
+    ...options,
+    ...params,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+      ...params.headers,
+    },
+  });
+};
+
+/**
+ * Approve a shared backend
+ *
+ * Approves exactly the rights with this policy_digest and opens them to the consumer. Only on the side of the project that owns the data, by a person with projects:write in both projects. Nothing is open until all rights are in place; if that fails, the share stays activating and the same approval tries again.
+ */
+export const approveSharedBackend = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    environment: "dev" | "prod";
+    share_id: Ulid;
+    sharedBackendApproveRequest: SharedBackendApproveRequest;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  ApproveSharedBackendResponses,
+  ApproveSharedBackendErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { in: "path", key: "environment" },
+          { in: "path", key: "share_id" },
+          { key: "sharedBackendApproveRequest", map: "body" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).post<
+    ApproveSharedBackendResponses,
+    ApproveSharedBackendErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/environments/{environment}/shared-backends/{share_id}/approve",
+    ...options,
+    ...params,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+      ...params.headers,
+    },
+  });
+};
+
+/**
+ * Read the history of a shared backend
+ *
+ * Lists who proposed, changed, approved and ended the share, newest first. Needs projects:read.
+ */
+export const listSharedBackendEvents = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    environment: "dev" | "prod";
+    share_id: Ulid;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  ListSharedBackendEventsResponses,
+  ListSharedBackendEventsErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { in: "path", key: "environment" },
+          { in: "path", key: "share_id" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).get<
+    ListSharedBackendEventsResponses,
+    ListSharedBackendEventsErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/environments/{environment}/shared-backends/{share_id}/events",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * List the linked people of a shared backend
+ *
+ * Lists the people who linked their own accounts of both apps, and the roles this share may use. Contains no email addresses. Needs auth:read on the project that owns the data.
+ */
+export const listSharedBackendPeople = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    environment: "dev" | "prod";
+    share_id: Ulid;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  ListSharedBackendPeopleResponses,
+  ListSharedBackendPeopleErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { in: "path", key: "environment" },
+          { in: "path", key: "share_id" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).get<
+    ListSharedBackendPeopleResponses,
+    ListSharedBackendPeopleErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/environments/{environment}/shared-backends/{share_id}/people",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * Set the roles a shared backend may use
+ *
+ * Replaces the list of roles that count in this share. A role must exist in the shared sign-in of the owning project. It gives nobody a role. Needs auth:manage on the project that owns the data.
+ */
+export const setSharedBackendRoles = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    environment: "dev" | "prod";
+    share_id: Ulid;
+    sharedRolesRequest: SharedRolesRequest;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  SetSharedBackendRolesResponses,
+  SetSharedBackendRolesErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { in: "path", key: "environment" },
+          { in: "path", key: "share_id" },
+          { key: "sharedRolesRequest", map: "body" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).put<
+    SetSharedBackendRolesResponses,
+    SetSharedBackendRolesErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/environments/{environment}/shared-backends/{share_id}/roles",
+    ...options,
+    ...params,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+      ...params.headers,
+    },
+  });
+};
+
+/**
+ * Change a linked person of a shared backend
+ *
+ * Send either roles or blocked. roles replaces the person's roles in this share. blocked true ends their access through this share at once, false lets them link again. Their accounts in both apps stay as they are. Needs auth:manage on the project that owns the data.
+ */
+export const updateSharedBackendPerson = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    environment: "dev" | "prod";
+    share_id: Ulid;
+    link_id: Ulid;
+    sharedBackendPersonUpdateRequest: SharedBackendPersonUpdateRequest;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  UpdateSharedBackendPersonResponses,
+  UpdateSharedBackendPersonErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { in: "path", key: "environment" },
+          { in: "path", key: "share_id" },
+          { in: "path", key: "link_id" },
+          { key: "sharedBackendPersonUpdateRequest", map: "body" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).patch<
+    UpdateSharedBackendPersonResponses,
+    UpdateSharedBackendPersonErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/environments/{environment}/shared-backends/{share_id}/people/{link_id}",
+    ...options,
+    ...params,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+      ...params.headers,
+    },
+  });
+};
+
+/**
+ * Read the shared sign-in of a project
+ *
+ * Reads whether people of this project may link their account to their account in an app that uses this backend, and the project's roles. Off by default. Needs auth:read.
+ */
+export const getSharedIdentity = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    environment: "dev" | "prod";
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<GetSharedIdentityResponses, GetSharedIdentityErrors, ThrowOnError, "data"> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { in: "path", key: "environment" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).get<
+    GetSharedIdentityResponses,
+    GetSharedIdentityErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/environments/{environment}/shared-identity",
+    ...options,
+    ...params,
+  });
+};
+
+/**
+ * Set the shared sign-in of a project
+ *
+ * Turns the shared sign-in on or off and replaces the project's roles. Turning it off stops every linked person at once. It links nobody and assigns no role. Needs auth:manage.
+ */
+export const updateSharedIdentity = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    project_id: Ulid;
+    environment: "dev" | "prod";
+    sharedIdentityUpdateRequest: SharedIdentityUpdateRequest;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  UpdateSharedIdentityResponses,
+  UpdateSharedIdentityErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "path", key: "project_id" },
+          { in: "path", key: "environment" },
+          { key: "sharedIdentityUpdateRequest", map: "body" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).put<
+    UpdateSharedIdentityResponses,
+    UpdateSharedIdentityErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/environments/{environment}/shared-identity",
+    ...options,
+    ...params,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+      ...params.headers,
+    },
   });
 };
 

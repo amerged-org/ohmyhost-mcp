@@ -2,6 +2,7 @@
 import type { Client as OhMyHostClient } from "./client/index.js";
 import {
   applyPaidProjectDomain,
+  approveSharedBackend,
   cancelContainerJobRun,
   changeDatabaseCompute,
   changeProjectHandle,
@@ -19,6 +20,7 @@ import {
   createProjectDatabaseWatch,
   createProjectPreviewAccessTicket,
   createProjectProdAccessTicket,
+  createSharedBackend,
   deactivateDatabaseWebhookSubscription,
   deleteEnvironmentSecret,
   deleteManagedMailDomain,
@@ -54,6 +56,8 @@ import {
   getProjectMailReputation,
   getProjectPoweredByFlag,
   getProjectSourceAutoDeploy,
+  getSharedBackend,
+  getSharedIdentity,
   listAuditEvents,
   listConnectionProviders,
   listFunctionRuns,
@@ -61,6 +65,9 @@ import {
   listOrganizationMcpConnections,
   listProjectDatabaseAccess,
   listProjectDatabaseWatches,
+  listSharedBackendEvents,
+  listSharedBackendPeople,
+  listSharedBackends,
   migrateDatabase,
   planPaidProjectDomain,
   planProjectDataChange,
@@ -76,6 +83,7 @@ import {
   revokeProjectDevShareLink,
   revokeProjectPreviewShareLink,
   revokeProjectProdShareLink,
+  revokeSharedBackend,
   rotateProjectDevShareLink,
   rotateProjectPreviewShareLink,
   rotateProjectProdShareLink,
@@ -87,16 +95,20 @@ import {
   setProjectPoweredByFlag,
   setProjectPreviewAccessMode,
   setProjectProdAccessMode,
+  setSharedBackendRoles,
   startContainerJobRun,
   submitFeedback,
   testProjectDatabaseWebhook,
+  updateSharedBackend,
+  updateSharedBackendPerson,
+  updateSharedIdentity,
   verifyManagedMailWebhook,
   writeProjectDatabase,
 } from "./sdk.gen.js";
 export const remoteMcpContractSha256 =
-  "52f7d741dd26565899ec5c4d5db6bc66afa8cbd638b02a027317e0e904129670";
+  "d8c0c6fa56baf0630d0e7f35d847167ddef7ad8a94b29c3d3b0c7af184df9bd0";
 export const remoteMcpContractVersion = "0.0.0";
-export const remoteMcpReleaseVersion = "0.1.124";
+export const remoteMcpReleaseVersion = "0.1.125";
 export interface RemoteMcpOperation {
   operationId: string;
   method: string;
@@ -20278,7 +20290,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
           items: {
             type: "string",
             pattern:
-              "^(?!pg_)(?!omh_auth_)(?!ohmyhost$)(?!pgcf$)(?!information_schema$)[a-z_][a-z0-9_]{0,62}$",
+              "^(?!pg_)(?!omh_auth_)(?!omh_share(?:d$|_))(?!ohmyhost$)(?!pgcf$)(?!information_schema$)[a-z_][a-z0-9_]{0,62}$",
           },
         },
         confirmed: { type: "boolean", const: true },
@@ -20350,7 +20362,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
                 items: {
                   type: "string",
                   pattern:
-                    "^(?!pg_)(?!omh_auth_)(?!ohmyhost$)(?!pgcf$)(?!information_schema$)[a-z_][a-z0-9_]{0,62}$",
+                    "^(?!pg_)(?!omh_auth_)(?!omh_share(?:d$|_))(?!ohmyhost$)(?!pgcf$)(?!information_schema$)[a-z_][a-z0-9_]{0,62}$",
                 },
               },
             },
@@ -30664,6 +30676,2761 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
           enum: ["dev", "prod"],
           description: "Target project environment (dev or prod).",
         },
+        direction: {
+          type: "string",
+          enum: ["provided", "consumed"],
+          default: "provided",
+          description:
+            "provided lists the apps that use this project's backend, consumed the backends this app uses.",
+        },
+      },
+      required: ["project_id", "environment"],
+      additionalProperties: false,
+    },
+    operationId: "listSharedBackends",
+    method: "GET",
+    path: "/v1/projects/{project_id}/environments/{environment}/shared-backends",
+    summary: "List shared backends",
+    description:
+      "Lists the shares of a project environment: provided to other apps, or consumed from another project. Needs projects:read.",
+    disposition: "named",
+    toolNames: ["shared_backend_list"],
+    parameters: [
+      {
+        name: "X-Request-Id",
+        in: "header",
+        description: "Optional caller-provided correlation identifier.",
+        required: false,
+        schema: { type: "string", minLength: 1, maxLength: 128 },
+      },
+      {
+        name: "project_id",
+        in: "path",
+        description: "Project identifier.",
+        required: true,
+        schema: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+      },
+      {
+        name: "environment",
+        in: "path",
+        description: "Target project environment (dev or prod).",
+        required: true,
+        schema: { type: "string", enum: ["dev", "prod"] },
+      },
+      {
+        name: "direction",
+        in: "query",
+        description:
+          "provided lists the apps that use this project's backend, consumed the backends this app uses.",
+        required: false,
+        schema: { type: "string", enum: ["provided", "consumed"], default: "provided" },
+      },
+    ],
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["shared_backends"],
+      properties: {
+        shared_backends: {
+          type: "array",
+          maxItems: 200,
+          items: {
+            type: "object",
+            additionalProperties: false,
+            required: [
+              "share_id",
+              "alias",
+              "state",
+              "revision",
+              "environment",
+              "region",
+              "owner",
+              "consumer",
+              "subject_source",
+              "database",
+              "storage",
+              "policy_digest",
+              "created_at",
+              "approved_at",
+              "revoked_at",
+              "last_used_at",
+              "cleanup_pending",
+            ],
+            properties: {
+              share_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+              alias: {
+                type: "string",
+                description: "Name the consumer's code uses for this share.",
+                pattern: "^[a-z][a-z0-9_-]{0,62}$",
+              },
+              state: {
+                type: "string",
+                description:
+                  "activating means approved, but closed until every right is in place. Approve again if it stays so.",
+                enum: ["pending", "activating", "active", "revoked"],
+              },
+              revision: { type: "integer", minimum: 1 },
+              environment: { type: "string", enum: ["dev", "prod"] },
+              region: { type: "string", enum: ["us", "eu"] },
+              owner: {
+                type: "object",
+                additionalProperties: false,
+                required: ["project_id", "project_name"],
+                properties: {
+                  project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+                  project_name: { type: "string" },
+                },
+              },
+              consumer: {
+                type: "object",
+                additionalProperties: false,
+                required: ["project_id", "project_name", "connected"],
+                properties: {
+                  project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+                  project_name: { type: "string" },
+                  connected: {
+                    type: "boolean",
+                    description:
+                      "The live deployment was made after this share. If false, nothing is open to it; deploy the app once.",
+                  },
+                },
+              },
+              subject_source: {
+                type: "string",
+                enum: ["none", "consumer_app", "shared_identity"],
+                description:
+                  "Who vouches for the person behind a call. none: nobody. consumer_app: the app names them, which is not proof. shared_identity: ohmyho.st checks the signed-in person on every call; needed for own rows, own folders and roles.",
+              },
+              database: {
+                anyOf: [
+                  {
+                    type: "object",
+                    description:
+                      "Every table, column and operation that is not named stays closed.",
+                    additionalProperties: false,
+                    required: ["tables"],
+                    properties: {
+                      tables: {
+                        type: "array",
+                        minItems: 1,
+                        maxItems: 100,
+                        items: {
+                          type: "object",
+                          description:
+                            "A table with row-level security cannot be shared, because its policies would not hold here.",
+                          additionalProperties: false,
+                          required: ["schema", "table", "operations", "columns"],
+                          properties: {
+                            schema: { type: "string", minLength: 1, maxLength: 63 },
+                            table: { type: "string", minLength: 1, maxLength: 63 },
+                            operations: {
+                              type: "array",
+                              minItems: 1,
+                              maxItems: 4,
+                              uniqueItems: true,
+                              items: {
+                                type: "string",
+                                enum: ["select", "insert", "update", "delete"],
+                              },
+                            },
+                            columns: {
+                              type: "array",
+                              description: "The only columns the app can read or write.",
+                              minItems: 1,
+                              maxItems: 100,
+                              uniqueItems: true,
+                              items: { type: "string", minLength: 1, maxLength: 63 },
+                            },
+                            row_filter_sql: {
+                              description:
+                                "Limits the rows for everybody, for example published = true.",
+                              anyOf: [
+                                { type: "string", minLength: 1, maxLength: 512 },
+                                { type: "null" },
+                              ],
+                            },
+                            row_rule: {
+                              description:
+                                "Each person reaches only rows whose column is their verified user ID.",
+                              anyOf: [
+                                {
+                                  type: "object",
+                                  additionalProperties: false,
+                                  required: ["column"],
+                                  properties: {
+                                    column: { type: "string", minLength: 1, maxLength: 63 },
+                                    bypass_roles: {
+                                      type: "array",
+                                      description:
+                                        "People with one of these roles reach every row.",
+                                      minItems: 1,
+                                      maxItems: 20,
+                                      uniqueItems: true,
+                                      items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                                    },
+                                  },
+                                },
+                                { type: "null" },
+                              ],
+                            },
+                            required_roles: {
+                              type: "array",
+                              description: "Only people with one of these roles.",
+                              minItems: 1,
+                              maxItems: 20,
+                              uniqueItems: true,
+                              items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                  { type: "null" },
+                ],
+              },
+              storage: {
+                anyOf: [
+                  {
+                    type: "object",
+                    description: "Every folder and operation that is not named stays closed.",
+                    additionalProperties: false,
+                    required: ["prefixes"],
+                    properties: {
+                      prefixes: {
+                        type: "array",
+                        minItems: 1,
+                        maxItems: 32,
+                        items: {
+                          type: "object",
+                          additionalProperties: false,
+                          required: ["prefix", "operations"],
+                          properties: {
+                            prefix: {
+                              type: "string",
+                              description:
+                                "Folder path that ends in /. One folder name may be {subject}, each person's own folder.",
+                              minLength: 2,
+                              maxLength: 511,
+                            },
+                            operations: {
+                              type: "array",
+                              description:
+                                "replace and delete are never implied by another operation.",
+                              minItems: 1,
+                              maxItems: 5,
+                              uniqueItems: true,
+                              items: {
+                                type: "string",
+                                enum: ["list", "get", "create", "replace", "delete"],
+                              },
+                            },
+                            required_roles: {
+                              type: "array",
+                              description: "Only people with one of these roles.",
+                              minItems: 1,
+                              maxItems: 16,
+                              uniqueItems: true,
+                              items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                  { type: "null" },
+                ],
+              },
+              policy_digest: { type: "string", pattern: "^[0-9a-f]{64}$" },
+              created_at: { type: "string", format: "date-time" },
+              approved_at: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+              revoked_at: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+              last_used_at: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+              cleanup_pending: {
+                type: "boolean",
+                description:
+                  "The database role of an ended share still has to be removed. It opens nothing.",
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+  {
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project_id", "environment", "consumer_project_id", "alias"],
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "Target project environment (dev or prod).",
+        },
+        consumer_project_id: {
+          description:
+            "The app that will use the data. It must be another project of the same workspace.",
+          allOf: [{ type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" }],
+        },
+        alias: {
+          type: "string",
+          description: "Name the consumer's code uses for this share.",
+          pattern: "^[a-z][a-z0-9_-]{0,62}$",
+        },
+        subject_source: {
+          type: "string",
+          enum: ["none", "consumer_app", "shared_identity"],
+          description:
+            "Who vouches for the person behind a call. none: nobody. consumer_app: the app names them, which is not proof. shared_identity: ohmyho.st checks the signed-in person on every call; needed for own rows, own folders and roles.",
+        },
+        database: {
+          anyOf: [
+            {
+              type: "object",
+              description: "Every table, column and operation that is not named stays closed.",
+              additionalProperties: false,
+              required: ["tables"],
+              properties: {
+                tables: {
+                  type: "array",
+                  minItems: 1,
+                  maxItems: 100,
+                  items: {
+                    type: "object",
+                    description:
+                      "A table with row-level security cannot be shared, because its policies would not hold here.",
+                    additionalProperties: false,
+                    required: ["schema", "table", "operations", "columns"],
+                    properties: {
+                      schema: { type: "string", minLength: 1, maxLength: 63 },
+                      table: { type: "string", minLength: 1, maxLength: 63 },
+                      operations: {
+                        type: "array",
+                        minItems: 1,
+                        maxItems: 4,
+                        uniqueItems: true,
+                        items: { type: "string", enum: ["select", "insert", "update", "delete"] },
+                      },
+                      columns: {
+                        type: "array",
+                        description: "The only columns the app can read or write.",
+                        minItems: 1,
+                        maxItems: 100,
+                        uniqueItems: true,
+                        items: { type: "string", minLength: 1, maxLength: 63 },
+                      },
+                      row_filter_sql: {
+                        description: "Limits the rows for everybody, for example published = true.",
+                        anyOf: [{ type: "string", minLength: 1, maxLength: 512 }, { type: "null" }],
+                      },
+                      row_rule: {
+                        description:
+                          "Each person reaches only rows whose column is their verified user ID.",
+                        anyOf: [
+                          {
+                            type: "object",
+                            additionalProperties: false,
+                            required: ["column"],
+                            properties: {
+                              column: { type: "string", minLength: 1, maxLength: 63 },
+                              bypass_roles: {
+                                type: "array",
+                                description: "People with one of these roles reach every row.",
+                                minItems: 1,
+                                maxItems: 20,
+                                uniqueItems: true,
+                                items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                              },
+                            },
+                          },
+                          { type: "null" },
+                        ],
+                      },
+                      required_roles: {
+                        type: "array",
+                        description: "Only people with one of these roles.",
+                        minItems: 1,
+                        maxItems: 20,
+                        uniqueItems: true,
+                        items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            { type: "null" },
+          ],
+        },
+        storage: {
+          anyOf: [
+            {
+              type: "object",
+              description: "Every folder and operation that is not named stays closed.",
+              additionalProperties: false,
+              required: ["prefixes"],
+              properties: {
+                prefixes: {
+                  type: "array",
+                  minItems: 1,
+                  maxItems: 32,
+                  items: {
+                    type: "object",
+                    additionalProperties: false,
+                    required: ["prefix", "operations"],
+                    properties: {
+                      prefix: {
+                        type: "string",
+                        description:
+                          "Folder path that ends in /. One folder name may be {subject}, each person's own folder.",
+                        minLength: 2,
+                        maxLength: 511,
+                      },
+                      operations: {
+                        type: "array",
+                        description: "replace and delete are never implied by another operation.",
+                        minItems: 1,
+                        maxItems: 5,
+                        uniqueItems: true,
+                        items: {
+                          type: "string",
+                          enum: ["list", "get", "create", "replace", "delete"],
+                        },
+                      },
+                      required_roles: {
+                        type: "array",
+                        description: "Only people with one of these roles.",
+                        minItems: 1,
+                        maxItems: 16,
+                        uniqueItems: true,
+                        items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            { type: "null" },
+          ],
+        },
+      },
+    },
+    operationId: "createSharedBackend",
+    method: "POST",
+    path: "/v1/projects/{project_id}/environments/{environment}/shared-backends",
+    summary: "Propose a shared backend",
+    description:
+      "Proposes exact rights for one other project of the same workspace, region and environment. The share stays pending and opens nothing until it is approved. Available on Free and Paid. Needs projects:write in both projects.",
+    disposition: "named",
+    toolNames: ["shared_backend_create"],
+    requestBody: {
+      required: true,
+      content: {
+        "application/json": {
+          schema: {
+            type: "object",
+            additionalProperties: false,
+            required: ["consumer_project_id", "alias"],
+            properties: {
+              consumer_project_id: {
+                description:
+                  "The app that will use the data. It must be another project of the same workspace.",
+                allOf: [{ type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" }],
+              },
+              alias: {
+                type: "string",
+                description: "Name the consumer's code uses for this share.",
+                pattern: "^[a-z][a-z0-9_-]{0,62}$",
+              },
+              subject_source: {
+                type: "string",
+                enum: ["none", "consumer_app", "shared_identity"],
+                description:
+                  "Who vouches for the person behind a call. none: nobody. consumer_app: the app names them, which is not proof. shared_identity: ohmyho.st checks the signed-in person on every call; needed for own rows, own folders and roles.",
+              },
+              database: {
+                anyOf: [
+                  {
+                    type: "object",
+                    description:
+                      "Every table, column and operation that is not named stays closed.",
+                    additionalProperties: false,
+                    required: ["tables"],
+                    properties: {
+                      tables: {
+                        type: "array",
+                        minItems: 1,
+                        maxItems: 100,
+                        items: {
+                          type: "object",
+                          description:
+                            "A table with row-level security cannot be shared, because its policies would not hold here.",
+                          additionalProperties: false,
+                          required: ["schema", "table", "operations", "columns"],
+                          properties: {
+                            schema: { type: "string", minLength: 1, maxLength: 63 },
+                            table: { type: "string", minLength: 1, maxLength: 63 },
+                            operations: {
+                              type: "array",
+                              minItems: 1,
+                              maxItems: 4,
+                              uniqueItems: true,
+                              items: {
+                                type: "string",
+                                enum: ["select", "insert", "update", "delete"],
+                              },
+                            },
+                            columns: {
+                              type: "array",
+                              description: "The only columns the app can read or write.",
+                              minItems: 1,
+                              maxItems: 100,
+                              uniqueItems: true,
+                              items: { type: "string", minLength: 1, maxLength: 63 },
+                            },
+                            row_filter_sql: {
+                              description:
+                                "Limits the rows for everybody, for example published = true.",
+                              anyOf: [
+                                { type: "string", minLength: 1, maxLength: 512 },
+                                { type: "null" },
+                              ],
+                            },
+                            row_rule: {
+                              description:
+                                "Each person reaches only rows whose column is their verified user ID.",
+                              anyOf: [
+                                {
+                                  type: "object",
+                                  additionalProperties: false,
+                                  required: ["column"],
+                                  properties: {
+                                    column: { type: "string", minLength: 1, maxLength: 63 },
+                                    bypass_roles: {
+                                      type: "array",
+                                      description:
+                                        "People with one of these roles reach every row.",
+                                      minItems: 1,
+                                      maxItems: 20,
+                                      uniqueItems: true,
+                                      items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                                    },
+                                  },
+                                },
+                                { type: "null" },
+                              ],
+                            },
+                            required_roles: {
+                              type: "array",
+                              description: "Only people with one of these roles.",
+                              minItems: 1,
+                              maxItems: 20,
+                              uniqueItems: true,
+                              items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                  { type: "null" },
+                ],
+              },
+              storage: {
+                anyOf: [
+                  {
+                    type: "object",
+                    description: "Every folder and operation that is not named stays closed.",
+                    additionalProperties: false,
+                    required: ["prefixes"],
+                    properties: {
+                      prefixes: {
+                        type: "array",
+                        minItems: 1,
+                        maxItems: 32,
+                        items: {
+                          type: "object",
+                          additionalProperties: false,
+                          required: ["prefix", "operations"],
+                          properties: {
+                            prefix: {
+                              type: "string",
+                              description:
+                                "Folder path that ends in /. One folder name may be {subject}, each person's own folder.",
+                              minLength: 2,
+                              maxLength: 511,
+                            },
+                            operations: {
+                              type: "array",
+                              description:
+                                "replace and delete are never implied by another operation.",
+                              minItems: 1,
+                              maxItems: 5,
+                              uniqueItems: true,
+                              items: {
+                                type: "string",
+                                enum: ["list", "get", "create", "replace", "delete"],
+                              },
+                            },
+                            required_roles: {
+                              type: "array",
+                              description: "Only people with one of these roles.",
+                              minItems: 1,
+                              maxItems: 16,
+                              uniqueItems: true,
+                              items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                  { type: "null" },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+    parameters: [
+      {
+        name: "X-Request-Id",
+        in: "header",
+        description: "Optional caller-provided correlation identifier.",
+        required: false,
+        schema: { type: "string", minLength: 1, maxLength: 128 },
+      },
+      {
+        name: "project_id",
+        in: "path",
+        description: "Project identifier.",
+        required: true,
+        schema: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+      },
+      {
+        name: "environment",
+        in: "path",
+        description: "Target project environment (dev or prod).",
+        required: true,
+        schema: { type: "string", enum: ["dev", "prod"] },
+      },
+    ],
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: [
+        "share_id",
+        "alias",
+        "state",
+        "revision",
+        "environment",
+        "region",
+        "owner",
+        "consumer",
+        "subject_source",
+        "database",
+        "storage",
+        "policy_digest",
+        "created_at",
+        "approved_at",
+        "revoked_at",
+        "last_used_at",
+        "cleanup_pending",
+      ],
+      properties: {
+        share_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        alias: {
+          type: "string",
+          description: "Name the consumer's code uses for this share.",
+          pattern: "^[a-z][a-z0-9_-]{0,62}$",
+        },
+        state: {
+          type: "string",
+          description:
+            "activating means approved, but closed until every right is in place. Approve again if it stays so.",
+          enum: ["pending", "activating", "active", "revoked"],
+        },
+        revision: { type: "integer", minimum: 1 },
+        environment: { type: "string", enum: ["dev", "prod"] },
+        region: { type: "string", enum: ["us", "eu"] },
+        owner: {
+          type: "object",
+          additionalProperties: false,
+          required: ["project_id", "project_name"],
+          properties: {
+            project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+            project_name: { type: "string" },
+          },
+        },
+        consumer: {
+          type: "object",
+          additionalProperties: false,
+          required: ["project_id", "project_name", "connected"],
+          properties: {
+            project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+            project_name: { type: "string" },
+            connected: {
+              type: "boolean",
+              description:
+                "The live deployment was made after this share. If false, nothing is open to it; deploy the app once.",
+            },
+          },
+        },
+        subject_source: {
+          type: "string",
+          enum: ["none", "consumer_app", "shared_identity"],
+          description:
+            "Who vouches for the person behind a call. none: nobody. consumer_app: the app names them, which is not proof. shared_identity: ohmyho.st checks the signed-in person on every call; needed for own rows, own folders and roles.",
+        },
+        database: {
+          anyOf: [
+            {
+              type: "object",
+              description: "Every table, column and operation that is not named stays closed.",
+              additionalProperties: false,
+              required: ["tables"],
+              properties: {
+                tables: {
+                  type: "array",
+                  minItems: 1,
+                  maxItems: 100,
+                  items: {
+                    type: "object",
+                    description:
+                      "A table with row-level security cannot be shared, because its policies would not hold here.",
+                    additionalProperties: false,
+                    required: ["schema", "table", "operations", "columns"],
+                    properties: {
+                      schema: { type: "string", minLength: 1, maxLength: 63 },
+                      table: { type: "string", minLength: 1, maxLength: 63 },
+                      operations: {
+                        type: "array",
+                        minItems: 1,
+                        maxItems: 4,
+                        uniqueItems: true,
+                        items: { type: "string", enum: ["select", "insert", "update", "delete"] },
+                      },
+                      columns: {
+                        type: "array",
+                        description: "The only columns the app can read or write.",
+                        minItems: 1,
+                        maxItems: 100,
+                        uniqueItems: true,
+                        items: { type: "string", minLength: 1, maxLength: 63 },
+                      },
+                      row_filter_sql: {
+                        description: "Limits the rows for everybody, for example published = true.",
+                        anyOf: [{ type: "string", minLength: 1, maxLength: 512 }, { type: "null" }],
+                      },
+                      row_rule: {
+                        description:
+                          "Each person reaches only rows whose column is their verified user ID.",
+                        anyOf: [
+                          {
+                            type: "object",
+                            additionalProperties: false,
+                            required: ["column"],
+                            properties: {
+                              column: { type: "string", minLength: 1, maxLength: 63 },
+                              bypass_roles: {
+                                type: "array",
+                                description: "People with one of these roles reach every row.",
+                                minItems: 1,
+                                maxItems: 20,
+                                uniqueItems: true,
+                                items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                              },
+                            },
+                          },
+                          { type: "null" },
+                        ],
+                      },
+                      required_roles: {
+                        type: "array",
+                        description: "Only people with one of these roles.",
+                        minItems: 1,
+                        maxItems: 20,
+                        uniqueItems: true,
+                        items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            { type: "null" },
+          ],
+        },
+        storage: {
+          anyOf: [
+            {
+              type: "object",
+              description: "Every folder and operation that is not named stays closed.",
+              additionalProperties: false,
+              required: ["prefixes"],
+              properties: {
+                prefixes: {
+                  type: "array",
+                  minItems: 1,
+                  maxItems: 32,
+                  items: {
+                    type: "object",
+                    additionalProperties: false,
+                    required: ["prefix", "operations"],
+                    properties: {
+                      prefix: {
+                        type: "string",
+                        description:
+                          "Folder path that ends in /. One folder name may be {subject}, each person's own folder.",
+                        minLength: 2,
+                        maxLength: 511,
+                      },
+                      operations: {
+                        type: "array",
+                        description: "replace and delete are never implied by another operation.",
+                        minItems: 1,
+                        maxItems: 5,
+                        uniqueItems: true,
+                        items: {
+                          type: "string",
+                          enum: ["list", "get", "create", "replace", "delete"],
+                        },
+                      },
+                      required_roles: {
+                        type: "array",
+                        description: "Only people with one of these roles.",
+                        minItems: 1,
+                        maxItems: 16,
+                        uniqueItems: true,
+                        items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            { type: "null" },
+          ],
+        },
+        policy_digest: { type: "string", pattern: "^[0-9a-f]{64}$" },
+        created_at: { type: "string", format: "date-time" },
+        approved_at: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+        revoked_at: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+        last_used_at: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+        cleanup_pending: {
+          type: "boolean",
+          description:
+            "The database role of an ended share still has to be removed. It opens nothing.",
+        },
+      },
+    },
+  },
+  {
+    inputSchema: {
+      type: "object",
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "Target project environment (dev or prod).",
+        },
+        share_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Share identifier.",
+        },
+      },
+      required: ["project_id", "environment", "share_id"],
+      additionalProperties: false,
+    },
+    operationId: "getSharedBackend",
+    method: "GET",
+    path: "/v1/projects/{project_id}/environments/{environment}/shared-backends/{share_id}",
+    summary: "Read a shared backend",
+    description: "Reads one share from either side. Needs projects:read.",
+    disposition: "named",
+    toolNames: ["shared_backend_get"],
+    parameters: [
+      {
+        name: "X-Request-Id",
+        in: "header",
+        description: "Optional caller-provided correlation identifier.",
+        required: false,
+        schema: { type: "string", minLength: 1, maxLength: 128 },
+      },
+      {
+        name: "project_id",
+        in: "path",
+        description: "Project identifier.",
+        required: true,
+        schema: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+      },
+      {
+        name: "environment",
+        in: "path",
+        description: "Target project environment (dev or prod).",
+        required: true,
+        schema: { type: "string", enum: ["dev", "prod"] },
+      },
+      {
+        name: "share_id",
+        in: "path",
+        description: "Share identifier.",
+        required: true,
+        schema: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+      },
+    ],
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: [
+        "share_id",
+        "alias",
+        "state",
+        "revision",
+        "environment",
+        "region",
+        "owner",
+        "consumer",
+        "subject_source",
+        "database",
+        "storage",
+        "policy_digest",
+        "created_at",
+        "approved_at",
+        "revoked_at",
+        "last_used_at",
+        "cleanup_pending",
+      ],
+      properties: {
+        share_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        alias: {
+          type: "string",
+          description: "Name the consumer's code uses for this share.",
+          pattern: "^[a-z][a-z0-9_-]{0,62}$",
+        },
+        state: {
+          type: "string",
+          description:
+            "activating means approved, but closed until every right is in place. Approve again if it stays so.",
+          enum: ["pending", "activating", "active", "revoked"],
+        },
+        revision: { type: "integer", minimum: 1 },
+        environment: { type: "string", enum: ["dev", "prod"] },
+        region: { type: "string", enum: ["us", "eu"] },
+        owner: {
+          type: "object",
+          additionalProperties: false,
+          required: ["project_id", "project_name"],
+          properties: {
+            project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+            project_name: { type: "string" },
+          },
+        },
+        consumer: {
+          type: "object",
+          additionalProperties: false,
+          required: ["project_id", "project_name", "connected"],
+          properties: {
+            project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+            project_name: { type: "string" },
+            connected: {
+              type: "boolean",
+              description:
+                "The live deployment was made after this share. If false, nothing is open to it; deploy the app once.",
+            },
+          },
+        },
+        subject_source: {
+          type: "string",
+          enum: ["none", "consumer_app", "shared_identity"],
+          description:
+            "Who vouches for the person behind a call. none: nobody. consumer_app: the app names them, which is not proof. shared_identity: ohmyho.st checks the signed-in person on every call; needed for own rows, own folders and roles.",
+        },
+        database: {
+          anyOf: [
+            {
+              type: "object",
+              description: "Every table, column and operation that is not named stays closed.",
+              additionalProperties: false,
+              required: ["tables"],
+              properties: {
+                tables: {
+                  type: "array",
+                  minItems: 1,
+                  maxItems: 100,
+                  items: {
+                    type: "object",
+                    description:
+                      "A table with row-level security cannot be shared, because its policies would not hold here.",
+                    additionalProperties: false,
+                    required: ["schema", "table", "operations", "columns"],
+                    properties: {
+                      schema: { type: "string", minLength: 1, maxLength: 63 },
+                      table: { type: "string", minLength: 1, maxLength: 63 },
+                      operations: {
+                        type: "array",
+                        minItems: 1,
+                        maxItems: 4,
+                        uniqueItems: true,
+                        items: { type: "string", enum: ["select", "insert", "update", "delete"] },
+                      },
+                      columns: {
+                        type: "array",
+                        description: "The only columns the app can read or write.",
+                        minItems: 1,
+                        maxItems: 100,
+                        uniqueItems: true,
+                        items: { type: "string", minLength: 1, maxLength: 63 },
+                      },
+                      row_filter_sql: {
+                        description: "Limits the rows for everybody, for example published = true.",
+                        anyOf: [{ type: "string", minLength: 1, maxLength: 512 }, { type: "null" }],
+                      },
+                      row_rule: {
+                        description:
+                          "Each person reaches only rows whose column is their verified user ID.",
+                        anyOf: [
+                          {
+                            type: "object",
+                            additionalProperties: false,
+                            required: ["column"],
+                            properties: {
+                              column: { type: "string", minLength: 1, maxLength: 63 },
+                              bypass_roles: {
+                                type: "array",
+                                description: "People with one of these roles reach every row.",
+                                minItems: 1,
+                                maxItems: 20,
+                                uniqueItems: true,
+                                items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                              },
+                            },
+                          },
+                          { type: "null" },
+                        ],
+                      },
+                      required_roles: {
+                        type: "array",
+                        description: "Only people with one of these roles.",
+                        minItems: 1,
+                        maxItems: 20,
+                        uniqueItems: true,
+                        items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            { type: "null" },
+          ],
+        },
+        storage: {
+          anyOf: [
+            {
+              type: "object",
+              description: "Every folder and operation that is not named stays closed.",
+              additionalProperties: false,
+              required: ["prefixes"],
+              properties: {
+                prefixes: {
+                  type: "array",
+                  minItems: 1,
+                  maxItems: 32,
+                  items: {
+                    type: "object",
+                    additionalProperties: false,
+                    required: ["prefix", "operations"],
+                    properties: {
+                      prefix: {
+                        type: "string",
+                        description:
+                          "Folder path that ends in /. One folder name may be {subject}, each person's own folder.",
+                        minLength: 2,
+                        maxLength: 511,
+                      },
+                      operations: {
+                        type: "array",
+                        description: "replace and delete are never implied by another operation.",
+                        minItems: 1,
+                        maxItems: 5,
+                        uniqueItems: true,
+                        items: {
+                          type: "string",
+                          enum: ["list", "get", "create", "replace", "delete"],
+                        },
+                      },
+                      required_roles: {
+                        type: "array",
+                        description: "Only people with one of these roles.",
+                        minItems: 1,
+                        maxItems: 16,
+                        uniqueItems: true,
+                        items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            { type: "null" },
+          ],
+        },
+        policy_digest: { type: "string", pattern: "^[0-9a-f]{64}$" },
+        created_at: { type: "string", format: "date-time" },
+        approved_at: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+        revoked_at: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+        last_used_at: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+        cleanup_pending: {
+          type: "boolean",
+          description:
+            "The database role of an ended share still has to be removed. It opens nothing.",
+        },
+      },
+    },
+  },
+  {
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project_id", "environment", "share_id", "expected_revision"],
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "Target project environment (dev or prod).",
+        },
+        share_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Share identifier.",
+        },
+        expected_revision: { type: "integer", minimum: 1, maximum: 2147483646 },
+        subject_source: {
+          type: "string",
+          enum: ["none", "consumer_app", "shared_identity"],
+          description:
+            "Who vouches for the person behind a call. none: nobody. consumer_app: the app names them, which is not proof. shared_identity: ohmyho.st checks the signed-in person on every call; needed for own rows, own folders and roles.",
+        },
+        database: {
+          type: ["object", "null"],
+          description:
+            "All tables in the form the share shows. Omit to keep them, null to remove them.",
+        },
+        storage: {
+          type: ["object", "null"],
+          description:
+            "All folders in the form the share shows. Omit to keep them, null to remove them.",
+        },
+      },
+    },
+    operationId: "updateSharedBackend",
+    method: "PATCH",
+    path: "/v1/projects/{project_id}/environments/{environment}/shared-backends/{share_id}",
+    summary: "Change the rights of a shared backend",
+    description:
+      "Replaces the named parts of the rights. The share stops at once and stays pending until it is approved again. Only the project that owns the data can change it. Needs projects:write.",
+    disposition: "named",
+    toolNames: ["shared_backend_update"],
+    requestBody: {
+      required: true,
+      content: {
+        "application/json": {
+          schema: {
+            type: "object",
+            additionalProperties: false,
+            required: ["expected_revision"],
+            properties: {
+              expected_revision: { type: "integer", minimum: 1, maximum: 2147483646 },
+              subject_source: {
+                type: "string",
+                enum: ["none", "consumer_app", "shared_identity"],
+                description:
+                  "Who vouches for the person behind a call. none: nobody. consumer_app: the app names them, which is not proof. shared_identity: ohmyho.st checks the signed-in person on every call; needed for own rows, own folders and roles.",
+              },
+              database: {
+                anyOf: [
+                  {
+                    type: "object",
+                    description:
+                      "Every table, column and operation that is not named stays closed.",
+                    additionalProperties: false,
+                    required: ["tables"],
+                    properties: {
+                      tables: {
+                        type: "array",
+                        minItems: 1,
+                        maxItems: 100,
+                        items: {
+                          type: "object",
+                          description:
+                            "A table with row-level security cannot be shared, because its policies would not hold here.",
+                          additionalProperties: false,
+                          required: ["schema", "table", "operations", "columns"],
+                          properties: {
+                            schema: { type: "string", minLength: 1, maxLength: 63 },
+                            table: { type: "string", minLength: 1, maxLength: 63 },
+                            operations: {
+                              type: "array",
+                              minItems: 1,
+                              maxItems: 4,
+                              uniqueItems: true,
+                              items: {
+                                type: "string",
+                                enum: ["select", "insert", "update", "delete"],
+                              },
+                            },
+                            columns: {
+                              type: "array",
+                              description: "The only columns the app can read or write.",
+                              minItems: 1,
+                              maxItems: 100,
+                              uniqueItems: true,
+                              items: { type: "string", minLength: 1, maxLength: 63 },
+                            },
+                            row_filter_sql: {
+                              description:
+                                "Limits the rows for everybody, for example published = true.",
+                              anyOf: [
+                                { type: "string", minLength: 1, maxLength: 512 },
+                                { type: "null" },
+                              ],
+                            },
+                            row_rule: {
+                              description:
+                                "Each person reaches only rows whose column is their verified user ID.",
+                              anyOf: [
+                                {
+                                  type: "object",
+                                  additionalProperties: false,
+                                  required: ["column"],
+                                  properties: {
+                                    column: { type: "string", minLength: 1, maxLength: 63 },
+                                    bypass_roles: {
+                                      type: "array",
+                                      description:
+                                        "People with one of these roles reach every row.",
+                                      minItems: 1,
+                                      maxItems: 20,
+                                      uniqueItems: true,
+                                      items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                                    },
+                                  },
+                                },
+                                { type: "null" },
+                              ],
+                            },
+                            required_roles: {
+                              type: "array",
+                              description: "Only people with one of these roles.",
+                              minItems: 1,
+                              maxItems: 20,
+                              uniqueItems: true,
+                              items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                  { type: "null" },
+                ],
+              },
+              storage: {
+                anyOf: [
+                  {
+                    type: "object",
+                    description: "Every folder and operation that is not named stays closed.",
+                    additionalProperties: false,
+                    required: ["prefixes"],
+                    properties: {
+                      prefixes: {
+                        type: "array",
+                        minItems: 1,
+                        maxItems: 32,
+                        items: {
+                          type: "object",
+                          additionalProperties: false,
+                          required: ["prefix", "operations"],
+                          properties: {
+                            prefix: {
+                              type: "string",
+                              description:
+                                "Folder path that ends in /. One folder name may be {subject}, each person's own folder.",
+                              minLength: 2,
+                              maxLength: 511,
+                            },
+                            operations: {
+                              type: "array",
+                              description:
+                                "replace and delete are never implied by another operation.",
+                              minItems: 1,
+                              maxItems: 5,
+                              uniqueItems: true,
+                              items: {
+                                type: "string",
+                                enum: ["list", "get", "create", "replace", "delete"],
+                              },
+                            },
+                            required_roles: {
+                              type: "array",
+                              description: "Only people with one of these roles.",
+                              minItems: 1,
+                              maxItems: 16,
+                              uniqueItems: true,
+                              items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                  { type: "null" },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+    parameters: [
+      {
+        name: "X-Request-Id",
+        in: "header",
+        description: "Optional caller-provided correlation identifier.",
+        required: false,
+        schema: { type: "string", minLength: 1, maxLength: 128 },
+      },
+      {
+        name: "project_id",
+        in: "path",
+        description: "Project identifier.",
+        required: true,
+        schema: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+      },
+      {
+        name: "environment",
+        in: "path",
+        description: "Target project environment (dev or prod).",
+        required: true,
+        schema: { type: "string", enum: ["dev", "prod"] },
+      },
+      {
+        name: "share_id",
+        in: "path",
+        description: "Share identifier.",
+        required: true,
+        schema: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+      },
+    ],
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: [
+        "share_id",
+        "alias",
+        "state",
+        "revision",
+        "environment",
+        "region",
+        "owner",
+        "consumer",
+        "subject_source",
+        "database",
+        "storage",
+        "policy_digest",
+        "created_at",
+        "approved_at",
+        "revoked_at",
+        "last_used_at",
+        "cleanup_pending",
+      ],
+      properties: {
+        share_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        alias: {
+          type: "string",
+          description: "Name the consumer's code uses for this share.",
+          pattern: "^[a-z][a-z0-9_-]{0,62}$",
+        },
+        state: {
+          type: "string",
+          description:
+            "activating means approved, but closed until every right is in place. Approve again if it stays so.",
+          enum: ["pending", "activating", "active", "revoked"],
+        },
+        revision: { type: "integer", minimum: 1 },
+        environment: { type: "string", enum: ["dev", "prod"] },
+        region: { type: "string", enum: ["us", "eu"] },
+        owner: {
+          type: "object",
+          additionalProperties: false,
+          required: ["project_id", "project_name"],
+          properties: {
+            project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+            project_name: { type: "string" },
+          },
+        },
+        consumer: {
+          type: "object",
+          additionalProperties: false,
+          required: ["project_id", "project_name", "connected"],
+          properties: {
+            project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+            project_name: { type: "string" },
+            connected: {
+              type: "boolean",
+              description:
+                "The live deployment was made after this share. If false, nothing is open to it; deploy the app once.",
+            },
+          },
+        },
+        subject_source: {
+          type: "string",
+          enum: ["none", "consumer_app", "shared_identity"],
+          description:
+            "Who vouches for the person behind a call. none: nobody. consumer_app: the app names them, which is not proof. shared_identity: ohmyho.st checks the signed-in person on every call; needed for own rows, own folders and roles.",
+        },
+        database: {
+          anyOf: [
+            {
+              type: "object",
+              description: "Every table, column and operation that is not named stays closed.",
+              additionalProperties: false,
+              required: ["tables"],
+              properties: {
+                tables: {
+                  type: "array",
+                  minItems: 1,
+                  maxItems: 100,
+                  items: {
+                    type: "object",
+                    description:
+                      "A table with row-level security cannot be shared, because its policies would not hold here.",
+                    additionalProperties: false,
+                    required: ["schema", "table", "operations", "columns"],
+                    properties: {
+                      schema: { type: "string", minLength: 1, maxLength: 63 },
+                      table: { type: "string", minLength: 1, maxLength: 63 },
+                      operations: {
+                        type: "array",
+                        minItems: 1,
+                        maxItems: 4,
+                        uniqueItems: true,
+                        items: { type: "string", enum: ["select", "insert", "update", "delete"] },
+                      },
+                      columns: {
+                        type: "array",
+                        description: "The only columns the app can read or write.",
+                        minItems: 1,
+                        maxItems: 100,
+                        uniqueItems: true,
+                        items: { type: "string", minLength: 1, maxLength: 63 },
+                      },
+                      row_filter_sql: {
+                        description: "Limits the rows for everybody, for example published = true.",
+                        anyOf: [{ type: "string", minLength: 1, maxLength: 512 }, { type: "null" }],
+                      },
+                      row_rule: {
+                        description:
+                          "Each person reaches only rows whose column is their verified user ID.",
+                        anyOf: [
+                          {
+                            type: "object",
+                            additionalProperties: false,
+                            required: ["column"],
+                            properties: {
+                              column: { type: "string", minLength: 1, maxLength: 63 },
+                              bypass_roles: {
+                                type: "array",
+                                description: "People with one of these roles reach every row.",
+                                minItems: 1,
+                                maxItems: 20,
+                                uniqueItems: true,
+                                items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                              },
+                            },
+                          },
+                          { type: "null" },
+                        ],
+                      },
+                      required_roles: {
+                        type: "array",
+                        description: "Only people with one of these roles.",
+                        minItems: 1,
+                        maxItems: 20,
+                        uniqueItems: true,
+                        items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            { type: "null" },
+          ],
+        },
+        storage: {
+          anyOf: [
+            {
+              type: "object",
+              description: "Every folder and operation that is not named stays closed.",
+              additionalProperties: false,
+              required: ["prefixes"],
+              properties: {
+                prefixes: {
+                  type: "array",
+                  minItems: 1,
+                  maxItems: 32,
+                  items: {
+                    type: "object",
+                    additionalProperties: false,
+                    required: ["prefix", "operations"],
+                    properties: {
+                      prefix: {
+                        type: "string",
+                        description:
+                          "Folder path that ends in /. One folder name may be {subject}, each person's own folder.",
+                        minLength: 2,
+                        maxLength: 511,
+                      },
+                      operations: {
+                        type: "array",
+                        description: "replace and delete are never implied by another operation.",
+                        minItems: 1,
+                        maxItems: 5,
+                        uniqueItems: true,
+                        items: {
+                          type: "string",
+                          enum: ["list", "get", "create", "replace", "delete"],
+                        },
+                      },
+                      required_roles: {
+                        type: "array",
+                        description: "Only people with one of these roles.",
+                        minItems: 1,
+                        maxItems: 16,
+                        uniqueItems: true,
+                        items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            { type: "null" },
+          ],
+        },
+        policy_digest: { type: "string", pattern: "^[0-9a-f]{64}$" },
+        created_at: { type: "string", format: "date-time" },
+        approved_at: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+        revoked_at: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+        last_used_at: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+        cleanup_pending: {
+          type: "boolean",
+          description:
+            "The database role of an ended share still has to be removed. It opens nothing.",
+        },
+      },
+    },
+  },
+  {
+    inputSchema: {
+      type: "object",
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "Target project environment (dev or prod).",
+        },
+        share_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Share identifier.",
+        },
+        expected_revision: {
+          type: "integer",
+          minimum: 1,
+          maximum: 2147483646,
+          description:
+            "Ends the share only if this is still its revision. Without it the current state is ended.",
+        },
+        confirmed: { type: "boolean", const: true },
+      },
+      required: ["project_id", "environment", "share_id", "confirmed"],
+      additionalProperties: false,
+    },
+    operationId: "revokeSharedBackend",
+    method: "DELETE",
+    path: "/v1/projects/{project_id}/environments/{environment}/shared-backends/{share_id}",
+    summary: "End a shared backend",
+    description:
+      "Ends the share for good, from either side. New access stops at once. A file link that was already issued works for up to 60 seconds, an upload that was already started for up to five minutes. All data stays with its owner. Needs projects:write.",
+    disposition: "named",
+    toolNames: ["shared_backend_revoke"],
+    parameters: [
+      {
+        name: "X-Request-Id",
+        in: "header",
+        description: "Optional caller-provided correlation identifier.",
+        required: false,
+        schema: { type: "string", minLength: 1, maxLength: 128 },
+      },
+      {
+        name: "project_id",
+        in: "path",
+        description: "Project identifier.",
+        required: true,
+        schema: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+      },
+      {
+        name: "environment",
+        in: "path",
+        description: "Target project environment (dev or prod).",
+        required: true,
+        schema: { type: "string", enum: ["dev", "prod"] },
+      },
+      {
+        name: "share_id",
+        in: "path",
+        description: "Share identifier.",
+        required: true,
+        schema: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+      },
+      {
+        name: "expected_revision",
+        in: "query",
+        description:
+          "Ends the share only if this is still its revision. Without it the current state is ended.",
+        required: false,
+        schema: { type: "integer", minimum: 1, maximum: 2147483646 },
+      },
+    ],
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: [
+        "share_id",
+        "alias",
+        "state",
+        "revision",
+        "environment",
+        "region",
+        "owner",
+        "consumer",
+        "subject_source",
+        "database",
+        "storage",
+        "policy_digest",
+        "created_at",
+        "approved_at",
+        "revoked_at",
+        "last_used_at",
+        "cleanup_pending",
+      ],
+      properties: {
+        share_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        alias: {
+          type: "string",
+          description: "Name the consumer's code uses for this share.",
+          pattern: "^[a-z][a-z0-9_-]{0,62}$",
+        },
+        state: {
+          type: "string",
+          description:
+            "activating means approved, but closed until every right is in place. Approve again if it stays so.",
+          enum: ["pending", "activating", "active", "revoked"],
+        },
+        revision: { type: "integer", minimum: 1 },
+        environment: { type: "string", enum: ["dev", "prod"] },
+        region: { type: "string", enum: ["us", "eu"] },
+        owner: {
+          type: "object",
+          additionalProperties: false,
+          required: ["project_id", "project_name"],
+          properties: {
+            project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+            project_name: { type: "string" },
+          },
+        },
+        consumer: {
+          type: "object",
+          additionalProperties: false,
+          required: ["project_id", "project_name", "connected"],
+          properties: {
+            project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+            project_name: { type: "string" },
+            connected: {
+              type: "boolean",
+              description:
+                "The live deployment was made after this share. If false, nothing is open to it; deploy the app once.",
+            },
+          },
+        },
+        subject_source: {
+          type: "string",
+          enum: ["none", "consumer_app", "shared_identity"],
+          description:
+            "Who vouches for the person behind a call. none: nobody. consumer_app: the app names them, which is not proof. shared_identity: ohmyho.st checks the signed-in person on every call; needed for own rows, own folders and roles.",
+        },
+        database: {
+          anyOf: [
+            {
+              type: "object",
+              description: "Every table, column and operation that is not named stays closed.",
+              additionalProperties: false,
+              required: ["tables"],
+              properties: {
+                tables: {
+                  type: "array",
+                  minItems: 1,
+                  maxItems: 100,
+                  items: {
+                    type: "object",
+                    description:
+                      "A table with row-level security cannot be shared, because its policies would not hold here.",
+                    additionalProperties: false,
+                    required: ["schema", "table", "operations", "columns"],
+                    properties: {
+                      schema: { type: "string", minLength: 1, maxLength: 63 },
+                      table: { type: "string", minLength: 1, maxLength: 63 },
+                      operations: {
+                        type: "array",
+                        minItems: 1,
+                        maxItems: 4,
+                        uniqueItems: true,
+                        items: { type: "string", enum: ["select", "insert", "update", "delete"] },
+                      },
+                      columns: {
+                        type: "array",
+                        description: "The only columns the app can read or write.",
+                        minItems: 1,
+                        maxItems: 100,
+                        uniqueItems: true,
+                        items: { type: "string", minLength: 1, maxLength: 63 },
+                      },
+                      row_filter_sql: {
+                        description: "Limits the rows for everybody, for example published = true.",
+                        anyOf: [{ type: "string", minLength: 1, maxLength: 512 }, { type: "null" }],
+                      },
+                      row_rule: {
+                        description:
+                          "Each person reaches only rows whose column is their verified user ID.",
+                        anyOf: [
+                          {
+                            type: "object",
+                            additionalProperties: false,
+                            required: ["column"],
+                            properties: {
+                              column: { type: "string", minLength: 1, maxLength: 63 },
+                              bypass_roles: {
+                                type: "array",
+                                description: "People with one of these roles reach every row.",
+                                minItems: 1,
+                                maxItems: 20,
+                                uniqueItems: true,
+                                items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                              },
+                            },
+                          },
+                          { type: "null" },
+                        ],
+                      },
+                      required_roles: {
+                        type: "array",
+                        description: "Only people with one of these roles.",
+                        minItems: 1,
+                        maxItems: 20,
+                        uniqueItems: true,
+                        items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            { type: "null" },
+          ],
+        },
+        storage: {
+          anyOf: [
+            {
+              type: "object",
+              description: "Every folder and operation that is not named stays closed.",
+              additionalProperties: false,
+              required: ["prefixes"],
+              properties: {
+                prefixes: {
+                  type: "array",
+                  minItems: 1,
+                  maxItems: 32,
+                  items: {
+                    type: "object",
+                    additionalProperties: false,
+                    required: ["prefix", "operations"],
+                    properties: {
+                      prefix: {
+                        type: "string",
+                        description:
+                          "Folder path that ends in /. One folder name may be {subject}, each person's own folder.",
+                        minLength: 2,
+                        maxLength: 511,
+                      },
+                      operations: {
+                        type: "array",
+                        description: "replace and delete are never implied by another operation.",
+                        minItems: 1,
+                        maxItems: 5,
+                        uniqueItems: true,
+                        items: {
+                          type: "string",
+                          enum: ["list", "get", "create", "replace", "delete"],
+                        },
+                      },
+                      required_roles: {
+                        type: "array",
+                        description: "Only people with one of these roles.",
+                        minItems: 1,
+                        maxItems: 16,
+                        uniqueItems: true,
+                        items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            { type: "null" },
+          ],
+        },
+        policy_digest: { type: "string", pattern: "^[0-9a-f]{64}$" },
+        created_at: { type: "string", format: "date-time" },
+        approved_at: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+        revoked_at: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+        last_used_at: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+        cleanup_pending: {
+          type: "boolean",
+          description:
+            "The database role of an ended share still has to be removed. It opens nothing.",
+        },
+      },
+    },
+  },
+  {
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: [
+        "project_id",
+        "environment",
+        "share_id",
+        "expected_revision",
+        "policy_digest",
+        "confirmed",
+      ],
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "Target project environment (dev or prod).",
+        },
+        share_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Share identifier.",
+        },
+        expected_revision: { type: "integer", minimum: 1, maximum: 2147483646 },
+        policy_digest: {
+          type: "string",
+          description: "Digest of exactly the rights that were reviewed.",
+          pattern: "^[0-9a-f]{64}$",
+        },
+        confirmed: { type: "boolean", const: true },
+      },
+    },
+    operationId: "approveSharedBackend",
+    method: "POST",
+    path: "/v1/projects/{project_id}/environments/{environment}/shared-backends/{share_id}/approve",
+    summary: "Approve a shared backend",
+    description:
+      "Approves exactly the rights with this policy_digest and opens them to the consumer. Only on the side of the project that owns the data, by a person with projects:write in both projects. Nothing is open until all rights are in place; if that fails, the share stays activating and the same approval tries again.",
+    disposition: "named",
+    toolNames: ["shared_backend_approve"],
+    requestBody: {
+      required: true,
+      content: {
+        "application/json": {
+          schema: {
+            type: "object",
+            additionalProperties: false,
+            required: ["expected_revision", "policy_digest"],
+            properties: {
+              expected_revision: { type: "integer", minimum: 1, maximum: 2147483646 },
+              policy_digest: {
+                type: "string",
+                description: "Digest of exactly the rights that were reviewed.",
+                pattern: "^[0-9a-f]{64}$",
+              },
+            },
+          },
+        },
+      },
+    },
+    parameters: [
+      {
+        name: "X-Request-Id",
+        in: "header",
+        description: "Optional caller-provided correlation identifier.",
+        required: false,
+        schema: { type: "string", minLength: 1, maxLength: 128 },
+      },
+      {
+        name: "project_id",
+        in: "path",
+        description: "Project identifier.",
+        required: true,
+        schema: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+      },
+      {
+        name: "environment",
+        in: "path",
+        description: "Target project environment (dev or prod).",
+        required: true,
+        schema: { type: "string", enum: ["dev", "prod"] },
+      },
+      {
+        name: "share_id",
+        in: "path",
+        description: "Share identifier.",
+        required: true,
+        schema: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+      },
+    ],
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: [
+        "share_id",
+        "alias",
+        "state",
+        "revision",
+        "environment",
+        "region",
+        "owner",
+        "consumer",
+        "subject_source",
+        "database",
+        "storage",
+        "policy_digest",
+        "created_at",
+        "approved_at",
+        "revoked_at",
+        "last_used_at",
+        "cleanup_pending",
+      ],
+      properties: {
+        share_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        alias: {
+          type: "string",
+          description: "Name the consumer's code uses for this share.",
+          pattern: "^[a-z][a-z0-9_-]{0,62}$",
+        },
+        state: {
+          type: "string",
+          description:
+            "activating means approved, but closed until every right is in place. Approve again if it stays so.",
+          enum: ["pending", "activating", "active", "revoked"],
+        },
+        revision: { type: "integer", minimum: 1 },
+        environment: { type: "string", enum: ["dev", "prod"] },
+        region: { type: "string", enum: ["us", "eu"] },
+        owner: {
+          type: "object",
+          additionalProperties: false,
+          required: ["project_id", "project_name"],
+          properties: {
+            project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+            project_name: { type: "string" },
+          },
+        },
+        consumer: {
+          type: "object",
+          additionalProperties: false,
+          required: ["project_id", "project_name", "connected"],
+          properties: {
+            project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+            project_name: { type: "string" },
+            connected: {
+              type: "boolean",
+              description:
+                "The live deployment was made after this share. If false, nothing is open to it; deploy the app once.",
+            },
+          },
+        },
+        subject_source: {
+          type: "string",
+          enum: ["none", "consumer_app", "shared_identity"],
+          description:
+            "Who vouches for the person behind a call. none: nobody. consumer_app: the app names them, which is not proof. shared_identity: ohmyho.st checks the signed-in person on every call; needed for own rows, own folders and roles.",
+        },
+        database: {
+          anyOf: [
+            {
+              type: "object",
+              description: "Every table, column and operation that is not named stays closed.",
+              additionalProperties: false,
+              required: ["tables"],
+              properties: {
+                tables: {
+                  type: "array",
+                  minItems: 1,
+                  maxItems: 100,
+                  items: {
+                    type: "object",
+                    description:
+                      "A table with row-level security cannot be shared, because its policies would not hold here.",
+                    additionalProperties: false,
+                    required: ["schema", "table", "operations", "columns"],
+                    properties: {
+                      schema: { type: "string", minLength: 1, maxLength: 63 },
+                      table: { type: "string", minLength: 1, maxLength: 63 },
+                      operations: {
+                        type: "array",
+                        minItems: 1,
+                        maxItems: 4,
+                        uniqueItems: true,
+                        items: { type: "string", enum: ["select", "insert", "update", "delete"] },
+                      },
+                      columns: {
+                        type: "array",
+                        description: "The only columns the app can read or write.",
+                        minItems: 1,
+                        maxItems: 100,
+                        uniqueItems: true,
+                        items: { type: "string", minLength: 1, maxLength: 63 },
+                      },
+                      row_filter_sql: {
+                        description: "Limits the rows for everybody, for example published = true.",
+                        anyOf: [{ type: "string", minLength: 1, maxLength: 512 }, { type: "null" }],
+                      },
+                      row_rule: {
+                        description:
+                          "Each person reaches only rows whose column is their verified user ID.",
+                        anyOf: [
+                          {
+                            type: "object",
+                            additionalProperties: false,
+                            required: ["column"],
+                            properties: {
+                              column: { type: "string", minLength: 1, maxLength: 63 },
+                              bypass_roles: {
+                                type: "array",
+                                description: "People with one of these roles reach every row.",
+                                minItems: 1,
+                                maxItems: 20,
+                                uniqueItems: true,
+                                items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                              },
+                            },
+                          },
+                          { type: "null" },
+                        ],
+                      },
+                      required_roles: {
+                        type: "array",
+                        description: "Only people with one of these roles.",
+                        minItems: 1,
+                        maxItems: 20,
+                        uniqueItems: true,
+                        items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            { type: "null" },
+          ],
+        },
+        storage: {
+          anyOf: [
+            {
+              type: "object",
+              description: "Every folder and operation that is not named stays closed.",
+              additionalProperties: false,
+              required: ["prefixes"],
+              properties: {
+                prefixes: {
+                  type: "array",
+                  minItems: 1,
+                  maxItems: 32,
+                  items: {
+                    type: "object",
+                    additionalProperties: false,
+                    required: ["prefix", "operations"],
+                    properties: {
+                      prefix: {
+                        type: "string",
+                        description:
+                          "Folder path that ends in /. One folder name may be {subject}, each person's own folder.",
+                        minLength: 2,
+                        maxLength: 511,
+                      },
+                      operations: {
+                        type: "array",
+                        description: "replace and delete are never implied by another operation.",
+                        minItems: 1,
+                        maxItems: 5,
+                        uniqueItems: true,
+                        items: {
+                          type: "string",
+                          enum: ["list", "get", "create", "replace", "delete"],
+                        },
+                      },
+                      required_roles: {
+                        type: "array",
+                        description: "Only people with one of these roles.",
+                        minItems: 1,
+                        maxItems: 16,
+                        uniqueItems: true,
+                        items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            { type: "null" },
+          ],
+        },
+        policy_digest: { type: "string", pattern: "^[0-9a-f]{64}$" },
+        created_at: { type: "string", format: "date-time" },
+        approved_at: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+        revoked_at: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+        last_used_at: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+        cleanup_pending: {
+          type: "boolean",
+          description:
+            "The database role of an ended share still has to be removed. It opens nothing.",
+        },
+      },
+    },
+  },
+  {
+    inputSchema: {
+      type: "object",
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "Target project environment (dev or prod).",
+        },
+        share_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Share identifier.",
+        },
+      },
+      required: ["project_id", "environment", "share_id"],
+      additionalProperties: false,
+    },
+    operationId: "listSharedBackendEvents",
+    method: "GET",
+    path: "/v1/projects/{project_id}/environments/{environment}/shared-backends/{share_id}/events",
+    summary: "Read the history of a shared backend",
+    description:
+      "Lists who proposed, changed, approved and ended the share, newest first. Needs projects:read.",
+    disposition: "named",
+    toolNames: ["shared_backend_events"],
+    parameters: [
+      {
+        name: "X-Request-Id",
+        in: "header",
+        description: "Optional caller-provided correlation identifier.",
+        required: false,
+        schema: { type: "string", minLength: 1, maxLength: 128 },
+      },
+      {
+        name: "project_id",
+        in: "path",
+        description: "Project identifier.",
+        required: true,
+        schema: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+      },
+      {
+        name: "environment",
+        in: "path",
+        description: "Target project environment (dev or prod).",
+        required: true,
+        schema: { type: "string", enum: ["dev", "prod"] },
+      },
+      {
+        name: "share_id",
+        in: "path",
+        description: "Share identifier.",
+        required: true,
+        schema: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+      },
+    ],
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["events"],
+      properties: {
+        events: {
+          type: "array",
+          maxItems: 200,
+          items: {
+            type: "object",
+            additionalProperties: false,
+            required: ["kind", "revision", "policy_digest", "actor", "occurred_at"],
+            properties: {
+              kind: {
+                type: "string",
+                enum: [
+                  "created",
+                  "changed",
+                  "approved",
+                  "activated",
+                  "activation_failed",
+                  "revoked",
+                ],
+              },
+              revision: { type: "integer", minimum: 1 },
+              policy_digest: { type: "string", pattern: "^[0-9a-f]{64}$" },
+              actor: { type: "string" },
+              occurred_at: { type: "string", format: "date-time" },
+            },
+          },
+        },
+      },
+    },
+  },
+  {
+    inputSchema: {
+      type: "object",
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "Target project environment (dev or prod).",
+        },
+        share_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Share identifier.",
+        },
+      },
+      required: ["project_id", "environment", "share_id"],
+      additionalProperties: false,
+    },
+    operationId: "listSharedBackendPeople",
+    method: "GET",
+    path: "/v1/projects/{project_id}/environments/{environment}/shared-backends/{share_id}/people",
+    summary: "List the linked people of a shared backend",
+    description:
+      "Lists the people who linked their own accounts of both apps, and the roles this share may use. Contains no email addresses. Needs auth:read on the project that owns the data.",
+    disposition: "named",
+    toolNames: ["shared_backend_people_list"],
+    parameters: [
+      {
+        name: "X-Request-Id",
+        in: "header",
+        description: "Optional caller-provided correlation identifier.",
+        required: false,
+        schema: { type: "string", minLength: 1, maxLength: 128 },
+      },
+      {
+        name: "project_id",
+        in: "path",
+        description: "Project identifier.",
+        required: true,
+        schema: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+      },
+      {
+        name: "environment",
+        in: "path",
+        description: "Target project environment (dev or prod).",
+        required: true,
+        schema: { type: "string", enum: ["dev", "prod"] },
+      },
+      {
+        name: "share_id",
+        in: "path",
+        description: "Share identifier.",
+        required: true,
+        schema: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+      },
+    ],
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["share_roles", "links"],
+      properties: {
+        share_roles: {
+          type: "array",
+          maxItems: 32,
+          uniqueItems: true,
+          items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+        },
+        links: {
+          type: "array",
+          maxItems: 1000,
+          items: {
+            type: "object",
+            additionalProperties: false,
+            required: ["link_id", "subject", "state", "roles", "linked_at"],
+            properties: {
+              link_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+              subject: {
+                type: "string",
+                description: "The person's user ID in the project that owns the data.",
+              },
+              state: { type: "string", enum: ["active", "blocked"] },
+              roles: {
+                type: "array",
+                maxItems: 32,
+                uniqueItems: true,
+                items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+              },
+              linked_at: { type: "string", format: "date-time" },
+            },
+          },
+        },
+      },
+    },
+  },
+  {
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project_id", "environment", "share_id", "roles"],
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "Target project environment (dev or prod).",
+        },
+        share_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Share identifier.",
+        },
+        roles: {
+          type: "array",
+          maxItems: 32,
+          uniqueItems: true,
+          items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+        },
+      },
+    },
+    operationId: "setSharedBackendRoles",
+    method: "PUT",
+    path: "/v1/projects/{project_id}/environments/{environment}/shared-backends/{share_id}/roles",
+    summary: "Set the roles a shared backend may use",
+    description:
+      "Replaces the list of roles that count in this share. A role must exist in the shared sign-in of the owning project. It gives nobody a role. Needs auth:manage on the project that owns the data.",
+    disposition: "named",
+    toolNames: ["shared_backend_roles_set"],
+    requestBody: {
+      required: true,
+      content: {
+        "application/json": {
+          schema: {
+            type: "object",
+            additionalProperties: false,
+            required: ["roles"],
+            properties: {
+              roles: {
+                type: "array",
+                maxItems: 32,
+                uniqueItems: true,
+                items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+              },
+            },
+          },
+        },
+      },
+    },
+    parameters: [
+      {
+        name: "X-Request-Id",
+        in: "header",
+        description: "Optional caller-provided correlation identifier.",
+        required: false,
+        schema: { type: "string", minLength: 1, maxLength: 128 },
+      },
+      {
+        name: "project_id",
+        in: "path",
+        description: "Project identifier.",
+        required: true,
+        schema: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+      },
+      {
+        name: "environment",
+        in: "path",
+        description: "Target project environment (dev or prod).",
+        required: true,
+        schema: { type: "string", enum: ["dev", "prod"] },
+      },
+      {
+        name: "share_id",
+        in: "path",
+        description: "Share identifier.",
+        required: true,
+        schema: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+      },
+    ],
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["share_id", "roles"],
+      properties: {
+        share_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        roles: {
+          type: "array",
+          maxItems: 32,
+          uniqueItems: true,
+          items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+        },
+      },
+    },
+  },
+  {
+    inputSchema: {
+      type: "object",
+      description: "Exactly one of the two fields.",
+      additionalProperties: false,
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "Target project environment (dev or prod).",
+        },
+        share_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Share identifier.",
+        },
+        link_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Identifier of one person's link, from the list of linked people.",
+        },
+        roles: {
+          type: "array",
+          maxItems: 32,
+          uniqueItems: true,
+          items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+        },
+        blocked: { type: "boolean" },
+      },
+      required: ["project_id", "environment", "share_id", "link_id"],
+    },
+    operationId: "updateSharedBackendPerson",
+    method: "PATCH",
+    path: "/v1/projects/{project_id}/environments/{environment}/shared-backends/{share_id}/people/{link_id}",
+    summary: "Change a linked person of a shared backend",
+    description:
+      "Send either roles or blocked. roles replaces the person's roles in this share. blocked true ends their access through this share at once, false lets them link again. Their accounts in both apps stay as they are. Needs auth:manage on the project that owns the data.",
+    disposition: "named",
+    toolNames: ["shared_backend_person_update"],
+    requestBody: {
+      required: true,
+      content: {
+        "application/json": {
+          schema: {
+            type: "object",
+            description: "Exactly one of the two fields.",
+            additionalProperties: false,
+            properties: {
+              roles: {
+                type: "array",
+                maxItems: 32,
+                uniqueItems: true,
+                items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+              },
+              blocked: { type: "boolean" },
+            },
+          },
+        },
+      },
+    },
+    parameters: [
+      {
+        name: "X-Request-Id",
+        in: "header",
+        description: "Optional caller-provided correlation identifier.",
+        required: false,
+        schema: { type: "string", minLength: 1, maxLength: 128 },
+      },
+      {
+        name: "project_id",
+        in: "path",
+        description: "Project identifier.",
+        required: true,
+        schema: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+      },
+      {
+        name: "environment",
+        in: "path",
+        description: "Target project environment (dev or prod).",
+        required: true,
+        schema: { type: "string", enum: ["dev", "prod"] },
+      },
+      {
+        name: "share_id",
+        in: "path",
+        description: "Share identifier.",
+        required: true,
+        schema: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+      },
+      {
+        name: "link_id",
+        in: "path",
+        description: "Identifier of one person's link, from the list of linked people.",
+        required: true,
+        schema: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+      },
+    ],
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["link_id", "state", "roles"],
+      properties: {
+        link_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        state: { type: "string", enum: ["active", "blocked", "unlinked"] },
+        roles: {
+          type: "array",
+          maxItems: 32,
+          uniqueItems: true,
+          items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+        },
+      },
+    },
+  },
+  {
+    inputSchema: {
+      type: "object",
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "Target project environment (dev or prod).",
+        },
+      },
+      required: ["project_id", "environment"],
+      additionalProperties: false,
+    },
+    operationId: "getSharedIdentity",
+    method: "GET",
+    path: "/v1/projects/{project_id}/environments/{environment}/shared-identity",
+    summary: "Read the shared sign-in of a project",
+    description:
+      "Reads whether people of this project may link their account to their account in an app that uses this backend, and the project's roles. Off by default. Needs auth:read.",
+    disposition: "named",
+    toolNames: ["shared_identity_get"],
+    parameters: [
+      {
+        name: "X-Request-Id",
+        in: "header",
+        description: "Optional caller-provided correlation identifier.",
+        required: false,
+        schema: { type: "string", minLength: 1, maxLength: 128 },
+      },
+      {
+        name: "project_id",
+        in: "path",
+        description: "Project identifier.",
+        required: true,
+        schema: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+      },
+      {
+        name: "environment",
+        in: "path",
+        description: "Target project environment (dev or prod).",
+        required: true,
+        schema: { type: "string", enum: ["dev", "prod"] },
+      },
+    ],
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["enabled", "roles", "revision"],
+      properties: {
+        enabled: { type: "boolean" },
+        roles: {
+          type: "array",
+          maxItems: 32,
+          uniqueItems: true,
+          items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+        },
+        revision: { type: "integer", minimum: 0 },
+      },
+    },
+  },
+  {
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project_id", "environment", "enabled", "roles", "expected_revision"],
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "Target project environment (dev or prod).",
+        },
+        enabled: { type: "boolean" },
+        roles: {
+          type: "array",
+          maxItems: 32,
+          uniqueItems: true,
+          items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+        },
+        expected_revision: { type: "integer", minimum: 0, maximum: 2147483646 },
+      },
+    },
+    operationId: "updateSharedIdentity",
+    method: "PUT",
+    path: "/v1/projects/{project_id}/environments/{environment}/shared-identity",
+    summary: "Set the shared sign-in of a project",
+    description:
+      "Turns the shared sign-in on or off and replaces the project's roles. Turning it off stops every linked person at once. It links nobody and assigns no role. Needs auth:manage.",
+    disposition: "named",
+    toolNames: ["shared_identity_set"],
+    requestBody: {
+      required: true,
+      content: {
+        "application/json": {
+          schema: {
+            type: "object",
+            additionalProperties: false,
+            required: ["enabled", "roles", "expected_revision"],
+            properties: {
+              enabled: { type: "boolean" },
+              roles: {
+                type: "array",
+                maxItems: 32,
+                uniqueItems: true,
+                items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+              },
+              expected_revision: { type: "integer", minimum: 0, maximum: 2147483646 },
+            },
+          },
+        },
+      },
+    },
+    parameters: [
+      {
+        name: "X-Request-Id",
+        in: "header",
+        description: "Optional caller-provided correlation identifier.",
+        required: false,
+        schema: { type: "string", minLength: 1, maxLength: 128 },
+      },
+      {
+        name: "project_id",
+        in: "path",
+        description: "Project identifier.",
+        required: true,
+        schema: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+      },
+      {
+        name: "environment",
+        in: "path",
+        description: "Target project environment (dev or prod).",
+        required: true,
+        schema: { type: "string", enum: ["dev", "prod"] },
+      },
+    ],
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["enabled", "roles", "revision"],
+      properties: {
+        enabled: { type: "boolean" },
+        roles: {
+          type: "array",
+          maxItems: 32,
+          uniqueItems: true,
+          items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+        },
+        revision: { type: "integer", minimum: 0 },
+      },
+    },
+  },
+  {
+    inputSchema: {
+      type: "object",
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "Target project environment (dev or prod).",
+        },
       },
       required: ["project_id", "environment"],
       additionalProperties: false,
@@ -37958,7 +40725,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
           items: {
             type: "string",
             pattern:
-              "^(?!pg_)(?!omh_auth_)(?!ohmyhost$)(?!pgcf$)(?!information_schema$)[a-z_][a-z0-9_]{0,62}$",
+              "^(?!pg_)(?!omh_auth_)(?!omh_share(?:d$|_))(?!ohmyhost$)(?!pgcf$)(?!information_schema$)[a-z_][a-z0-9_]{0,62}$",
           },
         },
         confirmed: { type: "boolean", const: true },
@@ -40686,6 +43453,2029 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
       },
     },
   },
+  {
+    name: "shared_backend_list",
+    title: "List shared backends",
+    description:
+      "List the shares of one project environment with their exact rights, state and last use. direction provided shows the apps that use this project's data, consumed the backends this app uses.",
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    operationId: "listSharedBackends",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "Target project environment (dev or prod).",
+        },
+        direction: {
+          type: "string",
+          enum: ["provided", "consumed"],
+          default: "provided",
+          description:
+            "provided lists the apps that use this project's backend, consumed the backends this app uses.",
+        },
+      },
+      required: ["project_id", "environment"],
+      additionalProperties: false,
+    },
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["shared_backends"],
+      properties: {
+        shared_backends: {
+          type: "array",
+          maxItems: 200,
+          items: {
+            type: "object",
+            additionalProperties: false,
+            required: [
+              "share_id",
+              "alias",
+              "state",
+              "revision",
+              "environment",
+              "region",
+              "owner",
+              "consumer",
+              "subject_source",
+              "database",
+              "storage",
+              "policy_digest",
+              "created_at",
+              "approved_at",
+              "revoked_at",
+              "last_used_at",
+              "cleanup_pending",
+            ],
+            properties: {
+              share_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+              alias: {
+                type: "string",
+                description: "Name the consumer's code uses for this share.",
+                pattern: "^[a-z][a-z0-9_-]{0,62}$",
+              },
+              state: {
+                type: "string",
+                description:
+                  "activating means approved, but closed until every right is in place. Approve again if it stays so.",
+                enum: ["pending", "activating", "active", "revoked"],
+              },
+              revision: { type: "integer", minimum: 1 },
+              environment: { type: "string", enum: ["dev", "prod"] },
+              region: { type: "string", enum: ["us", "eu"] },
+              owner: {
+                type: "object",
+                additionalProperties: false,
+                required: ["project_id", "project_name"],
+                properties: {
+                  project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+                  project_name: { type: "string" },
+                },
+              },
+              consumer: {
+                type: "object",
+                additionalProperties: false,
+                required: ["project_id", "project_name", "connected"],
+                properties: {
+                  project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+                  project_name: { type: "string" },
+                  connected: {
+                    type: "boolean",
+                    description:
+                      "The live deployment was made after this share. If false, nothing is open to it; deploy the app once.",
+                  },
+                },
+              },
+              subject_source: {
+                type: "string",
+                enum: ["none", "consumer_app", "shared_identity"],
+                description:
+                  "Who vouches for the person behind a call. none: nobody. consumer_app: the app names them, which is not proof. shared_identity: ohmyho.st checks the signed-in person on every call; needed for own rows, own folders and roles.",
+              },
+              database: {
+                anyOf: [
+                  {
+                    type: "object",
+                    description:
+                      "Every table, column and operation that is not named stays closed.",
+                    additionalProperties: false,
+                    required: ["tables"],
+                    properties: {
+                      tables: {
+                        type: "array",
+                        minItems: 1,
+                        maxItems: 100,
+                        items: {
+                          type: "object",
+                          description:
+                            "A table with row-level security cannot be shared, because its policies would not hold here.",
+                          additionalProperties: false,
+                          required: ["schema", "table", "operations", "columns"],
+                          properties: {
+                            schema: { type: "string", minLength: 1, maxLength: 63 },
+                            table: { type: "string", minLength: 1, maxLength: 63 },
+                            operations: {
+                              type: "array",
+                              minItems: 1,
+                              maxItems: 4,
+                              uniqueItems: true,
+                              items: {
+                                type: "string",
+                                enum: ["select", "insert", "update", "delete"],
+                              },
+                            },
+                            columns: {
+                              type: "array",
+                              description: "The only columns the app can read or write.",
+                              minItems: 1,
+                              maxItems: 100,
+                              uniqueItems: true,
+                              items: { type: "string", minLength: 1, maxLength: 63 },
+                            },
+                            row_filter_sql: {
+                              description:
+                                "Limits the rows for everybody, for example published = true.",
+                              anyOf: [
+                                { type: "string", minLength: 1, maxLength: 512 },
+                                { type: "null" },
+                              ],
+                            },
+                            row_rule: {
+                              description:
+                                "Each person reaches only rows whose column is their verified user ID.",
+                              anyOf: [
+                                {
+                                  type: "object",
+                                  additionalProperties: false,
+                                  required: ["column"],
+                                  properties: {
+                                    column: { type: "string", minLength: 1, maxLength: 63 },
+                                    bypass_roles: {
+                                      type: "array",
+                                      description:
+                                        "People with one of these roles reach every row.",
+                                      minItems: 1,
+                                      maxItems: 20,
+                                      uniqueItems: true,
+                                      items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                                    },
+                                  },
+                                },
+                                { type: "null" },
+                              ],
+                            },
+                            required_roles: {
+                              type: "array",
+                              description: "Only people with one of these roles.",
+                              minItems: 1,
+                              maxItems: 20,
+                              uniqueItems: true,
+                              items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                  { type: "null" },
+                ],
+              },
+              storage: {
+                anyOf: [
+                  {
+                    type: "object",
+                    description: "Every folder and operation that is not named stays closed.",
+                    additionalProperties: false,
+                    required: ["prefixes"],
+                    properties: {
+                      prefixes: {
+                        type: "array",
+                        minItems: 1,
+                        maxItems: 32,
+                        items: {
+                          type: "object",
+                          additionalProperties: false,
+                          required: ["prefix", "operations"],
+                          properties: {
+                            prefix: {
+                              type: "string",
+                              description:
+                                "Folder path that ends in /. One folder name may be {subject}, each person's own folder.",
+                              minLength: 2,
+                              maxLength: 511,
+                            },
+                            operations: {
+                              type: "array",
+                              description:
+                                "replace and delete are never implied by another operation.",
+                              minItems: 1,
+                              maxItems: 5,
+                              uniqueItems: true,
+                              items: {
+                                type: "string",
+                                enum: ["list", "get", "create", "replace", "delete"],
+                              },
+                            },
+                            required_roles: {
+                              type: "array",
+                              description: "Only people with one of these roles.",
+                              minItems: 1,
+                              maxItems: 16,
+                              uniqueItems: true,
+                              items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                  { type: "null" },
+                ],
+              },
+              policy_digest: { type: "string", pattern: "^[0-9a-f]{64}$" },
+              created_at: { type: "string", format: "date-time" },
+              approved_at: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+              revoked_at: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+              last_used_at: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+              cleanup_pending: {
+                type: "boolean",
+                description:
+                  "The database role of an ended share still has to be removed. It opens nothing.",
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+  {
+    name: "shared_backend_create",
+    title: "Propose a shared backend",
+    description:
+      "Propose that one other app (consumer_project_id) may use chosen tables and private folders of project_id, without a key in its code. Both must share workspace, region and environment. Name only what the app needs. Use subject_source shared_identity if each person may reach only their own rows or files; otherwise the app reaches everything listed for all of its visitors. The share opens nothing until it is approved.",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    operationId: "createSharedBackend",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project_id", "environment", "consumer_project_id", "alias"],
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "Target project environment (dev or prod).",
+        },
+        consumer_project_id: {
+          description:
+            "The app that will use the data. It must be another project of the same workspace.",
+          allOf: [{ type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" }],
+        },
+        alias: {
+          type: "string",
+          description: "Name the consumer's code uses for this share.",
+          pattern: "^[a-z][a-z0-9_-]{0,62}$",
+        },
+        subject_source: {
+          type: "string",
+          enum: ["none", "consumer_app", "shared_identity"],
+          description:
+            "Who vouches for the person behind a call. none: nobody. consumer_app: the app names them, which is not proof. shared_identity: ohmyho.st checks the signed-in person on every call; needed for own rows, own folders and roles.",
+        },
+        database: {
+          anyOf: [
+            {
+              type: "object",
+              description: "Every table, column and operation that is not named stays closed.",
+              additionalProperties: false,
+              required: ["tables"],
+              properties: {
+                tables: {
+                  type: "array",
+                  minItems: 1,
+                  maxItems: 100,
+                  items: {
+                    type: "object",
+                    description:
+                      "A table with row-level security cannot be shared, because its policies would not hold here.",
+                    additionalProperties: false,
+                    required: ["schema", "table", "operations", "columns"],
+                    properties: {
+                      schema: { type: "string", minLength: 1, maxLength: 63 },
+                      table: { type: "string", minLength: 1, maxLength: 63 },
+                      operations: {
+                        type: "array",
+                        minItems: 1,
+                        maxItems: 4,
+                        uniqueItems: true,
+                        items: { type: "string", enum: ["select", "insert", "update", "delete"] },
+                      },
+                      columns: {
+                        type: "array",
+                        description: "The only columns the app can read or write.",
+                        minItems: 1,
+                        maxItems: 100,
+                        uniqueItems: true,
+                        items: { type: "string", minLength: 1, maxLength: 63 },
+                      },
+                      row_filter_sql: {
+                        description: "Limits the rows for everybody, for example published = true.",
+                        anyOf: [{ type: "string", minLength: 1, maxLength: 512 }, { type: "null" }],
+                      },
+                      row_rule: {
+                        description:
+                          "Each person reaches only rows whose column is their verified user ID.",
+                        anyOf: [
+                          {
+                            type: "object",
+                            additionalProperties: false,
+                            required: ["column"],
+                            properties: {
+                              column: { type: "string", minLength: 1, maxLength: 63 },
+                              bypass_roles: {
+                                type: "array",
+                                description: "People with one of these roles reach every row.",
+                                minItems: 1,
+                                maxItems: 20,
+                                uniqueItems: true,
+                                items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                              },
+                            },
+                          },
+                          { type: "null" },
+                        ],
+                      },
+                      required_roles: {
+                        type: "array",
+                        description: "Only people with one of these roles.",
+                        minItems: 1,
+                        maxItems: 20,
+                        uniqueItems: true,
+                        items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            { type: "null" },
+          ],
+        },
+        storage: {
+          anyOf: [
+            {
+              type: "object",
+              description: "Every folder and operation that is not named stays closed.",
+              additionalProperties: false,
+              required: ["prefixes"],
+              properties: {
+                prefixes: {
+                  type: "array",
+                  minItems: 1,
+                  maxItems: 32,
+                  items: {
+                    type: "object",
+                    additionalProperties: false,
+                    required: ["prefix", "operations"],
+                    properties: {
+                      prefix: {
+                        type: "string",
+                        description:
+                          "Folder path that ends in /. One folder name may be {subject}, each person's own folder.",
+                        minLength: 2,
+                        maxLength: 511,
+                      },
+                      operations: {
+                        type: "array",
+                        description: "replace and delete are never implied by another operation.",
+                        minItems: 1,
+                        maxItems: 5,
+                        uniqueItems: true,
+                        items: {
+                          type: "string",
+                          enum: ["list", "get", "create", "replace", "delete"],
+                        },
+                      },
+                      required_roles: {
+                        type: "array",
+                        description: "Only people with one of these roles.",
+                        minItems: 1,
+                        maxItems: 16,
+                        uniqueItems: true,
+                        items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            { type: "null" },
+          ],
+        },
+      },
+    },
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: [
+        "share_id",
+        "alias",
+        "state",
+        "revision",
+        "environment",
+        "region",
+        "owner",
+        "consumer",
+        "subject_source",
+        "database",
+        "storage",
+        "policy_digest",
+        "created_at",
+        "approved_at",
+        "revoked_at",
+        "last_used_at",
+        "cleanup_pending",
+      ],
+      properties: {
+        share_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        alias: {
+          type: "string",
+          description: "Name the consumer's code uses for this share.",
+          pattern: "^[a-z][a-z0-9_-]{0,62}$",
+        },
+        state: {
+          type: "string",
+          description:
+            "activating means approved, but closed until every right is in place. Approve again if it stays so.",
+          enum: ["pending", "activating", "active", "revoked"],
+        },
+        revision: { type: "integer", minimum: 1 },
+        environment: { type: "string", enum: ["dev", "prod"] },
+        region: { type: "string", enum: ["us", "eu"] },
+        owner: {
+          type: "object",
+          additionalProperties: false,
+          required: ["project_id", "project_name"],
+          properties: {
+            project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+            project_name: { type: "string" },
+          },
+        },
+        consumer: {
+          type: "object",
+          additionalProperties: false,
+          required: ["project_id", "project_name", "connected"],
+          properties: {
+            project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+            project_name: { type: "string" },
+            connected: {
+              type: "boolean",
+              description:
+                "The live deployment was made after this share. If false, nothing is open to it; deploy the app once.",
+            },
+          },
+        },
+        subject_source: {
+          type: "string",
+          enum: ["none", "consumer_app", "shared_identity"],
+          description:
+            "Who vouches for the person behind a call. none: nobody. consumer_app: the app names them, which is not proof. shared_identity: ohmyho.st checks the signed-in person on every call; needed for own rows, own folders and roles.",
+        },
+        database: {
+          anyOf: [
+            {
+              type: "object",
+              description: "Every table, column and operation that is not named stays closed.",
+              additionalProperties: false,
+              required: ["tables"],
+              properties: {
+                tables: {
+                  type: "array",
+                  minItems: 1,
+                  maxItems: 100,
+                  items: {
+                    type: "object",
+                    description:
+                      "A table with row-level security cannot be shared, because its policies would not hold here.",
+                    additionalProperties: false,
+                    required: ["schema", "table", "operations", "columns"],
+                    properties: {
+                      schema: { type: "string", minLength: 1, maxLength: 63 },
+                      table: { type: "string", minLength: 1, maxLength: 63 },
+                      operations: {
+                        type: "array",
+                        minItems: 1,
+                        maxItems: 4,
+                        uniqueItems: true,
+                        items: { type: "string", enum: ["select", "insert", "update", "delete"] },
+                      },
+                      columns: {
+                        type: "array",
+                        description: "The only columns the app can read or write.",
+                        minItems: 1,
+                        maxItems: 100,
+                        uniqueItems: true,
+                        items: { type: "string", minLength: 1, maxLength: 63 },
+                      },
+                      row_filter_sql: {
+                        description: "Limits the rows for everybody, for example published = true.",
+                        anyOf: [{ type: "string", minLength: 1, maxLength: 512 }, { type: "null" }],
+                      },
+                      row_rule: {
+                        description:
+                          "Each person reaches only rows whose column is their verified user ID.",
+                        anyOf: [
+                          {
+                            type: "object",
+                            additionalProperties: false,
+                            required: ["column"],
+                            properties: {
+                              column: { type: "string", minLength: 1, maxLength: 63 },
+                              bypass_roles: {
+                                type: "array",
+                                description: "People with one of these roles reach every row.",
+                                minItems: 1,
+                                maxItems: 20,
+                                uniqueItems: true,
+                                items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                              },
+                            },
+                          },
+                          { type: "null" },
+                        ],
+                      },
+                      required_roles: {
+                        type: "array",
+                        description: "Only people with one of these roles.",
+                        minItems: 1,
+                        maxItems: 20,
+                        uniqueItems: true,
+                        items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            { type: "null" },
+          ],
+        },
+        storage: {
+          anyOf: [
+            {
+              type: "object",
+              description: "Every folder and operation that is not named stays closed.",
+              additionalProperties: false,
+              required: ["prefixes"],
+              properties: {
+                prefixes: {
+                  type: "array",
+                  minItems: 1,
+                  maxItems: 32,
+                  items: {
+                    type: "object",
+                    additionalProperties: false,
+                    required: ["prefix", "operations"],
+                    properties: {
+                      prefix: {
+                        type: "string",
+                        description:
+                          "Folder path that ends in /. One folder name may be {subject}, each person's own folder.",
+                        minLength: 2,
+                        maxLength: 511,
+                      },
+                      operations: {
+                        type: "array",
+                        description: "replace and delete are never implied by another operation.",
+                        minItems: 1,
+                        maxItems: 5,
+                        uniqueItems: true,
+                        items: {
+                          type: "string",
+                          enum: ["list", "get", "create", "replace", "delete"],
+                        },
+                      },
+                      required_roles: {
+                        type: "array",
+                        description: "Only people with one of these roles.",
+                        minItems: 1,
+                        maxItems: 16,
+                        uniqueItems: true,
+                        items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            { type: "null" },
+          ],
+        },
+        policy_digest: { type: "string", pattern: "^[0-9a-f]{64}$" },
+        created_at: { type: "string", format: "date-time" },
+        approved_at: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+        revoked_at: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+        last_used_at: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+        cleanup_pending: {
+          type: "boolean",
+          description:
+            "The database role of an ended share still has to be removed. It opens nothing.",
+        },
+      },
+    },
+  },
+  {
+    name: "shared_backend_get",
+    title: "Read a shared backend",
+    description:
+      "Read one share from either side: exact rights, state, revision, policy_digest and last use. If consumer.connected is false, the app has to be deployed once.",
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    operationId: "getSharedBackend",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "Target project environment (dev or prod).",
+        },
+        share_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Share identifier.",
+        },
+      },
+      required: ["project_id", "environment", "share_id"],
+      additionalProperties: false,
+    },
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: [
+        "share_id",
+        "alias",
+        "state",
+        "revision",
+        "environment",
+        "region",
+        "owner",
+        "consumer",
+        "subject_source",
+        "database",
+        "storage",
+        "policy_digest",
+        "created_at",
+        "approved_at",
+        "revoked_at",
+        "last_used_at",
+        "cleanup_pending",
+      ],
+      properties: {
+        share_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        alias: {
+          type: "string",
+          description: "Name the consumer's code uses for this share.",
+          pattern: "^[a-z][a-z0-9_-]{0,62}$",
+        },
+        state: {
+          type: "string",
+          description:
+            "activating means approved, but closed until every right is in place. Approve again if it stays so.",
+          enum: ["pending", "activating", "active", "revoked"],
+        },
+        revision: { type: "integer", minimum: 1 },
+        environment: { type: "string", enum: ["dev", "prod"] },
+        region: { type: "string", enum: ["us", "eu"] },
+        owner: {
+          type: "object",
+          additionalProperties: false,
+          required: ["project_id", "project_name"],
+          properties: {
+            project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+            project_name: { type: "string" },
+          },
+        },
+        consumer: {
+          type: "object",
+          additionalProperties: false,
+          required: ["project_id", "project_name", "connected"],
+          properties: {
+            project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+            project_name: { type: "string" },
+            connected: {
+              type: "boolean",
+              description:
+                "The live deployment was made after this share. If false, nothing is open to it; deploy the app once.",
+            },
+          },
+        },
+        subject_source: {
+          type: "string",
+          enum: ["none", "consumer_app", "shared_identity"],
+          description:
+            "Who vouches for the person behind a call. none: nobody. consumer_app: the app names them, which is not proof. shared_identity: ohmyho.st checks the signed-in person on every call; needed for own rows, own folders and roles.",
+        },
+        database: {
+          anyOf: [
+            {
+              type: "object",
+              description: "Every table, column and operation that is not named stays closed.",
+              additionalProperties: false,
+              required: ["tables"],
+              properties: {
+                tables: {
+                  type: "array",
+                  minItems: 1,
+                  maxItems: 100,
+                  items: {
+                    type: "object",
+                    description:
+                      "A table with row-level security cannot be shared, because its policies would not hold here.",
+                    additionalProperties: false,
+                    required: ["schema", "table", "operations", "columns"],
+                    properties: {
+                      schema: { type: "string", minLength: 1, maxLength: 63 },
+                      table: { type: "string", minLength: 1, maxLength: 63 },
+                      operations: {
+                        type: "array",
+                        minItems: 1,
+                        maxItems: 4,
+                        uniqueItems: true,
+                        items: { type: "string", enum: ["select", "insert", "update", "delete"] },
+                      },
+                      columns: {
+                        type: "array",
+                        description: "The only columns the app can read or write.",
+                        minItems: 1,
+                        maxItems: 100,
+                        uniqueItems: true,
+                        items: { type: "string", minLength: 1, maxLength: 63 },
+                      },
+                      row_filter_sql: {
+                        description: "Limits the rows for everybody, for example published = true.",
+                        anyOf: [{ type: "string", minLength: 1, maxLength: 512 }, { type: "null" }],
+                      },
+                      row_rule: {
+                        description:
+                          "Each person reaches only rows whose column is their verified user ID.",
+                        anyOf: [
+                          {
+                            type: "object",
+                            additionalProperties: false,
+                            required: ["column"],
+                            properties: {
+                              column: { type: "string", minLength: 1, maxLength: 63 },
+                              bypass_roles: {
+                                type: "array",
+                                description: "People with one of these roles reach every row.",
+                                minItems: 1,
+                                maxItems: 20,
+                                uniqueItems: true,
+                                items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                              },
+                            },
+                          },
+                          { type: "null" },
+                        ],
+                      },
+                      required_roles: {
+                        type: "array",
+                        description: "Only people with one of these roles.",
+                        minItems: 1,
+                        maxItems: 20,
+                        uniqueItems: true,
+                        items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            { type: "null" },
+          ],
+        },
+        storage: {
+          anyOf: [
+            {
+              type: "object",
+              description: "Every folder and operation that is not named stays closed.",
+              additionalProperties: false,
+              required: ["prefixes"],
+              properties: {
+                prefixes: {
+                  type: "array",
+                  minItems: 1,
+                  maxItems: 32,
+                  items: {
+                    type: "object",
+                    additionalProperties: false,
+                    required: ["prefix", "operations"],
+                    properties: {
+                      prefix: {
+                        type: "string",
+                        description:
+                          "Folder path that ends in /. One folder name may be {subject}, each person's own folder.",
+                        minLength: 2,
+                        maxLength: 511,
+                      },
+                      operations: {
+                        type: "array",
+                        description: "replace and delete are never implied by another operation.",
+                        minItems: 1,
+                        maxItems: 5,
+                        uniqueItems: true,
+                        items: {
+                          type: "string",
+                          enum: ["list", "get", "create", "replace", "delete"],
+                        },
+                      },
+                      required_roles: {
+                        type: "array",
+                        description: "Only people with one of these roles.",
+                        minItems: 1,
+                        maxItems: 16,
+                        uniqueItems: true,
+                        items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            { type: "null" },
+          ],
+        },
+        policy_digest: { type: "string", pattern: "^[0-9a-f]{64}$" },
+        created_at: { type: "string", format: "date-time" },
+        approved_at: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+        revoked_at: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+        last_used_at: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+        cleanup_pending: {
+          type: "boolean",
+          description:
+            "The database role of an ended share still has to be removed. It opens nothing.",
+        },
+      },
+    },
+  },
+  {
+    name: "shared_backend_update",
+    title: "Change the rights of a shared backend",
+    description:
+      "Replace the rights of a share of project_id, the project that owns the data. The app loses access at once until the new rights are approved, so tell the user first.",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    operationId: "updateSharedBackend",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project_id", "environment", "share_id", "expected_revision"],
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "Target project environment (dev or prod).",
+        },
+        share_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Share identifier.",
+        },
+        expected_revision: { type: "integer", minimum: 1, maximum: 2147483646 },
+        subject_source: {
+          type: "string",
+          enum: ["none", "consumer_app", "shared_identity"],
+          description:
+            "Who vouches for the person behind a call. none: nobody. consumer_app: the app names them, which is not proof. shared_identity: ohmyho.st checks the signed-in person on every call; needed for own rows, own folders and roles.",
+        },
+        database: {
+          type: ["object", "null"],
+          description:
+            "All tables in the form the share shows. Omit to keep them, null to remove them.",
+        },
+        storage: {
+          type: ["object", "null"],
+          description:
+            "All folders in the form the share shows. Omit to keep them, null to remove them.",
+        },
+      },
+    },
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: [
+        "share_id",
+        "alias",
+        "state",
+        "revision",
+        "environment",
+        "region",
+        "owner",
+        "consumer",
+        "subject_source",
+        "database",
+        "storage",
+        "policy_digest",
+        "created_at",
+        "approved_at",
+        "revoked_at",
+        "last_used_at",
+        "cleanup_pending",
+      ],
+      properties: {
+        share_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        alias: {
+          type: "string",
+          description: "Name the consumer's code uses for this share.",
+          pattern: "^[a-z][a-z0-9_-]{0,62}$",
+        },
+        state: {
+          type: "string",
+          description:
+            "activating means approved, but closed until every right is in place. Approve again if it stays so.",
+          enum: ["pending", "activating", "active", "revoked"],
+        },
+        revision: { type: "integer", minimum: 1 },
+        environment: { type: "string", enum: ["dev", "prod"] },
+        region: { type: "string", enum: ["us", "eu"] },
+        owner: {
+          type: "object",
+          additionalProperties: false,
+          required: ["project_id", "project_name"],
+          properties: {
+            project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+            project_name: { type: "string" },
+          },
+        },
+        consumer: {
+          type: "object",
+          additionalProperties: false,
+          required: ["project_id", "project_name", "connected"],
+          properties: {
+            project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+            project_name: { type: "string" },
+            connected: {
+              type: "boolean",
+              description:
+                "The live deployment was made after this share. If false, nothing is open to it; deploy the app once.",
+            },
+          },
+        },
+        subject_source: {
+          type: "string",
+          enum: ["none", "consumer_app", "shared_identity"],
+          description:
+            "Who vouches for the person behind a call. none: nobody. consumer_app: the app names them, which is not proof. shared_identity: ohmyho.st checks the signed-in person on every call; needed for own rows, own folders and roles.",
+        },
+        database: {
+          anyOf: [
+            {
+              type: "object",
+              description: "Every table, column and operation that is not named stays closed.",
+              additionalProperties: false,
+              required: ["tables"],
+              properties: {
+                tables: {
+                  type: "array",
+                  minItems: 1,
+                  maxItems: 100,
+                  items: {
+                    type: "object",
+                    description:
+                      "A table with row-level security cannot be shared, because its policies would not hold here.",
+                    additionalProperties: false,
+                    required: ["schema", "table", "operations", "columns"],
+                    properties: {
+                      schema: { type: "string", minLength: 1, maxLength: 63 },
+                      table: { type: "string", minLength: 1, maxLength: 63 },
+                      operations: {
+                        type: "array",
+                        minItems: 1,
+                        maxItems: 4,
+                        uniqueItems: true,
+                        items: { type: "string", enum: ["select", "insert", "update", "delete"] },
+                      },
+                      columns: {
+                        type: "array",
+                        description: "The only columns the app can read or write.",
+                        minItems: 1,
+                        maxItems: 100,
+                        uniqueItems: true,
+                        items: { type: "string", minLength: 1, maxLength: 63 },
+                      },
+                      row_filter_sql: {
+                        description: "Limits the rows for everybody, for example published = true.",
+                        anyOf: [{ type: "string", minLength: 1, maxLength: 512 }, { type: "null" }],
+                      },
+                      row_rule: {
+                        description:
+                          "Each person reaches only rows whose column is their verified user ID.",
+                        anyOf: [
+                          {
+                            type: "object",
+                            additionalProperties: false,
+                            required: ["column"],
+                            properties: {
+                              column: { type: "string", minLength: 1, maxLength: 63 },
+                              bypass_roles: {
+                                type: "array",
+                                description: "People with one of these roles reach every row.",
+                                minItems: 1,
+                                maxItems: 20,
+                                uniqueItems: true,
+                                items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                              },
+                            },
+                          },
+                          { type: "null" },
+                        ],
+                      },
+                      required_roles: {
+                        type: "array",
+                        description: "Only people with one of these roles.",
+                        minItems: 1,
+                        maxItems: 20,
+                        uniqueItems: true,
+                        items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            { type: "null" },
+          ],
+        },
+        storage: {
+          anyOf: [
+            {
+              type: "object",
+              description: "Every folder and operation that is not named stays closed.",
+              additionalProperties: false,
+              required: ["prefixes"],
+              properties: {
+                prefixes: {
+                  type: "array",
+                  minItems: 1,
+                  maxItems: 32,
+                  items: {
+                    type: "object",
+                    additionalProperties: false,
+                    required: ["prefix", "operations"],
+                    properties: {
+                      prefix: {
+                        type: "string",
+                        description:
+                          "Folder path that ends in /. One folder name may be {subject}, each person's own folder.",
+                        minLength: 2,
+                        maxLength: 511,
+                      },
+                      operations: {
+                        type: "array",
+                        description: "replace and delete are never implied by another operation.",
+                        minItems: 1,
+                        maxItems: 5,
+                        uniqueItems: true,
+                        items: {
+                          type: "string",
+                          enum: ["list", "get", "create", "replace", "delete"],
+                        },
+                      },
+                      required_roles: {
+                        type: "array",
+                        description: "Only people with one of these roles.",
+                        minItems: 1,
+                        maxItems: 16,
+                        uniqueItems: true,
+                        items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            { type: "null" },
+          ],
+        },
+        policy_digest: { type: "string", pattern: "^[0-9a-f]{64}$" },
+        created_at: { type: "string", format: "date-time" },
+        approved_at: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+        revoked_at: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+        last_used_at: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+        cleanup_pending: {
+          type: "boolean",
+          description:
+            "The database role of an ended share still has to be removed. It opens nothing.",
+        },
+      },
+    },
+  },
+  {
+    name: "shared_backend_revoke",
+    title: "End a shared backend",
+    description:
+      "End a share for good, from either side. The app loses access at once; a file link it already received works for up to 60 seconds. All data stays with its owner. Name both apps to the user, obtain confirmation, then send confirmed: true.",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    operationId: "revokeSharedBackend",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "Target project environment (dev or prod).",
+        },
+        share_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Share identifier.",
+        },
+        expected_revision: {
+          type: "integer",
+          minimum: 1,
+          maximum: 2147483646,
+          description:
+            "Ends the share only if this is still its revision. Without it the current state is ended.",
+        },
+        confirmed: { type: "boolean", const: true },
+      },
+      required: ["project_id", "environment", "share_id", "confirmed"],
+      additionalProperties: false,
+    },
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: [
+        "share_id",
+        "alias",
+        "state",
+        "revision",
+        "environment",
+        "region",
+        "owner",
+        "consumer",
+        "subject_source",
+        "database",
+        "storage",
+        "policy_digest",
+        "created_at",
+        "approved_at",
+        "revoked_at",
+        "last_used_at",
+        "cleanup_pending",
+      ],
+      properties: {
+        share_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        alias: {
+          type: "string",
+          description: "Name the consumer's code uses for this share.",
+          pattern: "^[a-z][a-z0-9_-]{0,62}$",
+        },
+        state: {
+          type: "string",
+          description:
+            "activating means approved, but closed until every right is in place. Approve again if it stays so.",
+          enum: ["pending", "activating", "active", "revoked"],
+        },
+        revision: { type: "integer", minimum: 1 },
+        environment: { type: "string", enum: ["dev", "prod"] },
+        region: { type: "string", enum: ["us", "eu"] },
+        owner: {
+          type: "object",
+          additionalProperties: false,
+          required: ["project_id", "project_name"],
+          properties: {
+            project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+            project_name: { type: "string" },
+          },
+        },
+        consumer: {
+          type: "object",
+          additionalProperties: false,
+          required: ["project_id", "project_name", "connected"],
+          properties: {
+            project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+            project_name: { type: "string" },
+            connected: {
+              type: "boolean",
+              description:
+                "The live deployment was made after this share. If false, nothing is open to it; deploy the app once.",
+            },
+          },
+        },
+        subject_source: {
+          type: "string",
+          enum: ["none", "consumer_app", "shared_identity"],
+          description:
+            "Who vouches for the person behind a call. none: nobody. consumer_app: the app names them, which is not proof. shared_identity: ohmyho.st checks the signed-in person on every call; needed for own rows, own folders and roles.",
+        },
+        database: {
+          anyOf: [
+            {
+              type: "object",
+              description: "Every table, column and operation that is not named stays closed.",
+              additionalProperties: false,
+              required: ["tables"],
+              properties: {
+                tables: {
+                  type: "array",
+                  minItems: 1,
+                  maxItems: 100,
+                  items: {
+                    type: "object",
+                    description:
+                      "A table with row-level security cannot be shared, because its policies would not hold here.",
+                    additionalProperties: false,
+                    required: ["schema", "table", "operations", "columns"],
+                    properties: {
+                      schema: { type: "string", minLength: 1, maxLength: 63 },
+                      table: { type: "string", minLength: 1, maxLength: 63 },
+                      operations: {
+                        type: "array",
+                        minItems: 1,
+                        maxItems: 4,
+                        uniqueItems: true,
+                        items: { type: "string", enum: ["select", "insert", "update", "delete"] },
+                      },
+                      columns: {
+                        type: "array",
+                        description: "The only columns the app can read or write.",
+                        minItems: 1,
+                        maxItems: 100,
+                        uniqueItems: true,
+                        items: { type: "string", minLength: 1, maxLength: 63 },
+                      },
+                      row_filter_sql: {
+                        description: "Limits the rows for everybody, for example published = true.",
+                        anyOf: [{ type: "string", minLength: 1, maxLength: 512 }, { type: "null" }],
+                      },
+                      row_rule: {
+                        description:
+                          "Each person reaches only rows whose column is their verified user ID.",
+                        anyOf: [
+                          {
+                            type: "object",
+                            additionalProperties: false,
+                            required: ["column"],
+                            properties: {
+                              column: { type: "string", minLength: 1, maxLength: 63 },
+                              bypass_roles: {
+                                type: "array",
+                                description: "People with one of these roles reach every row.",
+                                minItems: 1,
+                                maxItems: 20,
+                                uniqueItems: true,
+                                items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                              },
+                            },
+                          },
+                          { type: "null" },
+                        ],
+                      },
+                      required_roles: {
+                        type: "array",
+                        description: "Only people with one of these roles.",
+                        minItems: 1,
+                        maxItems: 20,
+                        uniqueItems: true,
+                        items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            { type: "null" },
+          ],
+        },
+        storage: {
+          anyOf: [
+            {
+              type: "object",
+              description: "Every folder and operation that is not named stays closed.",
+              additionalProperties: false,
+              required: ["prefixes"],
+              properties: {
+                prefixes: {
+                  type: "array",
+                  minItems: 1,
+                  maxItems: 32,
+                  items: {
+                    type: "object",
+                    additionalProperties: false,
+                    required: ["prefix", "operations"],
+                    properties: {
+                      prefix: {
+                        type: "string",
+                        description:
+                          "Folder path that ends in /. One folder name may be {subject}, each person's own folder.",
+                        minLength: 2,
+                        maxLength: 511,
+                      },
+                      operations: {
+                        type: "array",
+                        description: "replace and delete are never implied by another operation.",
+                        minItems: 1,
+                        maxItems: 5,
+                        uniqueItems: true,
+                        items: {
+                          type: "string",
+                          enum: ["list", "get", "create", "replace", "delete"],
+                        },
+                      },
+                      required_roles: {
+                        type: "array",
+                        description: "Only people with one of these roles.",
+                        minItems: 1,
+                        maxItems: 16,
+                        uniqueItems: true,
+                        items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            { type: "null" },
+          ],
+        },
+        policy_digest: { type: "string", pattern: "^[0-9a-f]{64}$" },
+        created_at: { type: "string", format: "date-time" },
+        approved_at: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+        revoked_at: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+        last_used_at: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+        cleanup_pending: {
+          type: "boolean",
+          description:
+            "The database role of an ended share still has to be removed. It opens nothing.",
+        },
+      },
+    },
+  },
+  {
+    name: "shared_backend_approve",
+    title: "Approve a shared backend",
+    description:
+      "Open a pending share of project_id, the project that owns the data. First read the share and show the user both apps, the environment, every table with its columns and operations, and every folder. Send the revision and policy_digest of exactly what they approved, with confirmed: true. If it stays activating, send the same approval again. Afterwards deploy the app once if consumer.connected is false.",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    operationId: "approveSharedBackend",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: [
+        "project_id",
+        "environment",
+        "share_id",
+        "expected_revision",
+        "policy_digest",
+        "confirmed",
+      ],
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "Target project environment (dev or prod).",
+        },
+        share_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Share identifier.",
+        },
+        expected_revision: { type: "integer", minimum: 1, maximum: 2147483646 },
+        policy_digest: {
+          type: "string",
+          description: "Digest of exactly the rights that were reviewed.",
+          pattern: "^[0-9a-f]{64}$",
+        },
+        confirmed: { type: "boolean", const: true },
+      },
+    },
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: [
+        "share_id",
+        "alias",
+        "state",
+        "revision",
+        "environment",
+        "region",
+        "owner",
+        "consumer",
+        "subject_source",
+        "database",
+        "storage",
+        "policy_digest",
+        "created_at",
+        "approved_at",
+        "revoked_at",
+        "last_used_at",
+        "cleanup_pending",
+      ],
+      properties: {
+        share_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        alias: {
+          type: "string",
+          description: "Name the consumer's code uses for this share.",
+          pattern: "^[a-z][a-z0-9_-]{0,62}$",
+        },
+        state: {
+          type: "string",
+          description:
+            "activating means approved, but closed until every right is in place. Approve again if it stays so.",
+          enum: ["pending", "activating", "active", "revoked"],
+        },
+        revision: { type: "integer", minimum: 1 },
+        environment: { type: "string", enum: ["dev", "prod"] },
+        region: { type: "string", enum: ["us", "eu"] },
+        owner: {
+          type: "object",
+          additionalProperties: false,
+          required: ["project_id", "project_name"],
+          properties: {
+            project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+            project_name: { type: "string" },
+          },
+        },
+        consumer: {
+          type: "object",
+          additionalProperties: false,
+          required: ["project_id", "project_name", "connected"],
+          properties: {
+            project_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+            project_name: { type: "string" },
+            connected: {
+              type: "boolean",
+              description:
+                "The live deployment was made after this share. If false, nothing is open to it; deploy the app once.",
+            },
+          },
+        },
+        subject_source: {
+          type: "string",
+          enum: ["none", "consumer_app", "shared_identity"],
+          description:
+            "Who vouches for the person behind a call. none: nobody. consumer_app: the app names them, which is not proof. shared_identity: ohmyho.st checks the signed-in person on every call; needed for own rows, own folders and roles.",
+        },
+        database: {
+          anyOf: [
+            {
+              type: "object",
+              description: "Every table, column and operation that is not named stays closed.",
+              additionalProperties: false,
+              required: ["tables"],
+              properties: {
+                tables: {
+                  type: "array",
+                  minItems: 1,
+                  maxItems: 100,
+                  items: {
+                    type: "object",
+                    description:
+                      "A table with row-level security cannot be shared, because its policies would not hold here.",
+                    additionalProperties: false,
+                    required: ["schema", "table", "operations", "columns"],
+                    properties: {
+                      schema: { type: "string", minLength: 1, maxLength: 63 },
+                      table: { type: "string", minLength: 1, maxLength: 63 },
+                      operations: {
+                        type: "array",
+                        minItems: 1,
+                        maxItems: 4,
+                        uniqueItems: true,
+                        items: { type: "string", enum: ["select", "insert", "update", "delete"] },
+                      },
+                      columns: {
+                        type: "array",
+                        description: "The only columns the app can read or write.",
+                        minItems: 1,
+                        maxItems: 100,
+                        uniqueItems: true,
+                        items: { type: "string", minLength: 1, maxLength: 63 },
+                      },
+                      row_filter_sql: {
+                        description: "Limits the rows for everybody, for example published = true.",
+                        anyOf: [{ type: "string", minLength: 1, maxLength: 512 }, { type: "null" }],
+                      },
+                      row_rule: {
+                        description:
+                          "Each person reaches only rows whose column is their verified user ID.",
+                        anyOf: [
+                          {
+                            type: "object",
+                            additionalProperties: false,
+                            required: ["column"],
+                            properties: {
+                              column: { type: "string", minLength: 1, maxLength: 63 },
+                              bypass_roles: {
+                                type: "array",
+                                description: "People with one of these roles reach every row.",
+                                minItems: 1,
+                                maxItems: 20,
+                                uniqueItems: true,
+                                items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                              },
+                            },
+                          },
+                          { type: "null" },
+                        ],
+                      },
+                      required_roles: {
+                        type: "array",
+                        description: "Only people with one of these roles.",
+                        minItems: 1,
+                        maxItems: 20,
+                        uniqueItems: true,
+                        items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            { type: "null" },
+          ],
+        },
+        storage: {
+          anyOf: [
+            {
+              type: "object",
+              description: "Every folder and operation that is not named stays closed.",
+              additionalProperties: false,
+              required: ["prefixes"],
+              properties: {
+                prefixes: {
+                  type: "array",
+                  minItems: 1,
+                  maxItems: 32,
+                  items: {
+                    type: "object",
+                    additionalProperties: false,
+                    required: ["prefix", "operations"],
+                    properties: {
+                      prefix: {
+                        type: "string",
+                        description:
+                          "Folder path that ends in /. One folder name may be {subject}, each person's own folder.",
+                        minLength: 2,
+                        maxLength: 511,
+                      },
+                      operations: {
+                        type: "array",
+                        description: "replace and delete are never implied by another operation.",
+                        minItems: 1,
+                        maxItems: 5,
+                        uniqueItems: true,
+                        items: {
+                          type: "string",
+                          enum: ["list", "get", "create", "replace", "delete"],
+                        },
+                      },
+                      required_roles: {
+                        type: "array",
+                        description: "Only people with one of these roles.",
+                        minItems: 1,
+                        maxItems: 16,
+                        uniqueItems: true,
+                        items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            { type: "null" },
+          ],
+        },
+        policy_digest: { type: "string", pattern: "^[0-9a-f]{64}$" },
+        created_at: { type: "string", format: "date-time" },
+        approved_at: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+        revoked_at: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+        last_used_at: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] },
+        cleanup_pending: {
+          type: "boolean",
+          description:
+            "The database role of an ended share still has to be removed. It opens nothing.",
+        },
+      },
+    },
+  },
+  {
+    name: "shared_backend_events",
+    title: "Read the history of a shared backend",
+    description:
+      "Read who proposed, changed, approved and ended a share and whether it opened, newest first.",
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    operationId: "listSharedBackendEvents",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "Target project environment (dev or prod).",
+        },
+        share_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Share identifier.",
+        },
+      },
+      required: ["project_id", "environment", "share_id"],
+      additionalProperties: false,
+    },
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["events"],
+      properties: {
+        events: {
+          type: "array",
+          maxItems: 200,
+          items: {
+            type: "object",
+            additionalProperties: false,
+            required: ["kind", "revision", "policy_digest", "actor", "occurred_at"],
+            properties: {
+              kind: {
+                type: "string",
+                enum: [
+                  "created",
+                  "changed",
+                  "approved",
+                  "activated",
+                  "activation_failed",
+                  "revoked",
+                ],
+              },
+              revision: { type: "integer", minimum: 1 },
+              policy_digest: { type: "string", pattern: "^[0-9a-f]{64}$" },
+              actor: { type: "string" },
+              occurred_at: { type: "string", format: "date-time" },
+            },
+          },
+        },
+      },
+    },
+  },
+  {
+    name: "shared_backend_people_list",
+    title: "List the linked people of a shared backend",
+    description:
+      "List the people who linked their accounts of both apps, with their roles, and the roles this share may use. IDs only, no email addresses.",
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    operationId: "listSharedBackendPeople",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "Target project environment (dev or prod).",
+        },
+        share_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Share identifier.",
+        },
+      },
+      required: ["project_id", "environment", "share_id"],
+      additionalProperties: false,
+    },
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["share_roles", "links"],
+      properties: {
+        share_roles: {
+          type: "array",
+          maxItems: 32,
+          uniqueItems: true,
+          items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+        },
+        links: {
+          type: "array",
+          maxItems: 1000,
+          items: {
+            type: "object",
+            additionalProperties: false,
+            required: ["link_id", "subject", "state", "roles", "linked_at"],
+            properties: {
+              link_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+              subject: {
+                type: "string",
+                description: "The person's user ID in the project that owns the data.",
+              },
+              state: { type: "string", enum: ["active", "blocked"] },
+              roles: {
+                type: "array",
+                maxItems: 32,
+                uniqueItems: true,
+                items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+              },
+              linked_at: { type: "string", format: "date-time" },
+            },
+          },
+        },
+      },
+    },
+  },
+  {
+    name: "shared_backend_roles_set",
+    title: "Set the roles a shared backend may use",
+    description:
+      "Replace the roles that count in one share. A role that is missing here stops working in this share at once. This assigns nobody a role.",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    operationId: "setSharedBackendRoles",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project_id", "environment", "share_id", "roles"],
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "Target project environment (dev or prod).",
+        },
+        share_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Share identifier.",
+        },
+        roles: {
+          type: "array",
+          maxItems: 32,
+          uniqueItems: true,
+          items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+        },
+      },
+    },
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["share_id", "roles"],
+      properties: {
+        share_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        roles: {
+          type: "array",
+          maxItems: 32,
+          uniqueItems: true,
+          items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+        },
+      },
+    },
+  },
+  {
+    name: "shared_backend_person_update",
+    title: "Change a linked person of a shared backend",
+    description:
+      "Either replace the roles of one linked person in one share, or block them there at once (blocked false lets them link again). Send roles or blocked, not both. A role can open other people's data, so obtain the user's choice of person and role first.",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    operationId: "updateSharedBackendPerson",
+    inputSchema: {
+      type: "object",
+      description: "Exactly one of the two fields.",
+      additionalProperties: false,
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "Target project environment (dev or prod).",
+        },
+        share_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Share identifier.",
+        },
+        link_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Identifier of one person's link, from the list of linked people.",
+        },
+        roles: {
+          type: "array",
+          maxItems: 32,
+          uniqueItems: true,
+          items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+        },
+        blocked: { type: "boolean" },
+      },
+      required: ["project_id", "environment", "share_id", "link_id"],
+    },
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["link_id", "state", "roles"],
+      properties: {
+        link_id: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+        state: { type: "string", enum: ["active", "blocked", "unlinked"] },
+        roles: {
+          type: "array",
+          maxItems: 32,
+          uniqueItems: true,
+          items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+        },
+      },
+    },
+  },
+  {
+    name: "shared_identity_get",
+    title: "Read the shared sign-in of a project",
+    description:
+      "Read whether people may link their account of this project to their account in an app that uses its backend, and which roles the project defines. Off by default.",
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    operationId: "getSharedIdentity",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "Target project environment (dev or prod).",
+        },
+      },
+      required: ["project_id", "environment"],
+      additionalProperties: false,
+    },
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["enabled", "roles", "revision"],
+      properties: {
+        enabled: { type: "boolean" },
+        roles: {
+          type: "array",
+          maxItems: 32,
+          uniqueItems: true,
+          items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+        },
+        revision: { type: "integer", minimum: 0 },
+      },
+    },
+  },
+  {
+    name: "shared_identity_set",
+    title: "Set the shared sign-in of a project",
+    description:
+      "Turn the shared sign-in of a project on or off and replace its roles. Nobody is linked by this: each person signs in to both apps and confirms. A removed role or turning it off takes effect at once for everybody. expected_revision is 0 the first time.",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    operationId: "updateSharedIdentity",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project_id", "environment", "enabled", "roles", "expected_revision"],
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        environment: {
+          type: "string",
+          enum: ["dev", "prod"],
+          description: "Target project environment (dev or prod).",
+        },
+        enabled: { type: "boolean" },
+        roles: {
+          type: "array",
+          maxItems: 32,
+          uniqueItems: true,
+          items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+        },
+        expected_revision: { type: "integer", minimum: 0, maximum: 2147483646 },
+      },
+    },
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["enabled", "roles", "revision"],
+      properties: {
+        enabled: { type: "boolean" },
+        roles: {
+          type: "array",
+          maxItems: 32,
+          uniqueItems: true,
+          items: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+        },
+        revision: { type: "integer", minimum: 0 },
+      },
+    },
+  },
 ];
 export interface RemoteOperationInputs {
   publishContainerJobVersion: {
@@ -41419,6 +46209,122 @@ export interface RemoteOperationInputs {
       NonNullable<Parameters<typeof createProjectDataChange>[0]>["projectDataChangeRequest"]
     >["change"];
     confirmed: true;
+  };
+  listSharedBackends: {
+    project_id: NonNullable<Parameters<typeof listSharedBackends>[0]>["project_id"];
+    environment: NonNullable<Parameters<typeof listSharedBackends>[0]>["environment"];
+    direction?: NonNullable<Parameters<typeof listSharedBackends>[0]>["direction"];
+  };
+  createSharedBackend: {
+    project_id: NonNullable<Parameters<typeof createSharedBackend>[0]>["project_id"];
+    environment: NonNullable<Parameters<typeof createSharedBackend>[0]>["environment"];
+    consumer_project_id: NonNullable<
+      NonNullable<Parameters<typeof createSharedBackend>[0]>["sharedBackendCreateRequest"]
+    >["consumer_project_id"];
+    alias: NonNullable<
+      NonNullable<Parameters<typeof createSharedBackend>[0]>["sharedBackendCreateRequest"]
+    >["alias"];
+    subject_source?: NonNullable<
+      NonNullable<Parameters<typeof createSharedBackend>[0]>["sharedBackendCreateRequest"]
+    >["subject_source"];
+    database?: NonNullable<
+      NonNullable<Parameters<typeof createSharedBackend>[0]>["sharedBackendCreateRequest"]
+    >["database"];
+    storage?: NonNullable<
+      NonNullable<Parameters<typeof createSharedBackend>[0]>["sharedBackendCreateRequest"]
+    >["storage"];
+  };
+  getSharedBackend: {
+    project_id: NonNullable<Parameters<typeof getSharedBackend>[0]>["project_id"];
+    environment: NonNullable<Parameters<typeof getSharedBackend>[0]>["environment"];
+    share_id: NonNullable<Parameters<typeof getSharedBackend>[0]>["share_id"];
+  };
+  updateSharedBackend: {
+    project_id: NonNullable<Parameters<typeof updateSharedBackend>[0]>["project_id"];
+    environment: NonNullable<Parameters<typeof updateSharedBackend>[0]>["environment"];
+    share_id: NonNullable<Parameters<typeof updateSharedBackend>[0]>["share_id"];
+    expected_revision: NonNullable<
+      NonNullable<Parameters<typeof updateSharedBackend>[0]>["sharedBackendUpdateRequest"]
+    >["expected_revision"];
+    subject_source?: NonNullable<
+      NonNullable<Parameters<typeof updateSharedBackend>[0]>["sharedBackendUpdateRequest"]
+    >["subject_source"];
+    database?: NonNullable<
+      NonNullable<Parameters<typeof updateSharedBackend>[0]>["sharedBackendUpdateRequest"]
+    >["database"];
+    storage?: NonNullable<
+      NonNullable<Parameters<typeof updateSharedBackend>[0]>["sharedBackendUpdateRequest"]
+    >["storage"];
+  };
+  revokeSharedBackend: {
+    project_id: NonNullable<Parameters<typeof revokeSharedBackend>[0]>["project_id"];
+    environment: NonNullable<Parameters<typeof revokeSharedBackend>[0]>["environment"];
+    share_id: NonNullable<Parameters<typeof revokeSharedBackend>[0]>["share_id"];
+    expected_revision?: NonNullable<Parameters<typeof revokeSharedBackend>[0]>["expected_revision"];
+    confirmed: true;
+  };
+  approveSharedBackend: {
+    project_id: NonNullable<Parameters<typeof approveSharedBackend>[0]>["project_id"];
+    environment: NonNullable<Parameters<typeof approveSharedBackend>[0]>["environment"];
+    share_id: NonNullable<Parameters<typeof approveSharedBackend>[0]>["share_id"];
+    expected_revision: NonNullable<
+      NonNullable<Parameters<typeof approveSharedBackend>[0]>["sharedBackendApproveRequest"]
+    >["expected_revision"];
+    policy_digest: NonNullable<
+      NonNullable<Parameters<typeof approveSharedBackend>[0]>["sharedBackendApproveRequest"]
+    >["policy_digest"];
+    confirmed: true;
+  };
+  listSharedBackendEvents: {
+    project_id: NonNullable<Parameters<typeof listSharedBackendEvents>[0]>["project_id"];
+    environment: NonNullable<Parameters<typeof listSharedBackendEvents>[0]>["environment"];
+    share_id: NonNullable<Parameters<typeof listSharedBackendEvents>[0]>["share_id"];
+  };
+  listSharedBackendPeople: {
+    project_id: NonNullable<Parameters<typeof listSharedBackendPeople>[0]>["project_id"];
+    environment: NonNullable<Parameters<typeof listSharedBackendPeople>[0]>["environment"];
+    share_id: NonNullable<Parameters<typeof listSharedBackendPeople>[0]>["share_id"];
+  };
+  setSharedBackendRoles: {
+    project_id: NonNullable<Parameters<typeof setSharedBackendRoles>[0]>["project_id"];
+    environment: NonNullable<Parameters<typeof setSharedBackendRoles>[0]>["environment"];
+    share_id: NonNullable<Parameters<typeof setSharedBackendRoles>[0]>["share_id"];
+    roles: NonNullable<
+      NonNullable<Parameters<typeof setSharedBackendRoles>[0]>["sharedRolesRequest"]
+    >["roles"];
+  };
+  updateSharedBackendPerson: {
+    project_id: NonNullable<Parameters<typeof updateSharedBackendPerson>[0]>["project_id"];
+    environment: NonNullable<Parameters<typeof updateSharedBackendPerson>[0]>["environment"];
+    share_id: NonNullable<Parameters<typeof updateSharedBackendPerson>[0]>["share_id"];
+    link_id: NonNullable<Parameters<typeof updateSharedBackendPerson>[0]>["link_id"];
+    roles?: NonNullable<
+      NonNullable<
+        Parameters<typeof updateSharedBackendPerson>[0]
+      >["sharedBackendPersonUpdateRequest"]
+    >["roles"];
+    blocked?: NonNullable<
+      NonNullable<
+        Parameters<typeof updateSharedBackendPerson>[0]
+      >["sharedBackendPersonUpdateRequest"]
+    >["blocked"];
+  };
+  getSharedIdentity: {
+    project_id: NonNullable<Parameters<typeof getSharedIdentity>[0]>["project_id"];
+    environment: NonNullable<Parameters<typeof getSharedIdentity>[0]>["environment"];
+  };
+  updateSharedIdentity: {
+    project_id: NonNullable<Parameters<typeof updateSharedIdentity>[0]>["project_id"];
+    environment: NonNullable<Parameters<typeof updateSharedIdentity>[0]>["environment"];
+    enabled: NonNullable<
+      NonNullable<Parameters<typeof updateSharedIdentity>[0]>["sharedIdentityUpdateRequest"]
+    >["enabled"];
+    roles: NonNullable<
+      NonNullable<Parameters<typeof updateSharedIdentity>[0]>["sharedIdentityUpdateRequest"]
+    >["roles"];
+    expected_revision: NonNullable<
+      NonNullable<Parameters<typeof updateSharedIdentity>[0]>["sharedIdentityUpdateRequest"]
+    >["expected_revision"];
   };
 }
 export type RemoteOperationId = keyof RemoteOperationInputs;
@@ -42320,6 +47226,146 @@ export async function executeRemoteOperation<K extends RemoteOperationId>(
         projectDataChangeRequest: { change: value["change"] },
       };
       return createProjectDataChange(parameters, { client });
+    }
+    case "listSharedBackends": {
+      const value = input as RemoteOperationInputs["listSharedBackends"];
+      const parameters: NonNullable<Parameters<typeof listSharedBackends>[0]> = {
+        project_id: value["project_id"],
+        environment: value["environment"],
+        ...(value["direction"] === undefined ? {} : { direction: value["direction"] }),
+      };
+      return listSharedBackends(parameters, { client });
+    }
+    case "createSharedBackend": {
+      const value = input as RemoteOperationInputs["createSharedBackend"];
+      const parameters: NonNullable<Parameters<typeof createSharedBackend>[0]> = {
+        project_id: value["project_id"],
+        environment: value["environment"],
+        sharedBackendCreateRequest: {
+          consumer_project_id: value["consumer_project_id"],
+          alias: value["alias"],
+          ...(value["subject_source"] === undefined
+            ? {}
+            : { subject_source: value["subject_source"] }),
+          ...(value["database"] === undefined ? {} : { database: value["database"] }),
+          ...(value["storage"] === undefined ? {} : { storage: value["storage"] }),
+        },
+      };
+      return createSharedBackend(parameters, { client });
+    }
+    case "getSharedBackend": {
+      const value = input as RemoteOperationInputs["getSharedBackend"];
+      const parameters: NonNullable<Parameters<typeof getSharedBackend>[0]> = {
+        project_id: value["project_id"],
+        environment: value["environment"],
+        share_id: value["share_id"],
+      };
+      return getSharedBackend(parameters, { client });
+    }
+    case "updateSharedBackend": {
+      const value = input as RemoteOperationInputs["updateSharedBackend"];
+      const parameters: NonNullable<Parameters<typeof updateSharedBackend>[0]> = {
+        project_id: value["project_id"],
+        environment: value["environment"],
+        share_id: value["share_id"],
+        sharedBackendUpdateRequest: {
+          expected_revision: value["expected_revision"],
+          ...(value["subject_source"] === undefined
+            ? {}
+            : { subject_source: value["subject_source"] }),
+          ...(value["database"] === undefined ? {} : { database: value["database"] }),
+          ...(value["storage"] === undefined ? {} : { storage: value["storage"] }),
+        },
+      };
+      return updateSharedBackend(parameters, { client });
+    }
+    case "revokeSharedBackend": {
+      const value = input as RemoteOperationInputs["revokeSharedBackend"];
+      const parameters: NonNullable<Parameters<typeof revokeSharedBackend>[0]> = {
+        project_id: value["project_id"],
+        environment: value["environment"],
+        share_id: value["share_id"],
+        ...(value["expected_revision"] === undefined
+          ? {}
+          : { expected_revision: value["expected_revision"] }),
+      };
+      return revokeSharedBackend(parameters, { client });
+    }
+    case "approveSharedBackend": {
+      const value = input as RemoteOperationInputs["approveSharedBackend"];
+      const parameters: NonNullable<Parameters<typeof approveSharedBackend>[0]> = {
+        project_id: value["project_id"],
+        environment: value["environment"],
+        share_id: value["share_id"],
+        sharedBackendApproveRequest: {
+          expected_revision: value["expected_revision"],
+          policy_digest: value["policy_digest"],
+        },
+      };
+      return approveSharedBackend(parameters, { client });
+    }
+    case "listSharedBackendEvents": {
+      const value = input as RemoteOperationInputs["listSharedBackendEvents"];
+      const parameters: NonNullable<Parameters<typeof listSharedBackendEvents>[0]> = {
+        project_id: value["project_id"],
+        environment: value["environment"],
+        share_id: value["share_id"],
+      };
+      return listSharedBackendEvents(parameters, { client });
+    }
+    case "listSharedBackendPeople": {
+      const value = input as RemoteOperationInputs["listSharedBackendPeople"];
+      const parameters: NonNullable<Parameters<typeof listSharedBackendPeople>[0]> = {
+        project_id: value["project_id"],
+        environment: value["environment"],
+        share_id: value["share_id"],
+      };
+      return listSharedBackendPeople(parameters, { client });
+    }
+    case "setSharedBackendRoles": {
+      const value = input as RemoteOperationInputs["setSharedBackendRoles"];
+      const parameters: NonNullable<Parameters<typeof setSharedBackendRoles>[0]> = {
+        project_id: value["project_id"],
+        environment: value["environment"],
+        share_id: value["share_id"],
+        sharedRolesRequest: { roles: value["roles"] },
+      };
+      return setSharedBackendRoles(parameters, { client });
+    }
+    case "updateSharedBackendPerson": {
+      const value = input as RemoteOperationInputs["updateSharedBackendPerson"];
+      const parameters: NonNullable<Parameters<typeof updateSharedBackendPerson>[0]> = {
+        project_id: value["project_id"],
+        environment: value["environment"],
+        share_id: value["share_id"],
+        link_id: value["link_id"],
+        sharedBackendPersonUpdateRequest: {
+          ...(value["roles"] === undefined ? {} : { roles: value["roles"] }),
+          ...(value["blocked"] === undefined ? {} : { blocked: value["blocked"] }),
+        },
+      };
+      return updateSharedBackendPerson(parameters, { client });
+    }
+    case "getSharedIdentity": {
+      const value = input as RemoteOperationInputs["getSharedIdentity"];
+      const parameters: NonNullable<Parameters<typeof getSharedIdentity>[0]> = {
+        project_id: value["project_id"],
+        environment: value["environment"],
+      };
+      return getSharedIdentity(parameters, { client });
+    }
+    case "updateSharedIdentity": {
+      const value = input as RemoteOperationInputs["updateSharedIdentity"];
+      const parameters: NonNullable<Parameters<typeof updateSharedIdentity>[0]> = {
+        project_id: value["project_id"],
+        environment: value["environment"],
+        sharedIdentityUpdateRequest: {
+          enabled: value["enabled"],
+          roles: value["roles"],
+          expected_revision: value["expected_revision"],
+        },
+      };
+      return updateSharedIdentity(parameters, { client });
     }
     default:
       throw new TypeError("Unknown named remote operation");

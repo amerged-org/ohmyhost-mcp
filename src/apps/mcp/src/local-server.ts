@@ -1,7 +1,10 @@
 import {
   containerJobTools,
   isContainerJobOperation,
+  isSharedBackendOperation,
+  sharedBackendTools,
   type ContainerJobOperationId,
+  type SharedBackendOperationId,
 } from "@ohmyhost/sdk-ts";
 import { MCP_CONNECTION_ID_PATTERN } from "@ohmyhost/contracts/organization-mcp-connections";
 import { parseMakeCredentialSelections } from "@ohmyhost/contracts/connection-management";
@@ -229,6 +232,10 @@ interface DatabaseScheduleSetInput extends DatabaseScheduleTarget {
 export interface LocalMcpProductClient {
   containerJob?(
     operation: ContainerJobOperationId,
+    input: Record<string, unknown>,
+  ): Promise<unknown>;
+  sharedBackend?(
+    operation: SharedBackendOperationId,
     input: Record<string, unknown>,
   ): Promise<unknown>;
   connection?(command: import("@ohmyhost/product-cli").ConnectionCommand): Promise<unknown>;
@@ -1088,6 +1095,24 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
       (client, input) => {
         if (!client.containerJob) throw new Error("Container jobs unavailable");
         return client.containerJob(operation, input);
+      },
+      definition.annotations,
+    );
+  }
+  for (const definition of sharedBackendTools) {
+    const schema = z.fromJSONSchema(definition.inputSchema);
+    const operation = definition.operationId;
+    if (!(schema instanceof z.ZodObject) || !isSharedBackendOperation(operation))
+      throw new TypeError("Invalid shared backend tool contract");
+    registerProductTool(
+      server,
+      dependencies,
+      definition.name,
+      definition.description,
+      schema,
+      (client, input) => {
+        if (!client.sharedBackend) throw new Error("Shared backends unavailable");
+        return client.sharedBackend(operation, input);
       },
       definition.annotations,
     );

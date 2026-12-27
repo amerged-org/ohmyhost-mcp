@@ -106,9 +106,18 @@ export function assertValidPgIdentifier(value: unknown, label = "identifier"): s
   return value;
 }
 
+/** The proof keys of Shared Backends and the views of each share. They belong to the platform, not to the app. */
+export function isSharedBackendSchema(schema: string): boolean {
+  return schema === "omh_shared" || schema.startsWith("omh_share_");
+}
+
 export function assertNonReservedPgSchema(schema: unknown): string {
   const normalized = assertValidPgIdentifier(schema, "schema");
-  if (normalized.startsWith("pg_") || RESERVED_SCHEMAS.has(normalized)) {
+  if (
+    normalized.startsWith("pg_") ||
+    RESERVED_SCHEMAS.has(normalized) ||
+    isSharedBackendSchema(normalized)
+  ) {
     throw new TypeError(
       `Reserved PostgreSQL schema "${normalized}" cannot be governed by data grants`,
     );
@@ -120,7 +129,7 @@ export function assertNonReservedPgSchema(schema: unknown): string {
  * A schema a grant may open. The platform's sign-in tables and the shared view schema can only be
  * named by a `hidden` rule, which grants nothing.
  */
-function assertGrantablePgSchema(schema: unknown): string {
+export function assertGrantablePgSchema(schema: unknown): string {
   const normalized = assertNonReservedPgSchema(schema);
   if (
     normalized === "auth" ||

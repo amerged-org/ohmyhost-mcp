@@ -2656,7 +2656,11 @@ export type ProblemDetails = {
     | "telemetry_sink_conflict"
     | "prod_access_protected"
     | "company_access_conflict"
-    | "database_data_grant_conflict";
+    | "database_data_grant_conflict"
+    | "shared_backend_changed"
+    | "shared_backend_refused"
+    | "shared_backend_dependents_exist"
+    | "shared_identity_roles_not_admitted";
   request_id: string;
   retryable: boolean;
   /**
@@ -3599,6 +3603,205 @@ export type DatabaseDataGrantUpdateRequest = {
   allow_sql_export?: boolean;
 };
 
+/**
+ * Name the consumer's code uses for this share.
+ */
+export type SharedBackendAlias = string;
+
+/**
+ * Who vouches for the person behind a call. none: nobody. consumer_app: the app names them, which is not proof. shared_identity: ohmyho.st checks the signed-in person on every call; needed for own rows, own folders and roles.
+ */
+export type SharedSubjectSource = "none" | "consumer_app" | "shared_identity";
+
+export type SharedRoleName = string;
+
+/**
+ * Every table, column and operation that is not named stays closed.
+ */
+export type SharedDatabasePolicy = {
+  tables: Array<SharedDatabaseTableRule>;
+};
+
+/**
+ * A table with row-level security cannot be shared, because its policies would not hold here.
+ */
+export type SharedDatabaseTableRule = {
+  schema: string;
+  table: string;
+  operations: Array<"select" | "insert" | "update" | "delete">;
+  /**
+   * The only columns the app can read or write.
+   */
+  columns: Array<string>;
+  /**
+   * Limits the rows for everybody, for example published = true.
+   */
+  row_filter_sql?: string | null;
+  /**
+   * Each person reaches only rows whose column is their verified user ID.
+   */
+  row_rule?: {
+    column: string;
+    /**
+     * People with one of these roles reach every row.
+     */
+    bypass_roles?: Array<SharedRoleName>;
+  } | null;
+  /**
+   * Only people with one of these roles.
+   */
+  required_roles?: Array<SharedRoleName>;
+};
+
+/**
+ * Every folder and operation that is not named stays closed.
+ */
+export type SharedStoragePolicy = {
+  prefixes: Array<SharedStoragePrefixRule>;
+};
+
+export type SharedStoragePrefixRule = {
+  /**
+   * Folder path that ends in /. One folder name may be {subject}, each person's own folder.
+   */
+  prefix: string;
+  /**
+   * replace and delete are never implied by another operation.
+   */
+  operations: Array<"list" | "get" | "create" | "replace" | "delete">;
+  /**
+   * Only people with one of these roles.
+   */
+  required_roles?: Array<SharedRoleName>;
+};
+
+export type SharedBackendCreateRequest = {
+  /**
+   * The app that will use the data. It must be another project of the same workspace.
+   */
+  consumer_project_id: Ulid;
+  alias: SharedBackendAlias;
+  subject_source?: SharedSubjectSource;
+  database?: SharedDatabasePolicy | null;
+  storage?: SharedStoragePolicy | null;
+};
+
+export type SharedBackendUpdateRequest = {
+  expected_revision: number;
+  subject_source?: SharedSubjectSource;
+  database?: SharedDatabasePolicy | null;
+  storage?: SharedStoragePolicy | null;
+};
+
+export type SharedBackendApproveRequest = {
+  expected_revision: number;
+  /**
+   * Digest of exactly the rights that were reviewed.
+   */
+  policy_digest: string;
+};
+
+export type SharedBackend = {
+  share_id: Ulid;
+  alias: SharedBackendAlias;
+  /**
+   * activating means approved, but closed until every right is in place. Approve again if it stays so.
+   */
+  state: "pending" | "activating" | "active" | "revoked";
+  revision: number;
+  environment: "dev" | "prod";
+  region: "us" | "eu";
+  owner: {
+    project_id: Ulid;
+    project_name: string;
+  };
+  consumer: {
+    project_id: Ulid;
+    project_name: string;
+    /**
+     * The live deployment was made after this share. If false, nothing is open to it; deploy the app once.
+     */
+    connected: boolean;
+  };
+  subject_source: SharedSubjectSource;
+  database: SharedDatabasePolicy | null;
+  storage: SharedStoragePolicy | null;
+  policy_digest: string;
+  created_at: string;
+  approved_at: string | null;
+  revoked_at: string | null;
+  last_used_at: string | null;
+  /**
+   * The database role of an ended share still has to be removed. It opens nothing.
+   */
+  cleanup_pending: boolean;
+};
+
+export type SharedBackendListResponse = {
+  shared_backends: Array<SharedBackend>;
+};
+
+export type SharedBackendEventListResponse = {
+  events: Array<{
+    kind: "created" | "changed" | "approved" | "activated" | "activation_failed" | "revoked";
+    revision: number;
+    policy_digest: string;
+    actor: string;
+    occurred_at: string;
+  }>;
+};
+
+export type SharedRoleList = Array<SharedRoleName>;
+
+export type SharedRolesRequest = {
+  roles: SharedRoleList;
+};
+
+export type SharedBackendRolesResponse = {
+  share_id: Ulid;
+  roles: SharedRoleList;
+};
+
+/**
+ * Exactly one of the two fields.
+ */
+export type SharedBackendPersonUpdateRequest = {
+  roles?: SharedRoleList;
+  blocked?: boolean;
+};
+
+export type SharedBackendPersonUpdateResponse = {
+  link_id: Ulid;
+  state: "active" | "blocked" | "unlinked";
+  roles: SharedRoleList;
+};
+
+export type SharedBackendPeopleResponse = {
+  share_roles: SharedRoleList;
+  links: Array<{
+    link_id: Ulid;
+    /**
+     * The person's user ID in the project that owns the data.
+     */
+    subject: string;
+    state: "active" | "blocked";
+    roles: SharedRoleList;
+    linked_at: string;
+  }>;
+};
+
+export type SharedIdentityUpdateRequest = {
+  enabled: boolean;
+  roles: SharedRoleList;
+  expected_revision: number;
+};
+
+export type SharedIdentity = {
+  enabled: boolean;
+  roles: SharedRoleList;
+  revision: number;
+};
+
 export type DatabaseDataGrant = {
   grant_id: Ulid;
   organization_id: Ulid;
@@ -3754,6 +3957,8 @@ export type DeploymentPlanWritable = {
   expires_at: string;
 };
 
+export type SharedRoleListWritable = Array<SharedRoleName>;
+
 /**
  * The concrete project environment to preview.
  */
@@ -3833,6 +4038,26 @@ export type CompanyAccessGrantId = Ulid;
  * Workspace onboarding webhook identifier.
  */
 export type CompanyAccessWebhookId = Ulid;
+
+/**
+ * Share identifier.
+ */
+export type SharedBackendId = Ulid;
+
+/**
+ * Identifier of one person's link, from the list of linked people.
+ */
+export type SharedBackendLinkId = Ulid;
+
+/**
+ * provided lists the apps that use this project's backend, consumed the backends this app uses.
+ */
+export type SharedBackendDirection = "provided" | "consumed";
+
+/**
+ * Ends the share only if this is still its revision. Without it the current state is ended.
+ */
+export type SharedBackendExpectedRevision = number;
 
 /**
  * Scoped PostgreSQL database data grant identifier.
@@ -18986,6 +19211,817 @@ export type ListOrganizationPortalTemplatesResponses = {
 
 export type ListOrganizationPortalTemplatesResponse =
   ListOrganizationPortalTemplatesResponses[keyof ListOrganizationPortalTemplatesResponses];
+
+export type ListSharedBackendsData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+    /**
+     * Target project environment (dev or prod).
+     */
+    environment: "dev" | "prod";
+  };
+  query?: {
+    /**
+     * provided lists the apps that use this project's backend, consumed the backends this app uses.
+     */
+    direction?: "provided" | "consumed";
+  };
+  url: "/v1/projects/{project_id}/environments/{environment}/shared-backends";
+};
+
+export type ListSharedBackendsErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type ListSharedBackendsError = ListSharedBackendsErrors[keyof ListSharedBackendsErrors];
+
+export type ListSharedBackendsResponses = {
+  /**
+   * Shares of this project environment.
+   */
+  200: SharedBackendListResponse;
+};
+
+export type ListSharedBackendsResponse =
+  ListSharedBackendsResponses[keyof ListSharedBackendsResponses];
+
+export type CreateSharedBackendData = {
+  body: SharedBackendCreateRequest;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+    /**
+     * Target project environment (dev or prod).
+     */
+    environment: "dev" | "prod";
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/environments/{environment}/shared-backends";
+};
+
+export type CreateSharedBackendErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  409: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type CreateSharedBackendError = CreateSharedBackendErrors[keyof CreateSharedBackendErrors];
+
+export type CreateSharedBackendResponses = {
+  /**
+   * Pending share.
+   */
+  201: SharedBackend;
+};
+
+export type CreateSharedBackendResponse =
+  CreateSharedBackendResponses[keyof CreateSharedBackendResponses];
+
+export type RevokeSharedBackendData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+    /**
+     * Target project environment (dev or prod).
+     */
+    environment: "dev" | "prod";
+    /**
+     * Share identifier.
+     */
+    share_id: Ulid;
+  };
+  query?: {
+    /**
+     * Ends the share only if this is still its revision. Without it the current state is ended.
+     */
+    expected_revision?: number;
+  };
+  url: "/v1/projects/{project_id}/environments/{environment}/shared-backends/{share_id}";
+};
+
+export type RevokeSharedBackendErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  409: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type RevokeSharedBackendError = RevokeSharedBackendErrors[keyof RevokeSharedBackendErrors];
+
+export type RevokeSharedBackendResponses = {
+  /**
+   * Ended share.
+   */
+  200: SharedBackend;
+};
+
+export type RevokeSharedBackendResponse =
+  RevokeSharedBackendResponses[keyof RevokeSharedBackendResponses];
+
+export type GetSharedBackendData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+    /**
+     * Target project environment (dev or prod).
+     */
+    environment: "dev" | "prod";
+    /**
+     * Share identifier.
+     */
+    share_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/environments/{environment}/shared-backends/{share_id}";
+};
+
+export type GetSharedBackendErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type GetSharedBackendError = GetSharedBackendErrors[keyof GetSharedBackendErrors];
+
+export type GetSharedBackendResponses = {
+  /**
+   * Share with its exact rights.
+   */
+  200: SharedBackend;
+};
+
+export type GetSharedBackendResponse = GetSharedBackendResponses[keyof GetSharedBackendResponses];
+
+export type UpdateSharedBackendData = {
+  body: SharedBackendUpdateRequest;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+    /**
+     * Target project environment (dev or prod).
+     */
+    environment: "dev" | "prod";
+    /**
+     * Share identifier.
+     */
+    share_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/environments/{environment}/shared-backends/{share_id}";
+};
+
+export type UpdateSharedBackendErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  409: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type UpdateSharedBackendError = UpdateSharedBackendErrors[keyof UpdateSharedBackendErrors];
+
+export type UpdateSharedBackendResponses = {
+  /**
+   * Pending share with its new rights.
+   */
+  200: SharedBackend;
+};
+
+export type UpdateSharedBackendResponse =
+  UpdateSharedBackendResponses[keyof UpdateSharedBackendResponses];
+
+export type ApproveSharedBackendData = {
+  body: SharedBackendApproveRequest;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+    /**
+     * Target project environment (dev or prod).
+     */
+    environment: "dev" | "prod";
+    /**
+     * Share identifier.
+     */
+    share_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/environments/{environment}/shared-backends/{share_id}/approve";
+};
+
+export type ApproveSharedBackendErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  409: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type ApproveSharedBackendError =
+  ApproveSharedBackendErrors[keyof ApproveSharedBackendErrors];
+
+export type ApproveSharedBackendResponses = {
+  /**
+   * Active share.
+   */
+  200: SharedBackend;
+};
+
+export type ApproveSharedBackendResponse =
+  ApproveSharedBackendResponses[keyof ApproveSharedBackendResponses];
+
+export type ListSharedBackendEventsData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+    /**
+     * Target project environment (dev or prod).
+     */
+    environment: "dev" | "prod";
+    /**
+     * Share identifier.
+     */
+    share_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/environments/{environment}/shared-backends/{share_id}/events";
+};
+
+export type ListSharedBackendEventsErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type ListSharedBackendEventsError =
+  ListSharedBackendEventsErrors[keyof ListSharedBackendEventsErrors];
+
+export type ListSharedBackendEventsResponses = {
+  /**
+   * History of the share.
+   */
+  200: SharedBackendEventListResponse;
+};
+
+export type ListSharedBackendEventsResponse =
+  ListSharedBackendEventsResponses[keyof ListSharedBackendEventsResponses];
+
+export type ListSharedBackendPeopleData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+    /**
+     * Target project environment (dev or prod).
+     */
+    environment: "dev" | "prod";
+    /**
+     * Share identifier.
+     */
+    share_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/environments/{environment}/shared-backends/{share_id}/people";
+};
+
+export type ListSharedBackendPeopleErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type ListSharedBackendPeopleError =
+  ListSharedBackendPeopleErrors[keyof ListSharedBackendPeopleErrors];
+
+export type ListSharedBackendPeopleResponses = {
+  /**
+   * Linked people and allowed roles.
+   */
+  200: SharedBackendPeopleResponse;
+};
+
+export type ListSharedBackendPeopleResponse =
+  ListSharedBackendPeopleResponses[keyof ListSharedBackendPeopleResponses];
+
+export type SetSharedBackendRolesData = {
+  body: SharedRolesRequest;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+    /**
+     * Target project environment (dev or prod).
+     */
+    environment: "dev" | "prod";
+    /**
+     * Share identifier.
+     */
+    share_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/environments/{environment}/shared-backends/{share_id}/roles";
+};
+
+export type SetSharedBackendRolesErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  409: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type SetSharedBackendRolesError =
+  SetSharedBackendRolesErrors[keyof SetSharedBackendRolesErrors];
+
+export type SetSharedBackendRolesResponses = {
+  /**
+   * Roles this share may use.
+   */
+  200: SharedBackendRolesResponse;
+};
+
+export type SetSharedBackendRolesResponse =
+  SetSharedBackendRolesResponses[keyof SetSharedBackendRolesResponses];
+
+export type UpdateSharedBackendPersonData = {
+  body: SharedBackendPersonUpdateRequest;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+    /**
+     * Target project environment (dev or prod).
+     */
+    environment: "dev" | "prod";
+    /**
+     * Share identifier.
+     */
+    share_id: Ulid;
+    /**
+     * Identifier of one person's link, from the list of linked people.
+     */
+    link_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/environments/{environment}/shared-backends/{share_id}/people/{link_id}";
+};
+
+export type UpdateSharedBackendPersonErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  409: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type UpdateSharedBackendPersonError =
+  UpdateSharedBackendPersonErrors[keyof UpdateSharedBackendPersonErrors];
+
+export type UpdateSharedBackendPersonResponses = {
+  /**
+   * Changed link of this person.
+   */
+  200: SharedBackendPersonUpdateResponse;
+};
+
+export type UpdateSharedBackendPersonResponse =
+  UpdateSharedBackendPersonResponses[keyof UpdateSharedBackendPersonResponses];
+
+export type GetSharedIdentityData = {
+  body?: never;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+    /**
+     * Target project environment (dev or prod).
+     */
+    environment: "dev" | "prod";
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/environments/{environment}/shared-identity";
+};
+
+export type GetSharedIdentityErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type GetSharedIdentityError = GetSharedIdentityErrors[keyof GetSharedIdentityErrors];
+
+export type GetSharedIdentityResponses = {
+  /**
+   * Shared sign-in of this environment.
+   */
+  200: SharedIdentity;
+};
+
+export type GetSharedIdentityResponse =
+  GetSharedIdentityResponses[keyof GetSharedIdentityResponses];
+
+export type UpdateSharedIdentityData = {
+  body: SharedIdentityUpdateRequest;
+  headers?: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+    /**
+     * Target project environment (dev or prod).
+     */
+    environment: "dev" | "prod";
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/environments/{environment}/shared-identity";
+};
+
+export type UpdateSharedIdentityErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  409: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type UpdateSharedIdentityError =
+  UpdateSharedIdentityErrors[keyof UpdateSharedIdentityErrors];
+
+export type UpdateSharedIdentityResponses = {
+  /**
+   * Shared sign-in of this environment.
+   */
+  200: SharedIdentity;
+};
+
+export type UpdateSharedIdentityResponse =
+  UpdateSharedIdentityResponses[keyof UpdateSharedIdentityResponses];
 
 export type ListProjectDatabaseGrantsData = {
   body?: never;

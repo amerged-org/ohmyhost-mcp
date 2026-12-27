@@ -402,6 +402,8 @@ type CustomerCommandLabel = Exclude<CommandLabel, "unknown" | "help" | "version"
 
 const CLI_VERSION = cliPackage.version;
 const HELP_USAGE = Object.freeze({
+  "shared-backends":
+    "ohmyhost shared-backends list|get|create|update|approve|revoke|events|people|roles-set|person-set|identity|identity-set --project ULID --environment dev|prod [--share ULID] [--person ULID] [--consumer ULID --alias NAME] [--direction provided|consumed] [--revision N] [--digest SHA256] [--roles NAME,NAME] [--blocked true|false] [--enabled true|false] [--input JSON] [--yes] --json. Let another app of the same workspace use chosen tables and folders of this project. --project is the project that owns the data; list, get, events and revoke also work from the app that uses it. --input carries subject_source, database and storage for create and update. approve and revoke need --yes; approve also needs the --revision and --digest that get shows.",
   job: "ohmyhost job publish|version|quote|start|get|cancel|upload|download --project ULID --environment ULID --input JSON [--idempotency-key KEY] --json. Supply REST fields including resource IDs in --input. Publish and start require an idempotency key. Only transfer file bytes to the returned short-lived URL.",
   init: "ohmyhost init [--directory PATH] [--root PATH] [--project SLUG] [--region us|eu] [--dry-run] --json (preserve existing storage jurisdiction; for new storage pass the project's region, us when omitted)",
   login:
@@ -1851,6 +1853,13 @@ export class ProductCli {
         const api = await this.authenticatedApi(command.credentialStore, signal);
         if (!api.containerJob) throw new Error("Container jobs unavailable");
         return success("job", { job: await api.containerJob(command.operation, command.input) });
+      }
+      if (command.kind === "shared-backend") {
+        const api = await this.authenticatedApi(command.credentialStore, signal);
+        if (!api.sharedBackend) throw new Error("Shared backends unavailable");
+        return success("shared-backends", {
+          result: await api.sharedBackend(command.operation, command.input),
+        });
       }
       if (command.kind === "secret-form-create")
         return await this.createSecretForm(command, signal);
@@ -5060,6 +5069,7 @@ const parsedCommandName = (command: ProductCliCommand): CommandLabel => {
   if (command.kind === "secret-set") return "secret set";
   if (command.kind === "secret-delete") return "secret delete";
   if (command.kind === "container-job") return "job";
+  if (command.kind === "shared-backend") return "shared-backends";
   if (command.kind === "secret-form-create") return "secret form create";
   if (command.kind === "secret-form-status") return "secret form status";
   if (command.kind === "native-auth") return "auth";

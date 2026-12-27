@@ -1,4 +1,9 @@
-import { executeContainerJob, type ContainerJobOperationId } from "@ohmyhost/sdk-ts";
+import {
+  executeContainerJob,
+  executeSharedBackend,
+  type ContainerJobOperationId,
+  type SharedBackendOperationId,
+} from "@ohmyhost/sdk-ts";
 import { parseConnectionResponse } from "@ohmyhost/contracts/connection-management";
 import {
   beginConnection,
@@ -420,6 +425,10 @@ export type ConnectionCommand = Extract<
 export interface ProductApi {
   containerJob?(
     operation: ContainerJobOperationId,
+    input: Record<string, unknown>,
+  ): Promise<unknown>;
+  sharedBackend?(
+    operation: SharedBackendOperationId,
     input: Record<string, unknown>,
   ): Promise<unknown>;
   connection?(command: ConnectionCommand): Promise<unknown>;
@@ -2698,6 +2707,10 @@ export class GeneratedSdkProductApi implements ProductApi {
   public containerJob(operation: ContainerJobOperationId, input: Record<string, unknown>) {
     return executeContainerJob(this.#client, operation, input);
   }
+  public sharedBackend(operation: SharedBackendOperationId, input: Record<string, unknown>) {
+    return executeSharedBackend(this.#client, operation, input);
+  }
+
   public nativeAuth(input: NativeAuthCommand) {
     return executeNativeAuth(this.#client, input);
   }

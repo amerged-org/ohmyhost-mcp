@@ -1,4 +1,5 @@
 import type { DatabaseEnvironment } from "./database-access.js";
+import { isSharedBackendSchema } from "./database-data-grants.js";
 
 export const DATABASE_RESET_MAX_PRESERVE_SCHEMAS = 16;
 
@@ -59,7 +60,8 @@ export function isValidDatabaseResetPreserveSchema(schema: unknown): schema is s
     SCHEMA_IDENTIFIER.test(schema) &&
     !RESERVED_SCHEMAS.has(schema) &&
     !schema.startsWith("pg_") &&
-    !schema.startsWith("omh_auth_")
+    !schema.startsWith("omh_auth_") &&
+    !isSharedBackendSchema(schema)
   );
 }
 

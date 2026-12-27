@@ -24,6 +24,20 @@ export interface Release {
 export const RELEASE_LOG: readonly Release[] = [
   {
     date: "2026-12-27",
+    version: "0.1.125",
+    changes: [
+      {
+        title: "Several apps can share one backend",
+        text: "One project can open chosen tables and private folders to other projects of the same workspace. Each app keeps its own build, domain and users. You choose the tables, columns, operations and folders, approve them once and can end access at any time. No key is copied into the other app. Deploy the app that uses the data once after you created the share. Available on Free and Paid. [Shared Backends](/shared-backends).",
+      },
+      {
+        title: "Roles for people across two apps",
+        text: "Projects with Omh Native Auth can also let a person link their accounts of two apps and give them roles, so that everybody sees only their own rows and files. It is off until you turn it on, and accounts are never linked by email address. [Shared Backends](/shared-backends#people-and-roles).",
+      },
+    ],
+  },
+  {
+    date: "2026-12-27",
     version: "0.1.124",
     changes: [
       {

@@ -58,6 +58,7 @@ import {
 } from "@ohmyhost/contracts/database-reset";
 import type { ManagedMailCommand, SharedMailCommand } from "@ohmyhost/sdk-ts";
 import type { NativeAuthCommand } from "./native-auth.js";
+import { parseSharedBackendCommand, type SharedBackendCommand } from "./shared-backends.js";
 import { isNativeAuthRedirectPath } from "@ohmyhost/contracts/native-auth";
 import {
   normalizeRequestedUserApiKeyPermissions,
@@ -138,6 +139,7 @@ export type ProductCliCommand =
       readonly input: Record<string, unknown>;
       readonly credentialStore: "native";
     }
+  | SharedBackendCommand
   | SourceCliCommand
   | {
       readonly kind: "native-auth";
@@ -1404,6 +1406,7 @@ function parseSourceCommand(values: string[], wait: boolean): SourceCliCommand {
 
 export type RecognizedCommandLabel =
   | "job"
+  | "shared-backends"
   | "auth"
   | "source inspect"
   | "source status"
@@ -1835,6 +1838,7 @@ export const recognizedCommandLabel = (argv: readonly string[]): RecognizedComma
       if (values[0] === "form" && values[1] === "status") return "secret form status";
     }
     if (value === "auth") return "auth";
+    if (value === "shared-backends") return "shared-backends";
     if (value === "telemetry") return parseTelemetryCommandLabel(values);
     if (value === "company-access") {
       const label = parseCompanyAccessCommandLabel(values, "company-access");
@@ -1988,6 +1992,10 @@ export const parseProductCliCommand = (argv: readonly string[]): ProductCliComma
       ...(env === undefined ? {} : { environment: env }),
       credentialStore,
     };
+  }
+  if (first === "shared-backends") {
+    if (dryRun || revoke || wait || follow || stdin) throw new InvalidCommandError();
+    return parseSharedBackendCommand(values, yes, (detail) => new InvalidCommandError(detail));
   }
   if (first === "job") {
     if (dryRun || revoke || yes || wait || follow || stdin) throw new InvalidCommandError();
