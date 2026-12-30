@@ -50,6 +50,20 @@ export function parseSharedRoles(
   return Object.freeze([...roles]);
 }
 
+/**
+ * PostgreSQL applies a view's condition to the rows an update finds, but not to the row an
+ * `INSERT ... ON CONFLICT DO UPDATE` meets. Every shared view has such a condition: row rules, roles, and the check
+ * that closes a table with row-level security. With both rights a consumer could read past all of them.
+ */
+export function assertRowsStayHidden(
+  rule: Pick<SharedDatabaseTableRule, "table" | "operations">,
+): void {
+  if (rule.operations.includes("insert") && rule.operations.includes("update"))
+    throw new TypeError(
+      `Table "${rule.table}": one share allows insert or update, not both. For both, make two shares with different aliases`,
+    );
+}
+
 /** Deny by default: a table, a column or an operation that is not named here does not exist for the consumer. */
 export function parseSharedDatabasePolicy(
   value: unknown,
@@ -92,7 +106,7 @@ export function parseSharedDatabasePolicy(
       rowRule = Object.freeze({ column, ...(bypass.length > 0 ? { bypass_roles: bypass } : {}) });
     }
     const required = parseSharedRoles(rule["required_roles"], subjectSource);
-    return Object.freeze({
+    const parsed: SharedDatabaseTableRule = Object.freeze({
       schema,
       table,
       operations: Object.freeze(
@@ -103,6 +117,8 @@ export function parseSharedDatabasePolicy(
       ...(rowRule === null ? {} : { row_rule: rowRule }),
       ...(required.length > 0 ? { required_roles: required } : {}),
     });
+    assertRowsStayHidden(parsed);
+    return parsed;
   });
   return Object.freeze({ tables: Object.freeze(tables) });
 }

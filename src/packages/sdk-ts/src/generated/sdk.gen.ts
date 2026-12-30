@@ -4531,7 +4531,7 @@ export const createOrganization = <ThrowOnError extends boolean = true>(
 /**
  * Create or resume an owner's hosted Stripe Checkout
  *
- * Returns a human payment URL, never charges a saved card. Paid is USD 10/month; each top-up pack is USD 10 before tax and is available on both Free and Paid workspaces; a purchase grants 100 credits per dollar up to USD 100 and 125 credits per dollar for the part above, so 10 packs grant 10000 and 20 packs grant 22500 credits. Top-ups never expire and do not activate Paid features. Monthly Paid credits expire at billing-period end without rollover. Retry the same offer, packs and Idempotency-Key after uncertainty. Browser return is not payment proof; read this checkout and the organization balance. A conflicting or existing subscription returns billing_purchase_conflict (409); read the original checkout or request an owner billing portal URL instead of another purchase. Works at zero credits.
+ * Returns a payment URL without charging a saved card. Paid costs USD 10/month. Free and Paid workspaces can buy 1–100 top-up packs at USD 10 each before tax. One checkout for 1–9 packs grants 1,000 credits per pack. At 10 packs (USD 100) or more, every pack in that checkout grants 1,250 credits. Ten packs grant 12,500 credits and 80 grant 100,000. Top-ups never expire and do not activate Paid features. Monthly Paid credits expire at billing-period end without rollover. Retry the same offer, packs and Idempotency-Key after uncertainty. Verify payment by reading this checkout and the organization balance after the browser returns. A conflicting or existing subscription returns billing_purchase_conflict (409). Read the original checkout or request an owner billing portal URL instead of another purchase. Works at zero credits.
  */
 export const createBillingCheckout = <ThrowOnError extends boolean = true>(
   parameters: {
@@ -5932,6 +5932,8 @@ export const createProjectDevAccessTicket = <ThrowOnError extends boolean = true
 
 /**
  * Revoke the Prod share link and active sessions
+ *
+ * Owner-only. Needs projects:write.
  */
 export const revokeProjectProdShareLink = <ThrowOnError extends boolean = true>(
   parameters: {
@@ -5981,7 +5983,7 @@ export const revokeProjectProdShareLink = <ThrowOnError extends boolean = true>(
 /**
  * Get or create the persistent Prod share link
  *
- * Owner-only. Ensures and returns the encrypted persistent share link for the project's default Prod URL when protected; returns null share_url when Prod is public.
+ * Owner-only. Ensures and returns the encrypted persistent share link for the project's default Prod URL when protected; returns null share_url when Prod is public. Needs projects:write, because the link opens the live site.
  */
 export const ensureProjectProdShareLink = <ThrowOnError extends boolean = true>(
   parameters: {
@@ -6028,6 +6030,8 @@ export const ensureProjectProdShareLink = <ThrowOnError extends boolean = true>(
 
 /**
  * Rotate the persistent Prod share link
+ *
+ * Owner-only. Needs projects:write.
  */
 export const rotateProjectProdShareLink = <ThrowOnError extends boolean = true>(
   parameters: {
@@ -6076,6 +6080,8 @@ export const rotateProjectProdShareLink = <ThrowOnError extends boolean = true>(
 
 /**
  * Select public or protected Prod default URL access
+ *
+ * Owner-only. Needs projects:write, because it decides who can open the live site.
  */
 export const setProjectProdAccessMode = <ThrowOnError extends boolean = true>(
   parameters: {
@@ -6131,6 +6137,8 @@ export const setProjectProdAccessMode = <ThrowOnError extends boolean = true>(
 
 /**
  * Create a single-use Prod access ticket
+ *
+ * Owner-only. Needs projects:write, because the ticket opens the live site.
  */
 export const createProjectProdAccessTicket = <ThrowOnError extends boolean = true>(
   parameters: {
@@ -12786,7 +12794,7 @@ export const listSharedBackends = <ThrowOnError extends boolean = true>(
 /**
  * Propose a shared backend
  *
- * Proposes exact rights for one other project of the same workspace, region and environment. The share stays pending and opens nothing until it is approved. Available on Free and Paid. Needs projects:write in both projects.
+ * Proposes exact rights for one other project of the same workspace, region and environment. The share stays pending and opens nothing until it is approved. Available on Free and Paid. Needs projects:write in both projects. One share allows insert or update on a table, not both, because an insert that meets an existing row could read past the limits of the share.
  */
 export const createSharedBackend = <ThrowOnError extends boolean = true>(
   parameters: {
@@ -12934,7 +12942,7 @@ export const getSharedBackend = <ThrowOnError extends boolean = true>(
 /**
  * Change the rights of a shared backend
  *
- * Replaces the named parts of the rights. The share stops at once and stays pending until it is approved again. Only the project that owns the data can change it. Needs projects:write.
+ * Replaces the named parts of the rights. The share stops at once and stays pending until it is approved again. Only the project that owns the data can change it. Needs projects:write. One share allows insert or update on a table, not both, because an insert that meets an existing row could read past the limits of the share.
  */
 export const updateSharedBackend = <ThrowOnError extends boolean = true>(
   parameters: {

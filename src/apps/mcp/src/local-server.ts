@@ -1330,7 +1330,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
     server,
     dependencies,
     "billing_checkout_create",
-    "Owner-only. Create or resume a hosted Checkout and return its payment URL. Paid is USD 10 per month. Each top-up pack costs USD 10 before tax and is available on both Free and Paid workspaces. A purchase grants 100 credits per dollar through USD 100 and 125 per dollar above it. Monthly Paid credits expire at period end; top-up credits never expire and do not activate Paid features. An existing active, overdue, unpaid or paused subscription cannot be replaced here. The same offer, pack count and idempotency key identify the original checkout. Available at zero credits.",
+    "Owner-only. Create or resume a hosted Checkout and return its payment URL. Paid is USD 10 per month. Each top-up pack costs USD 10 before tax and is available on both Free and Paid workspaces. Buying 1–9 packs grants 1,000 credits per pack. Buying 10–100 packs (USD 100 or more) in one checkout grants 1,250 credits for every pack. Monthly Paid credits expire at period end. Top-up credits never expire and do not activate Paid features. An existing active, overdue, unpaid or paused subscription cannot be replaced here. The same offer, pack count and idempotency key identify the original checkout. Available at zero credits.",
     z.object({
       organization_id: identifier,
       offer: z.enum(["topup", "paid"]),

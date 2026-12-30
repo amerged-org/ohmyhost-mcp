@@ -23,6 +23,45 @@ export interface Release {
  */
 export const RELEASE_LOG: readonly Release[] = [
   {
+    date: "2026-12-30",
+    version: "0.1.126",
+    changes: [
+      {
+        title: "20% lower price per credit on top-ups of $100 or more",
+        text: "Buy at least ten $10 packs in one checkout and every pack gives you 1,250 credits. A $100 top-up adds 12,500 credits and an $800 top-up adds 100,000. Smaller purchases still give 1,000 credits per pack. The threshold is before tax. [Top-ups](/billing).",
+      },
+      {
+        title: "Opening the live site to others needs write access",
+        text: "Changing the company login of an app, its Cloudflare setup or its grants needs a token with `projects:write`. So does opening or sharing a protected live site. A token that may only open the Dev site can still read the company login settings. [Company login](/company-login).",
+      },
+      {
+        title: "A shared table allows adding or changing",
+        text: "One share allows `insert` or `update` on a table, not both, because an insert that meets an existing row could read past the limits of the share. If an app needs both, make two shares of the table with different names. [Shared Backends](/shared-backends).",
+      },
+      {
+        title: "Hidden tables stay hidden behind views",
+        text: "A scoped database grant no longer reaches a hidden or filtered table through a view. Existing grants change the next time you save their rules. If an app still needs such a view, add a `read_filtered` rule for the view and read it under its new name in `omh_grant_views`. [Scoped database grants](/database-grants).",
+      },
+      {
+        title: "Leave only exact paths open next to company login",
+        text: "Our guide for MCP servers behind company login named `/.well-known/*` as a public path. That opens everything below it to everyone. If you followed it, list only the paths your MCP client reads and keep your other settings when you save. [Host an MCP server](/mcp-hosting).",
+      },
+      {
+        title: "Guest previews are removed completely",
+        text: "The database of a guest preview that nobody saved is now deleted with it. Until now it could remain with us after the preview had ended.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-29",
+    changes: [
+      {
+        title: "Live sites stay online when ohmyho.st has a problem",
+        text: "If the system that manages projects and deployments is unavailable, live sites that are open to everyone now keep answering for up to six hours, on their `check.omh.st` address and on your own domain. Before, they answered `503` after about half a minute. Protected sites, Dev sites and pages behind company login stay closed until the system is back. You do not need to do anything. [What keeps working](/status#when-the-platform-is-unavailable).",
+      },
+    ],
+  },
+  {
     date: "2026-12-27",
     version: "0.1.125",
     changes: [

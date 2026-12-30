@@ -1,10 +1,13 @@
-/** Credits granted by one checkout. Only packs above the first ten earn the higher rate. */
+/** A single checkout of at least ten packs qualifies every pack for the volume rate. */
 export function topupCreditsCount(packs: number): number {
   if (!Number.isSafeInteger(packs) || packs < 1 || packs > 100) {
     throw new TypeError("Top-up packs must be an integer from 1 to 100");
   }
-  return Math.min(packs, 10) * 1_000 + Math.max(0, packs - 10) * 1_250;
+  return packs * (packs >= 10 ? 1_250 : 1_000);
 }
+
+export const TOPUP_RATE_DESCRIPTION =
+  "1–9 packs give 1,000 credits each. Buy 10 or more packs in one checkout ($100 or more before tax) and every pack gives 1,250 credits.";
 
 export interface OrganizationCreditUsage {
   organization_id: string;

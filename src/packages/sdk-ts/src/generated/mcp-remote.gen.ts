@@ -106,9 +106,9 @@ import {
   writeProjectDatabase,
 } from "./sdk.gen.js";
 export const remoteMcpContractSha256 =
-  "d8c0c6fa56baf0630d0e7f35d847167ddef7ad8a94b29c3d3b0c7af184df9bd0";
+  "bc70575858d3af0003fb5ffb910040b6fba498b92a8d6068bac4578c7c508708";
 export const remoteMcpContractVersion = "0.0.0";
-export const remoteMcpReleaseVersion = "0.1.125";
+export const remoteMcpReleaseVersion = "0.1.126";
 export interface RemoteMcpOperation {
   operationId: string;
   method: string;
@@ -7889,7 +7889,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     path: "/v1/organizations/{organization_id}/billing/checkouts",
     summary: "Create or resume an owner's hosted Stripe Checkout",
     description:
-      "Returns a human payment URL, never charges a saved card. Paid is USD 10/month; each top-up pack is USD 10 before tax and is available on both Free and Paid workspaces; a purchase grants 100 credits per dollar up to USD 100 and 125 credits per dollar for the part above, so 10 packs grant 10000 and 20 packs grant 22500 credits. Top-ups never expire and do not activate Paid features. Monthly Paid credits expire at billing-period end without rollover. Retry the same offer, packs and Idempotency-Key after uncertainty. Browser return is not payment proof; read this checkout and the organization balance. A conflicting or existing subscription returns billing_purchase_conflict (409); read the original checkout or request an owner billing portal URL instead of another purchase. Works at zero credits.",
+      "Returns a payment URL without charging a saved card. Paid costs USD 10/month. Free and Paid workspaces can buy 1–100 top-up packs at USD 10 each before tax. One checkout for 1–9 packs grants 1,000 credits per pack. At 10 packs (USD 100) or more, every pack in that checkout grants 1,250 credits. Ten packs grant 12,500 credits and 80 grant 100,000. Top-ups never expire and do not activate Paid features. Monthly Paid credits expire at billing-period end without rollover. Retry the same offer, packs and Idempotency-Key after uncertainty. Verify payment by reading this checkout and the organization balance after the browser returns. A conflicting or existing subscription returns billing_purchase_conflict (409). Read the original checkout or request an owner billing portal URL instead of another purchase. Works at zero credits.",
     disposition: "named",
     toolNames: ["billing_checkout_create"],
     requestBody: {
@@ -12022,7 +12022,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     path: "/v1/projects/{project_id}/prod-share-link",
     summary: "Get or create the persistent Prod share link",
     description:
-      "Owner-only. Ensures and returns the encrypted persistent share link for the project's default Prod URL when protected; returns null share_url when Prod is public.",
+      "Owner-only. Ensures and returns the encrypted persistent share link for the project's default Prod URL when protected; returns null share_url when Prod is public. Needs projects:write, because the link opens the live site.",
     disposition: "named",
     toolNames: ["project_prod_share_link_get"],
     parameters: [
@@ -12088,7 +12088,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     method: "DELETE",
     path: "/v1/projects/{project_id}/prod-share-link",
     summary: "Revoke the Prod share link and active sessions",
-    description: "Revoke the Prod share link and active sessions",
+    description: "Owner-only. Needs projects:write.",
     disposition: "named",
     toolNames: ["project_prod_share_link_revoke"],
     parameters: [
@@ -12161,7 +12161,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     method: "POST",
     path: "/v1/projects/{project_id}/prod-share-link:rotate",
     summary: "Rotate the persistent Prod share link",
-    description: "Rotate the persistent Prod share link",
+    description: "Owner-only. Needs projects:write.",
     disposition: "named",
     toolNames: ["project_prod_share_link_rotate"],
     parameters: [
@@ -12235,7 +12235,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     method: "PUT",
     path: "/v1/projects/{project_id}/prod-access-mode",
     summary: "Select public or protected Prod default URL access",
-    description: "Select public or protected Prod default URL access",
+    description: "Owner-only. Needs projects:write, because it decides who can open the live site.",
     disposition: "named",
     toolNames: ["project_prod_access_mode_set"],
     requestBody: {
@@ -12314,7 +12314,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     method: "POST",
     path: "/v1/projects/{project_id}/prod-access-tickets",
     summary: "Create a single-use Prod access ticket",
-    description: "Create a single-use Prod access ticket",
+    description: "Owner-only. Needs projects:write, because the ticket opens the live site.",
     disposition: "named",
     toolNames: ["project_prod_access_create"],
     parameters: [
@@ -31126,7 +31126,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     path: "/v1/projects/{project_id}/environments/{environment}/shared-backends",
     summary: "Propose a shared backend",
     description:
-      "Proposes exact rights for one other project of the same workspace, region and environment. The share stays pending and opens nothing until it is approved. Available on Free and Paid. Needs projects:write in both projects.",
+      "Proposes exact rights for one other project of the same workspace, region and environment. The share stays pending and opens nothing until it is approved. Available on Free and Paid. Needs projects:write in both projects. One share allows insert or update on a table, not both, because an insert that meets an existing row could read past the limits of the share.",
     disposition: "named",
     toolNames: ["shared_backend_create"],
     requestBody: {
@@ -31847,7 +31847,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     path: "/v1/projects/{project_id}/environments/{environment}/shared-backends/{share_id}",
     summary: "Change the rights of a shared backend",
     description:
-      "Replaces the named parts of the rights. The share stops at once and stays pending until it is approved again. Only the project that owns the data can change it. Needs projects:write.",
+      "Replaces the named parts of the rights. The share stops at once and stays pending until it is approved again. Only the project that owns the data can change it. Needs projects:write. One share allows insert or update on a table, not both, because an insert that meets an existing row could read past the limits of the share.",
     disposition: "named",
     toolNames: ["shared_backend_update"],
     requestBody: {
@@ -36018,7 +36018,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
     name: "billing_checkout_create",
     title: "Create or resume an owner's hosted Stripe Checkout",
     description:
-      "Owner-only. Create or resume a hosted Checkout and return its payment URL. Paid is USD 10 per month. Each top-up pack costs USD 10 before tax and is available on both Free and Paid workspaces. A purchase grants 100 credits per dollar through USD 100 and 125 per dollar above it. Monthly Paid credits expire at period end; top-up credits have no expiry and do not activate Paid features. An existing active, overdue, unpaid or paused subscription cannot be replaced here. The same offer, pack count and idempotency key identify the original checkout. Available at zero credits.",
+      "Owner-only. Create or resume a hosted Checkout and return its payment URL. Paid is USD 10 per month. Each top-up pack costs USD 10 before tax and is available on both Free and Paid workspaces. Buying 1–9 packs grants 1,000 credits per pack. Buying 10–100 packs (USD 100 or more) in one checkout grants 1,250 credits for every pack. Monthly Paid credits expire at period end. Top-up credits never expire and do not activate Paid features. An existing active, overdue, unpaid or paused subscription cannot be replaced here. The same offer, pack count and idempotency key identify the original checkout. Available at zero credits.",
     annotations: {
       readOnlyHint: false,
       destructiveHint: true,

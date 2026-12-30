@@ -70,6 +70,11 @@
       "types": "./dist/platform-origins.d.ts",
       "import": "./dist/platform-origins.js"
     },
+    "./open-sites": {
+      "source": "./src/open-sites.ts",
+      "types": "./dist/open-sites.d.ts",
+      "import": "./dist/open-sites.js"
+    },
     "./wfp-dispatch": {
       "source": "./src/wfp-dispatch.ts",
       "types": "./dist/wfp-dispatch.d.ts",

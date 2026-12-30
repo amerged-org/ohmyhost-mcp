@@ -1,4 +1,4 @@
-import { topupCreditsCount } from "./credit-pricing.js";
+import { TOPUP_RATE_DESCRIPTION, topupCreditsCount } from "./credit-pricing.js";
 import {
   frameworkConversionDetail,
   hasConfigurationFields,
@@ -656,7 +656,7 @@ export function withChatGuidance(
       return {
         ...result,
         ...billingLinks(options.billingOrigin, orgId),
-        next_step: `Share billing_plans.paid for the $10/month Paid plan or billing_plans.topup for a one-time purchase on Free or Paid. Choose 1–100 packs at $10 each before tax. In one checkout the first 10 packs grant 1,000 credits each and additional packs grant 1,250 each. 10 packs give ${topupCreditsCount(10).toLocaleString("en-US")} credits, 11 give ${topupCreditsCount(11).toLocaleString("en-US")} and 20 give ${topupCreditsCount(20).toLocaleString("en-US")}. Set packs to the requested count in the billing link.`,
+        next_step: `Share billing_plans.paid for the $10/month Paid plan or billing_plans.topup for a one-time purchase on Free or Paid. Choose 1–100 packs at $10 each before tax. ${TOPUP_RATE_DESCRIPTION} 10 packs give ${topupCreditsCount(10).toLocaleString("en-US")} credits, 11 give ${topupCreditsCount(11).toLocaleString("en-US")} and 20 give ${topupCreditsCount(20).toLocaleString("en-US")}. Set packs to the requested count in the billing link.`,
       };
     }
     case "preview_get":
