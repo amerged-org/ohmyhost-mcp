@@ -966,6 +966,14 @@ const MIGRATION_REJECTION: Readonly<Record<DatabaseMigrationAdmissionReason, str
     "It is empty, not UTF-8 with LF line endings, has a BOM or NUL byte or an unterminated quote or comment, or exceeds 256 KiB (at most 128 files and 2 MiB in total).",
 };
 
+/** A named cause replaces the list of possible causes of `invalid`; the other reasons keep their rule. */
+function migrationRejection(error: DatabaseMigrationAdmissionError): string {
+  if (error.detail === undefined) return MIGRATION_REJECTION[error.reason];
+  return error.reason === "invalid"
+    ? `${error.detail}.`
+    : `${MIGRATION_REJECTION[error.reason]} ${error.detail}.`;
+}
+
 async function inspectMigrationSql(
   context: SourceCheckContext,
   provider: RepositoryInitInventory["database"]["provider"],
@@ -997,11 +1005,10 @@ async function inspectMigrationSql(
       admitExpandOnlyMigrations([migration]);
     } catch (error) {
       if (!(error instanceof DatabaseMigrationAdmissionError)) throw error;
-      const detail = error.detail ? ` ${error.detail}.` : "";
       blockers.push({
         code: "migration_sql_not_admitted",
         path: repositoryPath(context.applicationRoot, `${prefix}${migration.path}`),
-        message: `PostgreSQL migration '${migration.path}' is not admitted (${error.reason}): ${MIGRATION_REJECTION[error.reason]}${detail} Fix the file before its first deployment; never edit a migration a deployment already applied.`,
+        message: `PostgreSQL migration '${migration.path}' is not admitted (${error.reason}): ${migrationRejection(error)} Fix the file before its first deployment; never edit a migration a deployment already applied.`,
       });
     }
   }
@@ -1011,14 +1018,13 @@ async function inspectMigrationSql(
     return { blockers: [], effects: describeMigrationReplacements(migrations) };
   } catch (error) {
     if (!(error instanceof DatabaseMigrationAdmissionError)) throw error;
-    const detail = error.detail ? ` ${error.detail}.` : "";
     return {
       effects: [],
       blockers: [
         {
           code: "migration_sql_not_admitted",
           path: null,
-          message: `The migration set is not admitted (${error.reason}): ${MIGRATION_REJECTION[error.reason]}${detail}`,
+          message: `The migration set is not admitted (${error.reason}): ${migrationRejection(error)}`,
         },
       ],
     };

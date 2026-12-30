@@ -107,9 +107,9 @@ import {
   writeProjectDatabase,
 } from "./sdk.gen.js";
 export const remoteMcpContractSha256 =
-  "4b92ff731b2ec44fc30d80cd267571c5f9ac3e5437ca2acfc5155236b07ffe6a";
+  "43bc04f5427c5cb4269d4b7328d5684a1caea2cbbda7994fa2e126d14a8cc838";
 export const remoteMcpContractVersion = "0.0.0";
-export const remoteMcpReleaseVersion = "0.1.127";
+export const remoteMcpReleaseVersion = "0.1.128";
 export interface RemoteMcpOperation {
   operationId: string;
   method: string;
@@ -8770,6 +8770,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
                 "recovery_archive_too_large",
                 "deployment_delete_failed",
                 "build_not_started",
+                "build_capacity_reached",
                 "build_failed",
                 "database_write_rejected",
                 "database_write_unavailable",
@@ -9101,6 +9102,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
                     "recovery_archive_too_large",
                     "deployment_delete_failed",
                     "build_not_started",
+                    "build_capacity_reached",
                     "build_failed",
                     "database_write_rejected",
                     "database_write_unavailable",
@@ -9995,6 +9997,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
                 "recovery_archive_too_large",
                 "deployment_delete_failed",
                 "build_not_started",
+                "build_capacity_reached",
                 "build_failed",
                 "database_write_rejected",
                 "database_write_unavailable",
@@ -10496,6 +10499,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
                 "recovery_archive_too_large",
                 "deployment_delete_failed",
                 "build_not_started",
+                "build_capacity_reached",
                 "build_failed",
                 "database_write_rejected",
                 "database_write_unavailable",
@@ -11148,6 +11152,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
                         "recovery_archive_too_large",
                         "deployment_delete_failed",
                         "build_not_started",
+                        "build_capacity_reached",
                         "build_failed",
                         "database_write_rejected",
                         "database_write_unavailable",
@@ -13067,6 +13072,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
                 "recovery_archive_too_large",
                 "deployment_delete_failed",
                 "build_not_started",
+                "build_capacity_reached",
                 "build_failed",
                 "database_write_rejected",
                 "database_write_unavailable",
@@ -13614,6 +13620,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
                 "recovery_archive_too_large",
                 "deployment_delete_failed",
                 "build_not_started",
+                "build_capacity_reached",
                 "build_failed",
                 "database_write_rejected",
                 "database_write_unavailable",
@@ -14327,6 +14334,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
                 "recovery_archive_too_large",
                 "deployment_delete_failed",
                 "build_not_started",
+                "build_capacity_reached",
                 "build_failed",
                 "database_write_rejected",
                 "database_write_unavailable",
@@ -14706,6 +14714,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
                 "recovery_archive_too_large",
                 "deployment_delete_failed",
                 "build_not_started",
+                "build_capacity_reached",
                 "build_failed",
                 "database_write_rejected",
                 "database_write_unavailable",
@@ -15095,6 +15104,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
                 "recovery_archive_too_large",
                 "deployment_delete_failed",
                 "build_not_started",
+                "build_capacity_reached",
                 "build_failed",
                 "database_write_rejected",
                 "database_write_unavailable",
@@ -15716,6 +15726,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
                 "recovery_archive_too_large",
                 "deployment_delete_failed",
                 "build_not_started",
+                "build_capacity_reached",
                 "build_failed",
                 "database_write_rejected",
                 "database_write_unavailable",
@@ -16138,6 +16149,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
                 "recovery_archive_too_large",
                 "deployment_delete_failed",
                 "build_not_started",
+                "build_capacity_reached",
                 "build_failed",
                 "database_write_rejected",
                 "database_write_unavailable",
@@ -16874,6 +16886,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
                 "recovery_archive_too_large",
                 "deployment_delete_failed",
                 "build_not_started",
+                "build_capacity_reached",
                 "build_failed",
                 "database_write_rejected",
                 "database_write_unavailable",
@@ -17221,6 +17234,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
                 "recovery_archive_too_large",
                 "deployment_delete_failed",
                 "build_not_started",
+                "build_capacity_reached",
                 "build_failed",
                 "database_write_rejected",
                 "database_write_unavailable",
@@ -17513,6 +17527,15 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
         hostname: { type: "string", minLength: 4, maxLength: 253 },
         environment: { type: "string", const: "prod" },
         cname_target: { type: "string", enum: ["customers.omh.st", "customers.ohmyho.st"] },
+        apex_addresses: {
+          type: "array",
+          minItems: 1,
+          maxItems: 2,
+          uniqueItems: true,
+          items: { type: "string", format: "ipv4" },
+          description:
+            "Only for a main domain such as example.com. When the DNS provider refuses a CNAME or ALIAS/ANAME at @, create an A record at @ for each address instead of the CNAME (one is enough where only one is allowed). Never use both kinds, and keep the CNAME for DNS hosted at Cloudflare.",
+        },
         effects: {
           type: "array",
           minItems: 1,
@@ -17560,7 +17583,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     path: "/v1/projects/{project_id}/paid-domain",
     summary: "Apply one Paid customer-owned hostname",
     description:
-      "Requires Paid access (a Stripe period or a grant) or, for a Free workspace, a project that currently shows the powered-by flag, and no expired credit-exhaustion grace. Returns paid_plan_required otherwise, or insufficient_organization_credits after seven days with no available credits, without provider mutation. Top-ups lift a credit-exhaustion block but never start or extend Paid access. If ownership is unproven, apply returns domain_ownership_required (409). Read the project's paid-domain status before asking for DNS changes. Present the ownership TXT and the website CNAME to cname_target together for manual setup. Check root alias support before switching an existing site. Repeat the same apply after TXT publication to verify ownership. A status read never verifies DNS. Without an active Prod deployment, apply declares the hostname as awaiting_deployment, enabling Cloudflare consent without provider resources, DNS changes or domain charges. DNS authorization and publishing the live site are separate customer decisions. Ask before starting a Prod deployment. Once Prod is healthy, replay the same hostname and idempotency key to activate it. A key already used for this connection returns idempotency_key_reused (409) when its request changed or its connection has since ended. The same member's fresh key for this hostname's live connection is answered with that connection as it stands and provisions nothing; only the original key activates an awaiting_deployment connection. A fresh key for another hostname, or for a connection another member configured, answers domain_already_configured (409); the project's one connection must be deleted first to replace it. A connection still being deleted answers domain_deleting (409) until its deletion finishes.",
+      "Requires Paid access (a Stripe period or a grant) or, for a Free workspace, a project that currently shows the powered-by flag, and no expired credit-exhaustion grace. Returns paid_plan_required otherwise, or insufficient_organization_credits after seven days with no available credits, without provider mutation. Top-ups lift a credit-exhaustion block but never start or extend Paid access. If ownership is unproven, apply returns domain_ownership_required (409). Read the project's paid-domain status before asking for DNS changes. Present the ownership TXT and the website CNAME to cname_target together for manual setup. A main domain such as example.com uses CNAME or ALIAS/ANAME at @ if the provider accepts it, always with DNS hosted at Cloudflare. If the provider refuses it, the customer creates an A record at @ for each address in apex_addresses instead (one is enough where only one is allowed), never both kinds, after removing other A and AAAA records at @; MX and TXT records stay. A records and ALIAS/ANAME also need the _cf-custom-hostname TXT that status returns after the first apply; a plain CNAME does not. Use only the returned addresses; never resolve the target. A subdomain such as www always uses the CNAME. Applying a connected hostname again restarts Cloudflare's check when it is not active, and creates the hostname again when Cloudflare has deleted it. Either can issue a new _cf-custom-hostname value; the one published before is then no longer valid, so show the current one. Repeat the same apply after TXT publication to verify ownership. A status read never verifies DNS. Without an active Prod deployment, apply declares the hostname as awaiting_deployment, enabling Cloudflare consent without provider resources, DNS changes or domain charges. DNS authorization and publishing the live site are separate customer decisions. Ask before starting a Prod deployment. Once Prod is healthy, replay the same hostname and idempotency key to activate it. A key already used for this connection returns idempotency_key_reused (409) when its request changed or its connection has since ended. The same member's fresh key for this hostname's live connection is answered with that connection as it stands and provisions nothing; only the original key activates an awaiting_deployment connection. A fresh key for another hostname, or for a connection another member configured, answers domain_already_configured (409); the project's one connection must be deleted first to replace it. A connection still being deleted answers domain_deleting (409) until its deletion finishes.",
     disposition: "named",
     toolNames: ["domain_paid_apply"],
     requestBody: {
@@ -17609,7 +17632,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     outputSchema: {
       type: "object",
       description:
-        "awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. In awaiting_deployment, validation_records holds only the unverified _omh-project TXT and is empty after verification. Show the planned website CNAME using hostname and cname_target in the same instructions. For a deployed site with a pending project proof, status includes the traffic CNAME alongside the TXT. A traffic row is a DNS instruction, not evidence of routing or a certificate. Include each record once. Further provider checks can be issued after proof. Cloudflare DNS authorization is optional. Repeat the same apply to verify the TXT and activate a deployed site. Ask before deploying to Prod.",
+        "awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. In awaiting_deployment, validation_records holds only the unverified _omh-project TXT and is empty after verification. Show the planned website CNAME using hostname and cname_target in the same instructions; a main domain with apex_addresses can use A records instead of that CNAME. For a deployed site with a pending project proof, status includes the traffic CNAME alongside the TXT. A traffic row is a DNS instruction, not evidence of routing or a certificate. Include each record once. Further provider checks can be issued after proof. Cloudflare DNS authorization is optional. Repeat the same apply to verify the TXT and activate a deployed site. Ask before deploying to Prod.",
       additionalProperties: false,
       required: [
         "status",
@@ -17649,7 +17672,20 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
         hostname: { oneOf: [{ type: "string", minLength: 4, maxLength: 253 }, { type: "null" }] },
         environment: { type: "string", const: "prod" },
         cname_target: { type: "string", enum: ["customers.omh.st", "customers.ohmyho.st"] },
-        custom_hostname_status: { type: ["string", "null"] },
+        apex_addresses: {
+          type: "array",
+          minItems: 1,
+          maxItems: 2,
+          uniqueItems: true,
+          items: { type: "string", format: "ipv4" },
+          description:
+            "Only for a main domain such as example.com. When the DNS provider refuses a CNAME or ALIAS/ANAME at @, create an A record at @ for each address instead of the CNAME (one is enough where only one is allowed). Never use both kinds, and keep the CNAME for DNS hosted at Cloudflare.",
+        },
+        custom_hostname_status: {
+          type: ["string", "null"],
+          description:
+            "Cloudflare's check of the hostname. moved means the domain no longer points to ohmyho.st; correct the DNS record, apply the same hostname again, then publish the _cf-custom-hostname value that status shows now, because the old one is no longer valid.",
+        },
         ssl_status: { type: ["string", "null"] },
         validation_records: {
           type: "array",
@@ -17709,7 +17745,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     outputSchema: {
       type: "object",
       description:
-        "awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. In awaiting_deployment, validation_records holds only the unverified _omh-project TXT and is empty after verification. Show the planned website CNAME using hostname and cname_target in the same instructions. For a deployed site with a pending project proof, status includes the traffic CNAME alongside the TXT. A traffic row is a DNS instruction, not evidence of routing or a certificate. Include each record once. Further provider checks can be issued after proof. Cloudflare DNS authorization is optional. Repeat the same apply to verify the TXT and activate a deployed site. Ask before deploying to Prod.",
+        "awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. In awaiting_deployment, validation_records holds only the unverified _omh-project TXT and is empty after verification. Show the planned website CNAME using hostname and cname_target in the same instructions; a main domain with apex_addresses can use A records instead of that CNAME. For a deployed site with a pending project proof, status includes the traffic CNAME alongside the TXT. A traffic row is a DNS instruction, not evidence of routing or a certificate. Include each record once. Further provider checks can be issued after proof. Cloudflare DNS authorization is optional. Repeat the same apply to verify the TXT and activate a deployed site. Ask before deploying to Prod.",
       additionalProperties: false,
       required: [
         "status",
@@ -17749,7 +17785,20 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
         hostname: { oneOf: [{ type: "string", minLength: 4, maxLength: 253 }, { type: "null" }] },
         environment: { type: "string", const: "prod" },
         cname_target: { type: "string", enum: ["customers.omh.st", "customers.ohmyho.st"] },
-        custom_hostname_status: { type: ["string", "null"] },
+        apex_addresses: {
+          type: "array",
+          minItems: 1,
+          maxItems: 2,
+          uniqueItems: true,
+          items: { type: "string", format: "ipv4" },
+          description:
+            "Only for a main domain such as example.com. When the DNS provider refuses a CNAME or ALIAS/ANAME at @, create an A record at @ for each address instead of the CNAME (one is enough where only one is allowed). Never use both kinds, and keep the CNAME for DNS hosted at Cloudflare.",
+        },
+        custom_hostname_status: {
+          type: ["string", "null"],
+          description:
+            "Cloudflare's check of the hostname. moved means the domain no longer points to ohmyho.st; correct the DNS record, apply the same hostname again, then publish the _cf-custom-hostname value that status shows now, because the old one is no longer valid.",
+        },
         ssl_status: { type: ["string", "null"] },
         validation_records: {
           type: "array",
@@ -17851,7 +17900,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     outputSchema: {
       type: "object",
       description:
-        "awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. In awaiting_deployment, validation_records holds only the unverified _omh-project TXT and is empty after verification. Show the planned website CNAME using hostname and cname_target in the same instructions. For a deployed site with a pending project proof, status includes the traffic CNAME alongside the TXT. A traffic row is a DNS instruction, not evidence of routing or a certificate. Include each record once. Further provider checks can be issued after proof. Cloudflare DNS authorization is optional. Repeat the same apply to verify the TXT and activate a deployed site. Ask before deploying to Prod.",
+        "awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. In awaiting_deployment, validation_records holds only the unverified _omh-project TXT and is empty after verification. Show the planned website CNAME using hostname and cname_target in the same instructions; a main domain with apex_addresses can use A records instead of that CNAME. For a deployed site with a pending project proof, status includes the traffic CNAME alongside the TXT. A traffic row is a DNS instruction, not evidence of routing or a certificate. Include each record once. Further provider checks can be issued after proof. Cloudflare DNS authorization is optional. Repeat the same apply to verify the TXT and activate a deployed site. Ask before deploying to Prod.",
       additionalProperties: false,
       required: [
         "status",
@@ -17891,7 +17940,20 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
         hostname: { oneOf: [{ type: "string", minLength: 4, maxLength: 253 }, { type: "null" }] },
         environment: { type: "string", const: "prod" },
         cname_target: { type: "string", enum: ["customers.omh.st", "customers.ohmyho.st"] },
-        custom_hostname_status: { type: ["string", "null"] },
+        apex_addresses: {
+          type: "array",
+          minItems: 1,
+          maxItems: 2,
+          uniqueItems: true,
+          items: { type: "string", format: "ipv4" },
+          description:
+            "Only for a main domain such as example.com. When the DNS provider refuses a CNAME or ALIAS/ANAME at @, create an A record at @ for each address instead of the CNAME (one is enough where only one is allowed). Never use both kinds, and keep the CNAME for DNS hosted at Cloudflare.",
+        },
+        custom_hostname_status: {
+          type: ["string", "null"],
+          description:
+            "Cloudflare's check of the hostname. moved means the domain no longer points to ohmyho.st; correct the DNS record, apply the same hostname again, then publish the _cf-custom-hostname value that status shows now, because the old one is no longer valid.",
+        },
         ssl_status: { type: ["string", "null"] },
         validation_records: {
           type: "array",
@@ -18242,6 +18304,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
                 "recovery_archive_too_large",
                 "deployment_delete_failed",
                 "build_not_started",
+                "build_capacity_reached",
                 "build_failed",
                 "database_write_rejected",
                 "database_write_unavailable",
@@ -18864,6 +18927,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
                 "recovery_archive_too_large",
                 "deployment_delete_failed",
                 "build_not_started",
+                "build_capacity_reached",
                 "build_failed",
                 "database_write_rejected",
                 "database_write_unavailable",
@@ -19520,6 +19584,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
                 "recovery_archive_too_large",
                 "deployment_delete_failed",
                 "build_not_started",
+                "build_capacity_reached",
                 "build_failed",
                 "database_write_rejected",
                 "database_write_unavailable",
@@ -19938,6 +20003,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
                 "recovery_archive_too_large",
                 "deployment_delete_failed",
                 "build_not_started",
+                "build_capacity_reached",
                 "build_failed",
                 "database_write_rejected",
                 "database_write_unavailable",
@@ -20432,6 +20498,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
                     "recovery_archive_too_large",
                     "deployment_delete_failed",
                     "build_not_started",
+                    "build_capacity_reached",
                     "build_failed",
                     "database_write_rejected",
                     "database_write_unavailable",
@@ -20988,7 +21055,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     path: "/v1/projects/{project_id}/database/access",
     summary: "Issue one time-bound PostgreSQL credential for Dev or Prod",
     description:
-      "Owner-authorized direct PostgreSQL login for the project's own database, returned exactly once and never retrievable again. Mode read joins the read-only role, mode write joins the same restricted runtime role the application uses, and mode admin joins the migration/schema-owner role with full DDL and ownership reassignment on revocation. The login gets no implicit row bypass in read or write mode, though its holder can set ohmyhost.request_claims and so act as any application user; treat a credential as access to all application rows (and schema in admin mode). The lifetime is 5 minutes to 24 hours (3600 seconds by default) and PostgreSQL refuses new logins after it; the platform ends remaining sessions within 15 minutes after expiry, at the latest. At most three active credentials exist per project environment. Database compute wakes and is metered normally, and existing credit grace and Stop budgets apply. Revoke the credential as soon as the work is finished and never store the connection URI in files, notes or source.",
+      "Owner-authorized direct PostgreSQL login for the project's own database, returned exactly once and never retrievable again. Mode read joins the read-only role, mode write joins the same restricted runtime role the application uses, and mode admin joins the migration/schema-owner role with full DDL and ownership reassignment on revocation. The login gets no implicit row bypass in read or write mode, though its holder can set ohmyhost.request_claims and so act as any application user; treat a credential as access to all application rows (and schema in admin mode). The lifetime is 5 minutes to 24 hours (3600 seconds by default) and PostgreSQL refuses new logins after it; the platform then removes the login and ends its open sessions, normally within 15 minutes. At most three active credentials exist per project environment. Database compute wakes and is metered normally, and existing credit grace and Stop budgets apply. Revoke the credential as soon as the work is finished and never store the connection URI in files, notes or source.",
     disposition: "protected-handoff",
     toolNames: [],
     reason:
@@ -24519,6 +24586,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
                 "recovery_archive_too_large",
                 "deployment_delete_failed",
                 "build_not_started",
+                "build_capacity_reached",
                 "build_failed",
                 "database_write_rejected",
                 "database_write_unavailable",
@@ -25046,6 +25114,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
                 "recovery_archive_too_large",
                 "deployment_delete_failed",
                 "build_not_started",
+                "build_capacity_reached",
                 "build_failed",
                 "database_write_rejected",
                 "database_write_unavailable",
@@ -26125,6 +26194,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
                 "recovery_archive_too_large",
                 "deployment_delete_failed",
                 "build_not_started",
+                "build_capacity_reached",
                 "build_failed",
                 "database_write_rejected",
                 "database_write_unavailable",
@@ -28044,6 +28114,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
                 "recovery_archive_too_large",
                 "deployment_delete_failed",
                 "build_not_started",
+                "build_capacity_reached",
                 "build_failed",
                 "database_write_rejected",
                 "database_write_unavailable",
@@ -30855,7 +30926,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     path: "/v1/organizations/{organization_id}/company-access/onboarding-deliveries",
     summary: "List workspace onboarding email and webhook deliveries",
     description:
-      "Owner-only. Returns recent consolidated welcome email and signed webhook delivery audit rows.",
+      "Owner-only. Returns recent signed webhook deliveries. ohmyho.st sends no welcome email; an email entry with status skipped_unconfigured means that none was sent.",
     disposition: "named",
     toolNames: ["company_access_onboarding_deliveries_list"],
     parameters: [
@@ -31114,9 +31185,9 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     operationId: "listOrganizationPortalTemplates",
     method: "GET",
     path: "/v1/organizations/{organization_id}/portal/templates",
-    summary: "List the 25 verified OSS SaaS replacement templates",
+    summary: "List the 25 example app templates",
     description:
-      "Paid workspace required. Returns the golden-path catalog of 25 live-verified OSS SaaS templates with roles, public_paths, and ohmyhost.yaml snippets.",
+      "Paid workspace required. Returns 25 example apps built by ohmyho.st with suggested roles, public_paths, and ohmyhost.yaml snippets. They are not the original products named in replaces and are not verified by those vendors.",
     disposition: "named",
     toolNames: ["workspace_portal_templates_list"],
     parameters: [
@@ -37286,6 +37357,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
                     "recovery_archive_too_large",
                     "deployment_delete_failed",
                     "build_not_started",
+                    "build_capacity_reached",
                     "build_failed",
                     "database_write_rejected",
                     "database_write_unavailable",
@@ -37666,6 +37738,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
                 "recovery_archive_too_large",
                 "deployment_delete_failed",
                 "build_not_started",
+                "build_capacity_reached",
                 "build_failed",
                 "database_write_rejected",
                 "database_write_unavailable",
@@ -39235,6 +39308,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
                 "recovery_archive_too_large",
                 "deployment_delete_failed",
                 "build_not_started",
+                "build_capacity_reached",
                 "build_failed",
                 "database_write_rejected",
                 "database_write_unavailable",
@@ -39562,6 +39636,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
                 "recovery_archive_too_large",
                 "deployment_delete_failed",
                 "build_not_started",
+                "build_capacity_reached",
                 "build_failed",
                 "database_write_rejected",
                 "database_write_unavailable",
@@ -39786,7 +39861,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
     name: "domain_paid_plan",
     title: "Plan one Paid customer-owned hostname",
     description:
-      "Plan a customer hostname without changing DNS. Check eligibility (Paid or a Free project with the powered-by flag) and root alias support. Keep cname_target for the first manual DNS instructions. Planning does not issue the TXT.",
+      "Plan a customer hostname without changing DNS. Check eligibility (Paid or a Free project with the powered-by flag). Keep cname_target, and apex_addresses when returned, for the first manual DNS instructions. Planning does not issue the TXT.",
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,
@@ -39821,6 +39896,15 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
         hostname: { type: "string", minLength: 4, maxLength: 253 },
         environment: { type: "string", const: "prod" },
         cname_target: { type: "string", enum: ["customers.omh.st", "customers.ohmyho.st"] },
+        apex_addresses: {
+          type: "array",
+          minItems: 1,
+          maxItems: 2,
+          uniqueItems: true,
+          items: { type: "string", format: "ipv4" },
+          description:
+            "Only for a main domain such as example.com. When the DNS provider refuses a CNAME or ALIAS/ANAME at @, create an A record at @ for each address instead of the CNAME (one is enough where only one is allowed). Never use both kinds, and keep the CNAME for DNS hosted at Cloudflare.",
+        },
         effects: {
           type: "array",
           minItems: 1,
@@ -39840,7 +39924,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
     name: "domain_paid_apply",
     title: "Apply one Paid customer-owned hostname",
     description:
-      "Declare or activate the requested hostname with Paid access or the owner's enabled powered-by flag and `confirm: true`. On domain_ownership_required, immediately read the hostname’s DNS status. For manual DNS, show every known record together, including the ownership TXT and hostname CNAME to cname_target. Keep existing traffic until cutover is approved and Prod is ready. Repeat this apply with the original hostname and idempotency key after TXT publication or uncertainty. Without a live deployment, awaiting_deployment reserves the name without routing, certificates or charges. Offer optional Cloudflare authorization. Ask before deploying Prod. Repeat the original apply after deployment. Never request DNS credentials.",
+      "Declare or activate the requested hostname with Paid access or the owner's enabled powered-by flag and `confirm: true`. On domain_ownership_required, immediately read the hostname’s DNS status. For manual DNS, show every known record together, including the ownership TXT and hostname CNAME to cname_target, or the A records that this status explains. Keep existing traffic until cutover is approved and Prod is ready. Repeat this apply with the original hostname and idempotency key after TXT publication, deployment or uncertainty. Without a live deployment, awaiting_deployment reserves the name without routing, certificates or charges. Offer optional Cloudflare authorization. Ask before deploying Prod. Never request DNS credentials.",
     annotations: {
       readOnlyHint: false,
       destructiveHint: true,
@@ -39877,7 +39961,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
     outputSchema: {
       type: "object",
       description:
-        "awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. In awaiting_deployment, validation_records holds only the unverified _omh-project TXT and is empty after verification. Show the planned website CNAME using hostname and cname_target in the same instructions. For a deployed site with a pending project proof, status includes the traffic CNAME alongside the TXT. A traffic row is a DNS instruction, not evidence of routing or a certificate. Include each record once. Further provider checks can be issued after proof. Cloudflare DNS authorization is optional. Repeat the same apply to verify the TXT and activate a deployed site. Ask before deploying to Prod.",
+        "awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. In awaiting_deployment, validation_records holds only the unverified _omh-project TXT and is empty after verification. Show the planned website CNAME using hostname and cname_target in the same instructions; a main domain with apex_addresses can use A records instead of that CNAME. For a deployed site with a pending project proof, status includes the traffic CNAME alongside the TXT. A traffic row is a DNS instruction, not evidence of routing or a certificate. Include each record once. Further provider checks can be issued after proof. Cloudflare DNS authorization is optional. Repeat the same apply to verify the TXT and activate a deployed site. Ask before deploying to Prod.",
       additionalProperties: false,
       required: [
         "status",
@@ -39917,7 +40001,20 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
         hostname: { oneOf: [{ type: "string", minLength: 4, maxLength: 253 }, { type: "null" }] },
         environment: { type: "string", const: "prod" },
         cname_target: { type: "string", enum: ["customers.omh.st", "customers.ohmyho.st"] },
-        custom_hostname_status: { type: ["string", "null"] },
+        apex_addresses: {
+          type: "array",
+          minItems: 1,
+          maxItems: 2,
+          uniqueItems: true,
+          items: { type: "string", format: "ipv4" },
+          description:
+            "Only for a main domain such as example.com. When the DNS provider refuses a CNAME or ALIAS/ANAME at @, create an A record at @ for each address instead of the CNAME (one is enough where only one is allowed). Never use both kinds, and keep the CNAME for DNS hosted at Cloudflare.",
+        },
+        custom_hostname_status: {
+          type: ["string", "null"],
+          description:
+            "Cloudflare's check of the hostname. moved means the domain no longer points to ohmyho.st; correct the DNS record, apply the same hostname again, then publish the _cf-custom-hostname value that status shows now, because the old one is no longer valid.",
+        },
         ssl_status: { type: ["string", "null"] },
         validation_records: {
           type: "array",
@@ -39942,7 +40039,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
     name: "domain_paid_status",
     title: "Read the Paid customer-owned hostname",
     description:
-      "Read DNS, TLS and any suspension, even without Paid access. For manual DNS, present all validation_records and the hostname CNAME to cname_target together, once per record, in the first reply. Include the _omh-project TXT even when awaiting_deployment. Explain relative host labels and check root alias support. This read never verifies ownership. After TXT publication retry the original request to activate the domain with the same hostname and idempotency key. Show additional provider checks when issued. Verify the served site separately.",
+      "Read DNS, TLS and any suspension, even without Paid access. For manual DNS, present all validation_records and the hostname CNAME to cname_target together, once per record, in the first reply. Include the _omh-project TXT even when awaiting_deployment. Explain relative host labels. If the provider refuses CNAME and ALIAS/ANAME at a main domain (@), give A records from apex_addresses instead, never both and never for Cloudflare DNS. A and ALIAS/ANAME also need the _cf-custom-hostname TXT, a plain CNAME does not. If custom_hostname_status is moved, correct the record, apply again and publish the new TXT value. This read never verifies ownership. After TXT publication retry the original request to activate the domain with the same hostname and idempotency key. Show additional provider checks when issued. Verify the served site separately.",
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,
@@ -39965,7 +40062,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
     outputSchema: {
       type: "object",
       description:
-        "awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. In awaiting_deployment, validation_records holds only the unverified _omh-project TXT and is empty after verification. Show the planned website CNAME using hostname and cname_target in the same instructions. For a deployed site with a pending project proof, status includes the traffic CNAME alongside the TXT. A traffic row is a DNS instruction, not evidence of routing or a certificate. Include each record once. Further provider checks can be issued after proof. Cloudflare DNS authorization is optional. Repeat the same apply to verify the TXT and activate a deployed site. Ask before deploying to Prod.",
+        "awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. In awaiting_deployment, validation_records holds only the unverified _omh-project TXT and is empty after verification. Show the planned website CNAME using hostname and cname_target in the same instructions; a main domain with apex_addresses can use A records instead of that CNAME. For a deployed site with a pending project proof, status includes the traffic CNAME alongside the TXT. A traffic row is a DNS instruction, not evidence of routing or a certificate. Include each record once. Further provider checks can be issued after proof. Cloudflare DNS authorization is optional. Repeat the same apply to verify the TXT and activate a deployed site. Ask before deploying to Prod.",
       additionalProperties: false,
       required: [
         "status",
@@ -40005,7 +40102,20 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
         hostname: { oneOf: [{ type: "string", minLength: 4, maxLength: 253 }, { type: "null" }] },
         environment: { type: "string", const: "prod" },
         cname_target: { type: "string", enum: ["customers.omh.st", "customers.ohmyho.st"] },
-        custom_hostname_status: { type: ["string", "null"] },
+        apex_addresses: {
+          type: "array",
+          minItems: 1,
+          maxItems: 2,
+          uniqueItems: true,
+          items: { type: "string", format: "ipv4" },
+          description:
+            "Only for a main domain such as example.com. When the DNS provider refuses a CNAME or ALIAS/ANAME at @, create an A record at @ for each address instead of the CNAME (one is enough where only one is allowed). Never use both kinds, and keep the CNAME for DNS hosted at Cloudflare.",
+        },
+        custom_hostname_status: {
+          type: ["string", "null"],
+          description:
+            "Cloudflare's check of the hostname. moved means the domain no longer points to ohmyho.st; correct the DNS record, apply the same hostname again, then publish the _cf-custom-hostname value that status shows now, because the old one is no longer valid.",
+        },
         ssl_status: { type: ["string", "null"] },
         validation_records: {
           type: "array",
@@ -40030,7 +40140,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
     name: "domain_paid_delete",
     title: "Delete one exact Paid customer-owned hostname",
     description:
-      "Delete only the explicitly named project's stored customer hostname/route and owned DNS records. Leaves Free domains, application data and unrelated customer MX records untouched. Available without Paid. Requires `confirm: true`; retry the same hostname/key after uncertainty.",
+      "Delete only the explicitly named project's stored customer hostname/route and owned DNS records. Leaves Free domains, application data and unrelated customer MX records untouched. Records entered by hand stay. Available without Paid. Requires `confirm: true`; retry the same hostname/key after uncertainty.",
     annotations: {
       readOnlyHint: false,
       destructiveHint: true,
@@ -40067,7 +40177,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
     outputSchema: {
       type: "object",
       description:
-        "awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. In awaiting_deployment, validation_records holds only the unverified _omh-project TXT and is empty after verification. Show the planned website CNAME using hostname and cname_target in the same instructions. For a deployed site with a pending project proof, status includes the traffic CNAME alongside the TXT. A traffic row is a DNS instruction, not evidence of routing or a certificate. Include each record once. Further provider checks can be issued after proof. Cloudflare DNS authorization is optional. Repeat the same apply to verify the TXT and activate a deployed site. Ask before deploying to Prod.",
+        "awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. In awaiting_deployment, validation_records holds only the unverified _omh-project TXT and is empty after verification. Show the planned website CNAME using hostname and cname_target in the same instructions; a main domain with apex_addresses can use A records instead of that CNAME. For a deployed site with a pending project proof, status includes the traffic CNAME alongside the TXT. A traffic row is a DNS instruction, not evidence of routing or a certificate. Include each record once. Further provider checks can be issued after proof. Cloudflare DNS authorization is optional. Repeat the same apply to verify the TXT and activate a deployed site. Ask before deploying to Prod.",
       additionalProperties: false,
       required: [
         "status",
@@ -40107,7 +40217,20 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
         hostname: { oneOf: [{ type: "string", minLength: 4, maxLength: 253 }, { type: "null" }] },
         environment: { type: "string", const: "prod" },
         cname_target: { type: "string", enum: ["customers.omh.st", "customers.ohmyho.st"] },
-        custom_hostname_status: { type: ["string", "null"] },
+        apex_addresses: {
+          type: "array",
+          minItems: 1,
+          maxItems: 2,
+          uniqueItems: true,
+          items: { type: "string", format: "ipv4" },
+          description:
+            "Only for a main domain such as example.com. When the DNS provider refuses a CNAME or ALIAS/ANAME at @, create an A record at @ for each address instead of the CNAME (one is enough where only one is allowed). Never use both kinds, and keep the CNAME for DNS hosted at Cloudflare.",
+        },
+        custom_hostname_status: {
+          type: ["string", "null"],
+          description:
+            "Cloudflare's check of the hostname. moved means the domain no longer points to ohmyho.st; correct the DNS record, apply the same hostname again, then publish the _cf-custom-hostname value that status shows now, because the old one is no longer valid.",
+        },
         ssl_status: { type: ["string", "null"] },
         validation_records: {
           type: "array",
@@ -40340,6 +40463,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
                 "recovery_archive_too_large",
                 "deployment_delete_failed",
                 "build_not_started",
+                "build_capacity_reached",
                 "build_failed",
                 "database_write_rejected",
                 "database_write_unavailable",
@@ -40674,6 +40798,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
                 "recovery_archive_too_large",
                 "deployment_delete_failed",
                 "build_not_started",
+                "build_capacity_reached",
                 "build_failed",
                 "database_write_rejected",
                 "database_write_unavailable",
@@ -41053,6 +41178,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
                 "recovery_archive_too_large",
                 "deployment_delete_failed",
                 "build_not_started",
+                "build_capacity_reached",
                 "build_failed",
                 "database_write_rejected",
                 "database_write_unavailable",
@@ -41481,6 +41607,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
                     "recovery_archive_too_large",
                     "deployment_delete_failed",
                     "build_not_started",
+                    "build_capacity_reached",
                     "build_failed",
                     "database_write_rejected",
                     "database_write_unavailable",
@@ -44265,6 +44392,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
                 "recovery_archive_too_large",
                 "deployment_delete_failed",
                 "build_not_started",
+                "build_capacity_reached",
                 "build_failed",
                 "database_write_rejected",
                 "database_write_unavailable",

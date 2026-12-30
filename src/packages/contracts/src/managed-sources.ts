@@ -1,4 +1,4 @@
-import { SOURCE_PREPARATION_GUIDANCE } from "./chat-guidance.js";
+import { SOURCE_PREPARATION_GUIDANCE, sourceTooLargeDetail } from "./chat-guidance.js";
 import { publicOperationFailure } from "./operation-failure.js";
 
 /** Canonical, credential-free contracts shared by REST, CLI and both MCP transports. */
@@ -555,7 +555,8 @@ function manifest(value: unknown): void {
     seen.add(String(entry["path"]));
     total += Number(entry["byte_length"]);
   }
-  if (total > MANAGED_SOURCE_LIMITS.treeBytes || managedSourcePathConflict([...seen])) invalid();
+  if (total > MANAGED_SOURCE_LIMITS.treeBytes) throw new TypeError(sourceTooLargeDetail(total));
+  if (managedSourcePathConflict([...seen])) invalid();
 }
 
 function base64(value: unknown): number {

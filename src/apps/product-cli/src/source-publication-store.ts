@@ -26,6 +26,7 @@ type LocalSourceCode =
   | "source_publication_pending"
   | "source_publication_scope_mismatch"
   | "source_publication_missing"
+  | "source_publication_not_uploaded"
   | "source_publication_failed"
   | "source_publication_input_invalid"
   | "source_local_state_invalid";
@@ -38,6 +39,8 @@ const MESSAGES: Record<LocalSourceCode, string> = {
     "The pending source publication belongs to another directory, account, project or source binding. Resume its exact project and login.",
   source_publication_missing:
     "No pending source publication exists in this directory for this project and login.",
+  source_publication_not_uploaded:
+    "Nothing was uploaded for the pending source publication, so it was discarded. Run source publish again.",
   source_publication_failed:
     "The source publication did not succeed. Inspect its operation before fixing the cause and starting a new attempt.",
   source_publication_input_invalid:
@@ -160,7 +163,8 @@ export async function prepareLocalSourcePublication(input: {
       if (
         code !== "source_generation_conflict" &&
         code !== "source_commit_conflict" &&
-        code !== "idempotency_key_reused"
+        code !== "idempotency_key_reused" &&
+        code !== "project_operation_in_progress"
       )
         return;
       try {
@@ -209,21 +213,13 @@ export async function completeLocalSourcePublication(input: {
   if (pending === null) throw new LocalSourcePublicationError("source_publication_missing");
   if (replay && pending.operation_id === null)
     throw new LocalSourcePublicationError("source_local_state_invalid");
+  // No file is sent before the accepted operation is noted, and this step has no files to send.
   if (pending.operation_id === null) {
-    const accepted = await input.api.createUpload({
-      projectId: scope.project_id,
-      idempotencyKey: pending.idempotency_key,
-      body: pending.request,
-    });
-    parseOperation(accepted);
-    pending = { ...pending, operation_id: accepted.id };
-    await writePending(pending, false);
+    await fs.unlink(pendingPath(scope));
+    throw new LocalSourcePublicationError("source_publication_not_uploaded");
   }
   const operationId = pending.operation_id;
-  if (
-    operationId === null ||
-    (input.operationId !== undefined && input.operationId !== operationId)
-  )
+  if (input.operationId !== undefined && input.operationId !== operationId)
     throw new LocalSourcePublicationError("source_publication_scope_mismatch");
   const operation = parseOperation(await input.getOperation(operationId));
   const receipt = await input.api.getUpload({ projectId: scope.project_id, operationId });

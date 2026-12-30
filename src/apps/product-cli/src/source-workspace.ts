@@ -4,6 +4,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import ignore from "ignore";
 import git from "isomorphic-git";
+import { sourceTooLargeDetail } from "@ohmyhost/contracts/chat-guidance";
 import { isManagedSourcePath } from "@ohmyhost/contracts/managed-sources";
 
 export const SOURCE_SNAPSHOT_LIMITS = Object.freeze({
@@ -79,8 +80,11 @@ const ERROR_MESSAGES: Record<SourceWorkspaceErrorCode, string> = {
 
 /** Fixed messages keep operating-system paths and Git configuration values out of diagnostics. */
 export class SourceWorkspaceError extends Error {
-  public constructor(readonly code: SourceWorkspaceErrorCode) {
-    super(ERROR_MESSAGES[code]);
+  public constructor(
+    readonly code: SourceWorkspaceErrorCode,
+    message = ERROR_MESSAGES[code],
+  ) {
+    super(message);
     this.name = "SourceWorkspaceError";
   }
 }
@@ -391,8 +395,6 @@ async function sourceManifest(root: string, ignoreRoot: string): Promise<Manifes
         if (entries.length >= SOURCE_SNAPSHOT_LIMITS.files)
           throw new SourceWorkspaceError("source_too_many_files");
         totalBytes += Number(childStatus.size);
-        if (totalBytes > SOURCE_SNAPSHOT_LIMITS.totalBytes)
-          throw new SourceWorkspaceError("source_snapshot_too_large");
         entries.push({ path, absolute, status: childStatus });
         observations.set(absolute, stamp(childStatus));
       }
@@ -401,6 +403,9 @@ async function sourceManifest(root: string, ignoreRoot: string): Promise<Manifes
       throw new SourceWorkspaceError("source_snapshot_changed");
   }
   await walk(root, inherited, 0);
+  // Checked after the whole walk, so the refusal can name the real size.
+  if (totalBytes > SOURCE_SNAPSHOT_LIMITS.totalBytes)
+    throw new SourceWorkspaceError("source_snapshot_too_large", sourceTooLargeDetail(totalBytes));
   entries.sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
   return { entries, observations, totalBytes };
 }

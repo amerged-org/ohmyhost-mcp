@@ -1,7 +1,26 @@
+import { isPublicIpAddress } from "./telemetry.js";
+
 export type SaasCnameTarget = "customers.omh.st" | "customers.ohmyho.st";
 
 export function isSaasCnameTarget(value: unknown): value is SaasCnameTarget {
   return value === "customers.omh.st" || value === "customers.ohmyho.st";
+}
+
+/**
+ * The fixed addresses offered for a main domain whose DNS provider refuses a CNAME: one or two different public IPv4
+ * addresses.
+ */
+export function isApexAddressList(value: unknown): value is readonly string[] {
+  return (
+    Array.isArray(value) &&
+    value.length >= 1 &&
+    value.length <= 2 &&
+    new Set(value).size === value.length &&
+    value.every(
+      (address) =>
+        typeof address === "string" && !address.includes(":") && isPublicIpAddress(address),
+    )
+  );
 }
 
 /** A reserved hostname may need its own TXT proof before it can have any routing or TLS records. */

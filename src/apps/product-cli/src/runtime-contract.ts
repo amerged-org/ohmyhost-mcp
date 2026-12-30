@@ -37,6 +37,7 @@ import type {
 } from "@ohmyhost/sdk-ts";
 import {
   isCloudflareDnsConfirmationUrl,
+  isApexAddressList,
   isCloudflareProviderAuthorizationUrl,
   isSaasCnameTarget,
   validAwaitingDeploymentRecords,
@@ -159,6 +160,7 @@ export interface PublicPaidDomainPlan {
   readonly hostname: string;
   readonly environment: "prod";
   readonly cname_target: SaasCnameTarget;
+  readonly apex_addresses?: readonly string[];
   readonly effects: readonly string[];
   readonly risks: readonly string[];
 }
@@ -180,6 +182,7 @@ export interface PublicPaidDomain {
   readonly hostname: string | null;
   readonly environment: "prod";
   readonly cname_target: SaasCnameTarget;
+  readonly apex_addresses?: readonly string[];
   readonly custom_hostname_status: string | null;
   readonly ssl_status: string | null;
   readonly validation_records: readonly Readonly<Record<string, unknown>>[];
@@ -188,6 +191,7 @@ export interface PublicPaidDomain {
 
 export const parsePaidDomainPlan = (value: unknown): PublicPaidDomainPlan => {
   const input = exactRecord(value, [
+    "apex_addresses",
     "cname_target",
     "effects",
     "environment",
@@ -201,7 +205,8 @@ export const parsePaidDomainPlan = (value: unknown): PublicPaidDomainPlan => {
     !isSaasCnameTarget(input["cname_target"]) ||
     !isPaidHostname(input["hostname"]) ||
     !shortStringArray(input["effects"], 8, 512) ||
-    !shortStringArray(input["risks"], 8, 512)
+    !shortStringArray(input["risks"], 8, 512) ||
+    ("apex_addresses" in input && !isApexAddressList(input["apex_addresses"]))
   ) {
     throw new ResponseContractError();
   }
@@ -210,6 +215,7 @@ export const parsePaidDomainPlan = (value: unknown): PublicPaidDomainPlan => {
 
 export const parsePaidDomain = (value: unknown): PublicPaidDomain => {
   const input = exactRecord(value, [
+    "apex_addresses",
     "cname_target",
     "custom_hostname_status",
     "environment",
@@ -250,6 +256,7 @@ export const parsePaidDomain = (value: unknown): PublicPaidDomain => {
     !Array.isArray(records) ||
     records.length > 16 ||
     !records.every(isPaidValidationRecord) ||
+    ("apex_addresses" in input && !isApexAddressList(input["apex_addresses"])) ||
     (input["url"] !== null && input["url"] !== `https://${String(hostname)}`) ||
     (status === "awaiting_deployment" &&
       (hostname === null ||

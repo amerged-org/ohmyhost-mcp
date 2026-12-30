@@ -203,6 +203,23 @@ export function parseJobCreditCapDetail(code: string, detail: unknown): string |
   return JOB_CREDIT_CAP_DETAIL_PATTERN.exec(detail)?.[1] ?? null;
 }
 
+const SOURCE_TOO_LARGE_PATTERN =
+  /^Your source is at least [0-9]+\.[0-9] MiB and the limit is 8 MiB\. Remove build outputs and large files such as images and videos, then upload again\.$/u;
+
+/** The one sentence for a refused source size. Rounded up, so it never reads like the limit itself. */
+export function sourceTooLargeDetail(bytes: number): string {
+  const size = (Math.ceil((bytes * 10) / (1024 * 1024)) / 10).toFixed(1);
+  return `Your source is at least ${size} MiB and the limit is 8 MiB. Remove build outputs and large files such as images and videos, then upload again.`;
+}
+
+export function parseSourceTooLargeDetail(code: string, detail: unknown): string | null {
+  return code === "source_snapshot_too_large" &&
+    typeof detail === "string" &&
+    SOURCE_TOO_LARGE_PATTERN.test(detail)
+    ? detail
+    : null;
+}
+
 export function renderChatProblem(
   code: string,
   facts: {
@@ -215,6 +232,7 @@ export function renderChatProblem(
     readonly workspaceChoices?: readonly WorkspaceChoice[] | null;
     readonly frameworkDiagnostic?: FrameworkConversionDiagnostic | null;
     readonly jobCreditCapRequiredMicros?: string | null;
+    readonly sourceSizeDetail?: string | null;
     readonly billingOrigin?: string;
     readonly organizationId?: string | null;
   } = {},
@@ -254,9 +272,11 @@ export function renderChatProblem(
       ? jobCapMicros.length > 0
         ? `The credit cap is below the required reserve of ${jobCapMicros} microcredits.`
         : "The credit cap is below the required reserve for this job operation."
-      : configuration === null
-        ? frameworkConversionDetail(diagnostic)
-        : "ohmyhost.yaml is invalid. Correct the reported fields.";
+      : configuration !== null
+        ? "ohmyhost.yaml is invalid. Correct the reported fields."
+        : code === "source_snapshot_too_large"
+          ? (facts.sourceSizeDetail ?? null)
+          : frameworkConversionDetail(diagnostic);
   const { requestId, retryAfterSeconds } = facts;
   const hasRetryDelay =
     typeof retryAfterSeconds === "number" &&
@@ -578,6 +598,13 @@ export function operationWorkGuidance(input: {
       wait_reason: "another_operation",
       next_step:
         "Read operation_get for blocking_operation_id. Wait for it to finish before reading this operation again.",
+    };
+  if (step === "waiting_for_build_slot")
+    return {
+      ...work,
+      wait_reason: step,
+      next_step:
+        "Waiting for a free build slot: this workspace already runs four builds. The build starts by itself within 30 minutes or the deployment fails. Read operation_get again in 60 seconds. Do not deploy again.",
     };
   if (step === "waiting_for_mail" || step === "mail_status_unavailable")
     return {

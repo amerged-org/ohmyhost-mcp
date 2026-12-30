@@ -7,7 +7,7 @@ export interface ProblemChatGuidance {
 }
 
 const manualDomainAction =
-  "Run ohmyhost domain paid status --project ULID --json. Show the _omh-project.HOST TXT for ownership and HOST CNAME to cname_target for traffic together. Use relative names if the DNS editor adds the zone. Check root alias support before switching an existing site. After TXT publication repeat ohmyhost domain paid apply --project ULID --hostname HOST --idempotency-key KEY --yes --json with the original key.";
+  "Run ohmyhost domain paid status --project ULID --json. Show the _omh-project.HOST TXT for ownership and HOST CNAME to cname_target for traffic together. Use relative names if the DNS editor adds the zone. If the provider refuses a CNAME or ALIAS at the main domain (@), use an A record there per apex_addresses instead, never both. After TXT publication repeat ohmyhost domain paid apply --project ULID --hostname HOST --idempotency-key KEY --yes --json with the original key.";
 
 export const PROBLEM_POLICY = {
   job_request_conflict: {
@@ -101,11 +101,11 @@ export const PROBLEM_POLICY = {
   source_snapshot_too_large: {
     side: "yours",
     next_step:
-      "Remove build outputs and large media from the source tree. Retry with a smaller source_changes batch or a smaller full snapshot.",
+      "The source limit is 8 MiB in total, 2 MiB per file and 2,000 files. Remove build outputs and large media such as images and videos, then save again with source_changes.",
     status: 413,
     retryable: false,
     action:
-      "Use safe repository-relative paths and a bounded source snapshot. Keep generated outputs and large media outside the source tree.",
+      "Keep the source within 8 MiB in total, 2 MiB per file and 2,000 files. Keep build outputs and large media such as images and videos out of the source tree.",
     title: "Source snapshot exceeds its limits",
   },
   cloudflare_zone_not_bound: {
@@ -866,16 +866,6 @@ export const PROBLEM_POLICY = {
       "Keep the flag on, remove the custom domain with 'ohmyhost domain paid delete', or buy Paid, then switch the flag off.",
     title: "Powered-by flag required",
   },
-  build_capacity_reached: {
-    side: "ours",
-    next_step:
-      "Read the in-flight deployment with operation_get when available. Wait for build capacity and retry only after confirming the intended work has not already started.",
-    status: 429,
-    retryable: false,
-    action:
-      "This organization already has its maximum number of open builds. Wait for an open deployment to finish, then start a new deployment with a new idempotency key.",
-    title: "Build capacity reached",
-  },
   rate_limited: {
     side: "ours",
     next_step:
@@ -1085,7 +1075,7 @@ export const PROBLEM_POLICY = {
   domain_ownership_required: {
     side: "not_set_up",
     next_step:
-      "Read domain_paid_status now. For manual DNS, show all validation_records and hostname CNAME to cname_target together, once per record. The _omh-project TXT proves ownership only. Explain relative names and check apex support before cutover. Repeat domain_paid_apply with the original hostname and idempotency key after TXT publication.",
+      "Read domain_paid_status now. For manual DNS, show all validation_records and hostname CNAME to cname_target together, once per record. If the provider refuses a CNAME at the main domain (@), give A records from apex_addresses instead. The _omh-project TXT proves ownership only. Explain relative names. Repeat domain_paid_apply with the original hostname and idempotency key after TXT publication.",
     status: 409,
     retryable: false,
     action: manualDomainAction,

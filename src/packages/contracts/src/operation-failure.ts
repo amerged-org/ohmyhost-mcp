@@ -98,6 +98,10 @@ const failures = {
     "The deployment ended without starting a build.",
     "Create a fresh deployment plan and submit it once with a new idempotency key. Replaying this terminal operation cannot start a build. Report the operation ID if this happens again.",
   ],
+  build_capacity_reached: [
+    "The deployment waited 30 minutes for a free build slot and no build started. A workspace runs at most four builds at once.",
+    "Wait for the workspace's other deployments to finish (operation_get or 'ohmyhost operation get'), then create a fresh deployment plan and submit it with a new idempotency key. Your live site is unchanged. Replaying this operation cannot start a build.",
+  ],
   build_failed: [
     "The build did not produce a verified deployable artifact.",
     "Read the BUILD_FAILED item of its deployment_id with 'ohmyhost deployment logs --project PROJECT_ULID --deployment DEPLOYMENT_ULID --json' or MCP deployment_logs. Its excerpt shows install and build output: fix that error, save or push the corrected version and plan its commit. Without an excerpt the build printed nothing, passed the 13-minute limit or failed inside ohmyho.st: plan the same commit once more, and report the operation ID through feedback if it fails again.",

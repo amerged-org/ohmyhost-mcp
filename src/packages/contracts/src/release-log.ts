@@ -24,6 +24,56 @@ export interface Release {
 export const RELEASE_LOG: readonly Release[] = [
   {
     date: "2026-12-30",
+    version: "0.1.128",
+    changes: [
+      {
+        title: "Connect a main domain with an A record",
+        text: "Some DNS providers refuse a CNAME at the main domain such as `example.com`. The domain plan and status now also return `apex_addresses`: create an A record at `@` for each address instead, plus the `_cf-custom-hostname` TXT that the status shows after the first apply. ALIAS and ANAME records need that TXT too, a plain CNAME does not. The CNAME (or ALIAS/ANAME) stays the first choice, and a subdomain such as `www` always uses it. Cloudflare can change these addresses; then you have to update an A record yourself. Update your CLI or local MCP server, older ones cannot read the answer for a main domain. [Domains](/domains).",
+      },
+      {
+        title: "Applying a domain again checks it again",
+        text: "If a domain no longer points to ohmyho.st, its status says `moved`. Correct the DNS record, apply the same hostname again, then publish the TXT value that the status shows now: the old one is no longer valid.",
+      },
+      {
+        title: "A fifth build waits instead of being refused",
+        text: "A workspace builds at most four versions at once. One more deployment now waits up to 30 minutes for a free place and then starts by itself. [Limits](/limits).",
+      },
+      {
+        title: "A deployment always ends with a result",
+        text: "An app that never answers its start test now ends the deployment with status 504 and a reason, after tries of 5, 5, 5 and 15 seconds. A deployment also no longer hangs when a confirmation gets lost inside the platform, and the next one takes over a database whose creation gave up before. [Diagnose a deployment](/troubleshooting).",
+      },
+      {
+        title: "Your build can call its package manager",
+        text: "A script that runs during the build can now call the app's own `pnpm`, `yarn` or `bun` by name. Before, such a build could stop with `pnpm: not found`. A source above 8 MiB is refused with its size and the limit. [Managed source](/sources).",
+      },
+      {
+        title: "Saving right after creating a project",
+        text: "While a project is still being created, saving source now answers `project_operation_in_progress`: wait a few seconds and save again. Before, the project could stay blocked for further saves. [Managed source](/sources).",
+      },
+      {
+        title: "Static pages can load their own files",
+        text: "A static page can now `fetch` files from its own address, such as a JSON file. Every other address still needs a declaration in `ohmyhost.yaml`. You do not need to deploy again. [Browser origins](/browser-security).",
+      },
+      {
+        title: "Mails sent at the same moment are accepted",
+        text: "Several mails sent at the same moment could be refused with `503`. They are now accepted up to your daily limit and your budget. [Email](/email).",
+      },
+      {
+        title: "A preview whose stop failed ends by itself",
+        text: "When stopping a live preview failed once, ohmyho.st went on setting credits aside for it. The stop is now repeated until it succeeds, and you pay only until the preview has stopped. [Previews](/previews).",
+      },
+      {
+        title: "A migration says which name is too long",
+        text: "PostgreSQL keeps only the first 63 bytes of a table or column name. A migration with a longer name is refused, and the reason now names it. [Schema changes](/migrations).",
+      },
+      {
+        title: "The app templates are our own examples",
+        text: "The template list of the Workspace Portal called its apps verified replacements for known products. They are example apps built by ohmyho.st, and the vendors of those products have not checked them. Three of them now have a neutral name. [Company login](/company-login).",
+      },
+    ],
+  },
+  {
+    date: "2026-12-30",
     version: "0.1.127",
     changes: [
       {

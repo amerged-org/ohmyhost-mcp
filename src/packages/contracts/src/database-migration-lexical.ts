@@ -64,9 +64,7 @@ export function readMigrationSql(sql: string): readonly MigrationSqlStatement[] 
       kind = quote === '"' ? "identifier" : "string";
       value = sql.slice(quoteStart + 1, index - 1).replace(/""/gu, '"');
       // PostgreSQL silently truncates a longer identifier to 63 bytes, so an over-long one cannot be admitted as written.
-      if (kind === "identifier" && new TextEncoder().encode(value).byteLength > 63) {
-        throw new DatabaseMigrationAdmissionError("invalid");
-      }
+      if (kind === "identifier") assertIdentifierFits(value);
     } else if (character === "$" && DOLLAR_TAG.test(sql.slice(index))) {
       const delimiter = DOLLAR_TAG.exec(sql.slice(index))?.[0] ?? "";
       const end = sql.indexOf(delimiter, index + delimiter.length);
@@ -80,9 +78,7 @@ export function readMigrationSql(sql: string): readonly MigrationSqlStatement[] 
       kind = "word";
       value = sql.slice(tokenStart, index).toLowerCase();
       // PostgreSQL truncates an unquoted name to 63 bytes as well, so an over-long word cannot be admitted as written.
-      if (new TextEncoder().encode(sql.slice(tokenStart, index)).byteLength > 63) {
-        throw new DatabaseMigrationAdmissionError("invalid");
-      }
+      assertIdentifierFits(sql.slice(tokenStart, index));
     } else {
       index += 1;
     }
@@ -90,6 +86,15 @@ export function readMigrationSql(sql: string): readonly MigrationSqlStatement[] 
   }
   if (tokens.length > 0) statements.push(Object.freeze({ sql: sql.slice(start).trim(), tokens }));
   return Object.freeze(statements);
+}
+
+function assertIdentifierFits(name: string): void {
+  if (new TextEncoder().encode(name).byteLength <= 63) return;
+  const shown = name.length > 100 ? `${name.slice(0, 100)}…` : name;
+  throw new DatabaseMigrationAdmissionError(
+    "invalid",
+    `identifier "${shown}" is longer than the 63 bytes PostgreSQL keeps; shorten it`,
+  );
 }
 
 function skipBlockComment(sql: string, index: number): number {

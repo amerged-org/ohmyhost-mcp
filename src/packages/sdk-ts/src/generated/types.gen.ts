@@ -937,12 +937,16 @@ export type PaidDomainPlan = {
   hostname: string;
   environment: "prod";
   cname_target: "customers.omh.st" | "customers.ohmyho.st";
+  /**
+   * Only for a main domain such as example.com. When the DNS provider refuses a CNAME or ALIAS/ANAME at @, create an A record at @ for each address instead of the CNAME (one is enough where only one is allowed). Never use both kinds, and keep the CNAME for DNS hosted at Cloudflare.
+   */
+  apex_addresses?: Array<string>;
   effects: Array<string>;
   risks: Array<string>;
 };
 
 /**
- * awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. In awaiting_deployment, validation_records holds only the unverified _omh-project TXT and is empty after verification. Show the planned website CNAME using hostname and cname_target in the same instructions. For a deployed site with a pending project proof, status includes the traffic CNAME alongside the TXT. A traffic row is a DNS instruction, not evidence of routing or a certificate. Include each record once. Further provider checks can be issued after proof. Cloudflare DNS authorization is optional. Repeat the same apply to verify the TXT and activate a deployed site. Ask before deploying to Prod.
+ * awaiting_deployment means the requested hostname is declared but not provisioned. Its hostname is present, suspension_reason, custom_hostname_status, ssl_status and url are null. In awaiting_deployment, validation_records holds only the unverified _omh-project TXT and is empty after verification. Show the planned website CNAME using hostname and cname_target in the same instructions; a main domain with apex_addresses can use A records instead of that CNAME. For a deployed site with a pending project proof, status includes the traffic CNAME alongside the TXT. A traffic row is a DNS instruction, not evidence of routing or a certificate. Include each record once. Further provider checks can be issued after proof. Cloudflare DNS authorization is optional. Repeat the same apply to verify the TXT and activate a deployed site. Ask before deploying to Prod.
  */
 export type PaidDomain = {
   status:
@@ -964,6 +968,13 @@ export type PaidDomain = {
   hostname: string | null;
   environment: "prod";
   cname_target: "customers.omh.st" | "customers.ohmyho.st";
+  /**
+   * Only for a main domain such as example.com. When the DNS provider refuses a CNAME or ALIAS/ANAME at @, create an A record at @ for each address instead of the CNAME (one is enough where only one is allowed). Never use both kinds, and keep the CNAME for DNS hosted at Cloudflare.
+   */
+  apex_addresses?: Array<string>;
+  /**
+   * Cloudflare's check of the hostname. moved means the domain no longer points to ohmyho.st; correct the DNS record, apply the same hostname again, then publish the _cf-custom-hostname value that status shows now, because the old one is no longer valid.
+   */
   custom_hostname_status: string | null;
   ssl_status: string | null;
   validation_records: Array<{
@@ -2575,7 +2586,6 @@ export type ProblemDetails = {
     | "database_limit_reached"
     | "payload_too_large"
     | "rate_limited"
-    | "build_capacity_reached"
     | "insufficient_organization_credits"
     | "paid_plan_required"
     | "project_budget_exceeded"
@@ -3008,6 +3018,7 @@ export type OperationFailure = {
     | "recovery_archive_too_large"
     | "deployment_delete_failed"
     | "build_not_started"
+    | "build_capacity_reached"
     | "build_failed"
     | "database_write_rejected"
     | "database_write_unavailable"
@@ -19307,7 +19318,7 @@ export type ListOrganizationPortalTemplatesError =
 
 export type ListOrganizationPortalTemplatesResponses = {
   /**
-   * Verified OSS SaaS template catalog.
+   * Example app template catalog.
    */
   200: WorkspacePortalTemplatesResponse;
 };
