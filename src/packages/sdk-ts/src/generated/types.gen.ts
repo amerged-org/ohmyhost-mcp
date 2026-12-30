@@ -1301,6 +1301,14 @@ export type ManagedSourceBlobRequest = {
   sha256: string;
 };
 
+export type ManagedSourceFilesRequest = {
+  files: Array<ManagedSourceBlobRequest>;
+};
+
+export type ManagedSourceFilesResult = {
+  files: Array<SourceManifestFile>;
+};
+
 export type ManagedSourceFinalizeRequest = {
   files: SourceManifest;
   expected_source_generation: SourceGeneration;
@@ -12070,6 +12078,76 @@ export type PutManagedSourceBlobResponses = {
 
 export type PutManagedSourceBlobResponse =
   PutManagedSourceBlobResponses[keyof PutManagedSourceBlobResponses];
+
+export type PutManagedSourceFilesData = {
+  body: ManagedSourceFilesRequest;
+  headers: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+    /**
+     * Identifies one mutation and its canonical request payload.
+     */
+    "Idempotency-Key": string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+    /**
+     * Operation identifier.
+     */
+    operation_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/source/uploads/{operation_id}/files:batch";
+};
+
+export type PutManagedSourceFilesErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  409: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  413: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type PutManagedSourceFilesError =
+  PutManagedSourceFilesErrors[keyof PutManagedSourceFilesErrors];
+
+export type PutManagedSourceFilesResponses = {
+  /**
+   * The tenant-scoped managed source result.
+   */
+  200: ManagedSourceFilesResult;
+};
+
+export type PutManagedSourceFilesResponse =
+  PutManagedSourceFilesResponses[keyof PutManagedSourceFilesResponses];
 
 export type CommitManagedSourceUploadData = {
   body: ManagedSourceFinalizeRequest;

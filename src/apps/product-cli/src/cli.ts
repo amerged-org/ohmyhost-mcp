@@ -387,6 +387,8 @@ interface CliErrorDocument {
     readonly retryable: boolean;
     readonly suggested_action: string;
     readonly message?: string;
+    /** The refused file and the kind of refusal, which the suggested action asks the caller to read. */
+    readonly migration?: NonNullable<ReturnType<typeof parseOperation>["error"]>["migration"];
     readonly retry_after_seconds?: number;
     readonly request_id?: string;
     readonly docs_url?: string;
@@ -4932,6 +4934,9 @@ const failure = (
       ...(requestId === undefined ? {} : { request_id: requestId }),
       ...(docsUrl === undefined ? {} : { docs_url: docsUrl }),
       ...(operation?.error === undefined ? {} : { message: operation.error.message }),
+      ...(operation?.error?.migration === undefined
+        ? {}
+        : { migration: operation.error.migration }),
       ...(message === undefined ? {} : { message }),
       ...(workspaceChoices === undefined ? {} : { workspace_choices: workspaceChoices }),
       ...(sqlDiagnostic === undefined ? {} : { sql_diagnostic: sqlDiagnostic }),

@@ -107,9 +107,9 @@ import {
   writeProjectDatabase,
 } from "./sdk.gen.js";
 export const remoteMcpContractSha256 =
-  "43bc04f5427c5cb4269d4b7328d5684a1caea2cbbda7994fa2e126d14a8cc838";
+  "5989d6a2916bf4ae8f4cc875b37c4f6389eb4b24a9cb98cd0ee25c2b3817b438";
 export const remoteMcpContractVersion = "0.0.0";
-export const remoteMcpReleaseVersion = "0.1.128";
+export const remoteMcpReleaseVersion = "0.1.129";
 export interface RemoteMcpOperation {
   operationId: string;
   method: string;
@@ -15522,6 +15522,168 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
         sha256: { type: "string", pattern: "^sha256:[a-f0-9]{64}$" },
         byte_length: { type: "integer", minimum: 0, maximum: 2097152 },
         executable: { type: "boolean" },
+      },
+    },
+  },
+  {
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["project_id", "operation_id", "idempotency_key", "files"],
+      properties: {
+        project_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Project identifier.",
+        },
+        operation_id: {
+          type: "string",
+          pattern: "^[0-9A-HJKMNP-TV-Z]{26}$",
+          description: "Operation identifier.",
+        },
+        idempotency_key: {
+          type: "string",
+          minLength: 1,
+          maxLength: 128,
+          description: "Identifies one mutation and its canonical request payload.",
+        },
+        files: {
+          type: "array",
+          minItems: 1,
+          maxItems: 200,
+          items: {
+            type: "object",
+            additionalProperties: false,
+            required: ["path", "content_base64", "sha256", "executable"],
+            properties: {
+              path: {
+                type: "string",
+                minLength: 1,
+                maxLength: 240,
+                description:
+                  "Printable ASCII USTAR-compatible relative repository path without dot segments, backslashes, Git metadata or credential files. Environment secrets use the protected secret form; .env.example is allowed.",
+              },
+              content_base64: {
+                type: "string",
+                contentEncoding: "base64",
+                maxLength: 2796204,
+                pattern: "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$",
+              },
+              executable: { type: "boolean" },
+              sha256: { type: "string", pattern: "^sha256:[a-f0-9]{64}$" },
+            },
+          },
+        },
+      },
+    },
+    operationId: "putManagedSourceFiles",
+    method: "PUT",
+    path: "/v1/projects/{project_id}/source/uploads/{operation_id}/files:batch",
+    summary: "Upload several source files with their content hashes",
+    description:
+      "Takes 1 to 200 files with distinct paths and together at most 2 MiB of decoded bytes. Every content hash is checked before anything is stored. A file already stored with the same content is accepted again; a different file at the same path is refused. The answer lists the files in the order of the request.",
+    disposition: "equivalent-workflow",
+    toolNames: [],
+    reason:
+      "A connected chat saves several files with source_changes, or sends the files of an upload one at a time with source_blob_put.",
+    requestBody: {
+      required: true,
+      content: {
+        "application/json": {
+          schema: {
+            type: "object",
+            additionalProperties: false,
+            required: ["files"],
+            properties: {
+              files: {
+                type: "array",
+                minItems: 1,
+                maxItems: 200,
+                items: {
+                  type: "object",
+                  additionalProperties: false,
+                  required: ["path", "content_base64", "sha256", "executable"],
+                  properties: {
+                    path: {
+                      type: "string",
+                      minLength: 1,
+                      maxLength: 240,
+                      description:
+                        "Printable ASCII USTAR-compatible relative repository path without dot segments, backslashes, Git metadata or credential files. Environment secrets use the protected secret form; .env.example is allowed.",
+                    },
+                    content_base64: {
+                      type: "string",
+                      contentEncoding: "base64",
+                      maxLength: 2796204,
+                      pattern: "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$",
+                    },
+                    executable: { type: "boolean" },
+                    sha256: { type: "string", pattern: "^sha256:[a-f0-9]{64}$" },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    parameters: [
+      {
+        name: "X-Request-Id",
+        in: "header",
+        description: "Optional caller-provided correlation identifier.",
+        required: false,
+        schema: { type: "string", minLength: 1, maxLength: 128 },
+      },
+      {
+        name: "project_id",
+        in: "path",
+        description: "Project identifier.",
+        required: true,
+        schema: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+      },
+      {
+        name: "operation_id",
+        in: "path",
+        description: "Operation identifier.",
+        required: true,
+        schema: { type: "string", pattern: "^[0-9A-HJKMNP-TV-Z]{26}$" },
+      },
+      {
+        name: "Idempotency-Key",
+        in: "header",
+        description: "Identifies one mutation and its canonical request payload.",
+        required: true,
+        schema: { type: "string", minLength: 1, maxLength: 128 },
+      },
+    ],
+    outputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["files"],
+      properties: {
+        files: {
+          type: "array",
+          minItems: 1,
+          maxItems: 200,
+          items: {
+            type: "object",
+            additionalProperties: false,
+            required: ["path", "sha256", "byte_length", "executable"],
+            properties: {
+              path: {
+                type: "string",
+                minLength: 1,
+                maxLength: 240,
+                description:
+                  "Printable ASCII USTAR-compatible relative repository path without dot segments, backslashes, Git metadata or credential files. Environment secrets use the protected secret form; .env.example is allowed.",
+              },
+              sha256: { type: "string", pattern: "^sha256:[a-f0-9]{64}$" },
+              byte_length: { type: "integer", minimum: 0, maximum: 2097152 },
+              executable: { type: "boolean" },
+            },
+          },
+        },
       },
     },
   },

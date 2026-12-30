@@ -7,6 +7,8 @@ export const MANAGED_SOURCE_LIMITS = Object.freeze({
   uploadBytes: 2 * 1024 * 1024,
   treeBytes: 8 * 1024 * 1024,
   files: 2000,
+  /** Files of one batch upload call; their decoded bytes are bounded by `uploadBytes`. */
+  uploadFiles: 200,
 });
 
 interface SourcePreparation {
@@ -144,6 +146,10 @@ export interface ManagedSourceBlobRequest {
   readonly content_base64: string;
   readonly sha256: string;
   readonly executable: boolean;
+}
+
+export interface ManagedSourceFilesRequest {
+  readonly files: readonly ManagedSourceBlobRequest[];
 }
 
 export interface ManagedSourceFinalizeRequest {
@@ -289,6 +295,7 @@ export function parseManagedSourceRequest(
   value: unknown,
 ): ManagedSourceRestoreRequest;
 export function parseManagedSourceRequest(kind: "blob", value: unknown): ManagedSourceBlobRequest;
+export function parseManagedSourceRequest(kind: "blobs", value: unknown): ManagedSourceFilesRequest;
 export function parseManagedSourceRequest(
   kind: "finalize",
   value: unknown,
@@ -298,7 +305,7 @@ export function parseManagedSourceRequest(
   value: unknown,
 ): ManagedSourceSwitchRequest;
 export function parseManagedSourceRequest(
-  kind: "initialize" | "upload" | "changes" | "restore" | "blob" | "finalize" | "switch",
+  kind: "initialize" | "upload" | "changes" | "restore" | "blob" | "blobs" | "finalize" | "switch",
   value: unknown,
 ):
   | ManagedSourceInitializeRequest
@@ -306,6 +313,7 @@ export function parseManagedSourceRequest(
   | ManagedSourceChangesRequest
   | ManagedSourceRestoreRequest
   | ManagedSourceBlobRequest
+  | ManagedSourceFilesRequest
   | ManagedSourceFinalizeRequest
   | ManagedSourceSwitchRequest {
   const body = record(value);
@@ -314,11 +322,24 @@ export function parseManagedSourceRequest(
     generation(body["expected_source_generation"]);
     if (body["template"] !== "empty" && body["template"] !== "vite-react") invalid();
   } else if (kind === "blob") {
-    exact(body, ["path", "content_base64", "sha256", "executable"]);
-    path(body["path"]);
-    base64(body["content_base64"]);
-    sha256(body["sha256"]);
-    if (typeof body["executable"] !== "boolean") invalid();
+    upload(body);
+  } else if (kind === "blobs") {
+    exact(body, ["files"]);
+    const files = body["files"];
+    if (
+      !Array.isArray(files) ||
+      files.length < 1 ||
+      files.length > MANAGED_SOURCE_LIMITS.uploadFiles
+    )
+      invalid();
+    let total = 0;
+    const paths = new Set<string>();
+    for (const file of files) {
+      const entry = record(file);
+      total += upload(entry);
+      paths.add(String(entry["path"]));
+    }
+    if (paths.size !== files.length || total > MANAGED_SOURCE_LIMITS.uploadBytes) invalid();
   } else if (kind === "finalize" || kind === "switch") {
     exact(
       body,
@@ -389,7 +410,7 @@ export function parseManagedSourceRequest(
 }
 
 export function assertManagedSourceResponse(
-  kind: "source" | "files" | "versions" | "diff" | "upload" | "blob",
+  kind: "source" | "files" | "versions" | "diff" | "upload" | "blob" | "blobs",
   value: unknown,
 ): void {
   const body = record(value);
@@ -516,6 +537,9 @@ export function assertManagedSourceResponse(
   } else if (kind === "blob") {
     exact(body, ["path", "sha256", "byte_length", "executable"]);
     manifest([body]);
+  } else if (kind === "blobs") {
+    exact(body, ["files"]);
+    manifest(body["files"]);
   } else {
     exact(body, [
       "operation_id",
@@ -533,6 +557,16 @@ export function assertManagedSourceResponse(
     timestamp(body["expires_at"]);
     if (body["state"] === "committed" && body["commit_sha"] === null) invalid();
   }
+}
+
+/** One uploaded file; returns its decoded size. */
+function upload(body: Record<string, unknown>): number {
+  exact(body, ["path", "content_base64", "sha256", "executable"]);
+  path(body["path"]);
+  const size = base64(body["content_base64"]);
+  sha256(body["sha256"]);
+  if (typeof body["executable"] !== "boolean") invalid();
+  return size;
 }
 
 function manifest(value: unknown): void {

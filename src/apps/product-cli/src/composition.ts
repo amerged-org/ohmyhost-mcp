@@ -1517,7 +1517,7 @@ export const createBoundedFetch =
     parentSignal: AbortSignal,
     timeoutMs: number,
     responseLimit: number,
-    previewOpenTimeoutMs = timeoutMs,
+    longTimeoutMs = timeoutMs,
   ): typeof globalThis.fetch =>
   async (input, init) => {
     const requestUrl = new URL(input instanceof Request ? input.url : String(input));
@@ -1527,9 +1527,12 @@ export const createBoundedFetch =
         ? input.headers
         : new Headers(init?.headers);
     const streaming = requestHeaders.get("accept") === "text/event-stream";
-    const previewOpen =
-      method === "POST" &&
-      /^\/v1\/projects\/[0-7][0-9A-HJKMNP-TV-Z]{25}\/preview$/u.test(requestUrl.pathname);
+    // A preview start and a full batch of files take longer than an ordinary request, whoever sends them.
+    const slow =
+      (method === "POST" &&
+        /^\/v1\/projects\/[0-7][0-9A-HJKMNP-TV-Z]{25}\/preview$/u.test(requestUrl.pathname)) ||
+      (method === "PUT" &&
+        /^\/v1\/projects\/[^/]+\/source\/uploads\/[^/]+\/files:batch$/u.test(requestUrl.pathname));
     let response: Response;
     try {
       response = await baseFetch(input, {
@@ -1538,9 +1541,7 @@ export const createBoundedFetch =
           [
             parentSignal,
             init?.signal,
-            ...(streaming
-              ? []
-              : [AbortSignal.timeout(previewOpen ? previewOpenTimeoutMs : timeoutMs)]),
+            ...(streaming ? [] : [AbortSignal.timeout(slow ? longTimeoutMs : timeoutMs)]),
           ].filter(
             (candidate): candidate is AbortSignal => candidate !== null && candidate !== undefined,
           ),

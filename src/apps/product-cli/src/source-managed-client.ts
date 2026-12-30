@@ -8,7 +8,7 @@ import {
   initializeManagedSource,
   listManagedSourceFiles,
   listManagedSourceVersions,
-  putManagedSourceBlob,
+  putManagedSourceFiles,
   restoreManagedSource,
   switchManagedSource,
   type OhMyHostClient,
@@ -131,17 +131,17 @@ export class GeneratedSdkManagedSourceApi implements ManagedSourceApi {
     checkedResponse("upload", value);
     return value;
   }
-  public async putBlob(input: Parameters<ManagedSourceApi["putBlob"]>[0]) {
-    const value = await putManagedSourceBlob(
+  public async putBlobs(input: Parameters<ManagedSourceApi["putBlobs"]>[0]) {
+    const value = await putManagedSourceFiles(
       {
         project_id: input.projectId,
         operation_id: input.operationId,
         "Idempotency-Key": input.idempotencyKey,
-        managedSourceBlobRequest: input.body,
+        managedSourceFilesRequest: { files: [...input.body.files] },
       },
       { client: this.client() },
     );
-    checkedResponse("blob", value);
+    checkedResponse("blobs", value);
     return value;
   }
   public async commitUpload(input: Parameters<ManagedSourceApi["commitUpload"]>[0]) {

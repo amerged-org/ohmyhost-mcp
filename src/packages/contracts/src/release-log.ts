@@ -24,6 +24,24 @@ export interface Release {
 export const RELEASE_LOG: readonly Release[] = [
   {
     date: "2026-12-30",
+    version: "0.1.129",
+    changes: [
+      {
+        title: "Saving many files takes seconds",
+        text: "`ohmyhost source publish` and the local MCP server now send the files of a save together. Before, each file was a call of its own, and more than 100 files took several minutes. Update your CLI or local MCP server. Your own client can use `PUT /v1/projects/{project_id}/source/uploads/{operation_id}/files:batch`. [Managed source](/sources).",
+      },
+      {
+        title: "A deployment waits while another app saves",
+        text: "Planning a deployment could be refused with `service_unavailable` when another app saved its source at the same moment, and one cancelled request could block others for minutes. The plan now waits for its turn. You do not need to do anything.",
+      },
+      {
+        title: "The CLI names the refused migration file",
+        text: "When a deployment refuses a database change, the error of `ohmyhost` now carries the file and the reason under `migration`. [Schema changes](/migrations).",
+      },
+    ],
+  },
+  {
+    date: "2026-12-30",
     version: "0.1.128",
     changes: [
       {
@@ -63,8 +81,8 @@ export const RELEASE_LOG: readonly Release[] = [
         text: "When stopping a live preview failed once, ohmyho.st went on setting credits aside for it. The stop is now repeated until it succeeds, and you pay only until the preview has stopped. [Previews](/previews).",
       },
       {
-        title: "A migration says which name is too long",
-        text: "PostgreSQL keeps only the first 63 bytes of a table or column name. A migration with a longer name is refused, and the reason now names it. [Schema changes](/migrations).",
+        title: "The check before a deployment names a too long name",
+        text: "PostgreSQL keeps only the first 63 bytes of a table or column name, so a migration with a longer name is refused. `ohmyhost init --dry-run` now names the table or column, and the answer of a refused deployment names the file. [Schema changes](/migrations).",
       },
       {
         title: "The app templates are our own examples",

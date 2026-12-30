@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
 
 import {
+  MANAGED_SOURCE_LIMITS,
   assertManagedSourceResponse,
   parseManagedSourceRequest,
-  type ManagedSourceBlobRequest,
   type ManagedSourceChangesRequest,
+  type ManagedSourceFilesRequest,
   type ManagedSourceFinalizeRequest,
   type ManagedSourceInitializeRequest,
   type ManagedSourceRestoreRequest,
@@ -48,11 +49,11 @@ export interface ManagedSourceApi {
     body: ManagedSourceUploadRequest;
   }): Promise<Operation>;
   getUpload(input: { projectId: string; operationId: string }): Promise<ManagedSourceUploadReceipt>;
-  putBlob(input: {
+  putBlobs(input: {
     projectId: string;
     operationId: string;
     idempotencyKey: string;
-    body: ManagedSourceBlobRequest;
+    body: ManagedSourceFilesRequest;
   }): Promise<unknown>;
   commitUpload(input: {
     projectId: string;
@@ -129,27 +130,39 @@ export async function publishSourceSnapshot(input: {
     throw new ResponseContractError();
   // A lost finalize response must be observed under the same operation, never uploaded again.
   if (receipt.state !== "staging") return { operation: accepted, receipt };
-  for (const file of input.snapshot.files) {
+  for (const batch of uploadBatches(input.snapshot.files)) {
     input.signal.throwIfAborted();
-    const body = parseManagedSourceRequest("blob", {
-      path: file.path,
-      content_base64: file.contentBase64,
-      sha256: file.sha256,
-      executable: file.executable,
+    const body = parseManagedSourceRequest("blobs", {
+      files: batch.map((file) => ({
+        path: file.path,
+        content_base64: file.contentBase64,
+        sha256: file.sha256,
+        executable: file.executable,
+      })),
     });
-    const stored = await input.api.putBlob({
+    const stored = await input.api.putBlobs({
       projectId: input.projectId,
       operationId: accepted.id,
       body,
-      idempotencyKey: stepKey(input.idempotencyKey, input.snapshot.sha256, file.path),
+      idempotencyKey: stepKey(
+        input.idempotencyKey,
+        input.snapshot.sha256,
+        JSON.stringify(batch.map((file) => file.path)),
+      ),
     });
-    assertManagedSourceResponse("blob", stored);
-    const value = stored as Record<string, unknown>;
+    assertManagedSourceResponse("blobs", stored);
+    const entries = (stored as { readonly files: readonly Record<string, unknown>[] }).files;
     if (
-      value["path"] !== file.path ||
-      value["sha256"] !== file.sha256 ||
-      value["byte_length"] !== file.byteLength ||
-      value["executable"] !== file.executable
+      entries.length !== batch.length ||
+      batch.some((file, index) => {
+        const value = entries[index];
+        return (
+          value?.["path"] !== file.path ||
+          value["sha256"] !== file.sha256 ||
+          value["byte_length"] !== file.byteLength ||
+          value["executable"] !== file.executable
+        );
+      })
     )
       throw new ResponseContractError();
   }
@@ -186,6 +199,27 @@ export async function publishSourceSnapshot(input: {
   )
     throw new ResponseContractError();
   return { operation, receipt: completed };
+}
+
+/** Consecutive files that fit one upload call; a single file may use the whole byte allowance. */
+function uploadBatches(files: SourceSnapshot["files"]): SourceSnapshot["files"][] {
+  const batches: SourceSnapshot["files"][number][][] = [];
+  let bytes = 0;
+  for (const file of files) {
+    const batch = batches.at(-1);
+    if (
+      batch === undefined ||
+      batch.length === MANAGED_SOURCE_LIMITS.uploadFiles ||
+      bytes + file.byteLength > MANAGED_SOURCE_LIMITS.uploadBytes
+    ) {
+      batches.push([file]);
+      bytes = file.byteLength;
+    } else {
+      batch.push(file);
+      bytes += file.byteLength;
+    }
+  }
+  return batches;
 }
 
 function stepKey(key: string, snapshot: string, step: string): string {

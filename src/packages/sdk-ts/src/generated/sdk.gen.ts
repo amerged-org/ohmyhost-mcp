@@ -402,6 +402,7 @@ import type {
   ManagedMailWebhookRequest,
   ManagedSourceBlobRequest,
   ManagedSourceChangesRequest,
+  ManagedSourceFilesRequest,
   ManagedSourceFinalizeRequest,
   ManagedSourceInitializeRequest,
   ManagedSourcePath,
@@ -449,6 +450,8 @@ import type {
   PutEnvironmentSecretResponses,
   PutManagedSourceBlobErrors,
   PutManagedSourceBlobResponses,
+  PutManagedSourceFilesErrors,
+  PutManagedSourceFilesResponses,
   PutProjectCompanyAccessGrantErrors,
   PutProjectCompanyAccessGrantResponses,
   PutProjectCompanyAccessPolicyErrors,
@@ -7033,6 +7036,65 @@ export const putManagedSourceBlob = <ThrowOnError extends boolean = true>(
       },
     ],
     url: "/v1/projects/{project_id}/source/uploads/{operation_id}/files",
+    ...options,
+    ...params,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+      ...params.headers,
+    },
+  });
+};
+
+/**
+ * Upload several source files with their content hashes
+ *
+ * Takes 1 to 200 files with distinct paths and together at most 2 MiB of decoded bytes. Every content hash is checked before anything is stored. A file already stored with the same content is accepted again; a different file at the same path is refused. The answer lists the files in the order of the request.
+ */
+export const putManagedSourceFiles = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    "Idempotency-Key": string;
+    project_id: Ulid;
+    operation_id: Ulid;
+    managedSourceFilesRequest: ManagedSourceFilesRequest;
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<
+  PutManagedSourceFilesResponses,
+  PutManagedSourceFilesErrors,
+  ThrowOnError,
+  "data"
+> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "headers", key: "Idempotency-Key" },
+          { in: "path", key: "project_id" },
+          { in: "path", key: "operation_id" },
+          { key: "managedSourceFilesRequest", map: "body" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).put<
+    PutManagedSourceFilesResponses,
+    PutManagedSourceFilesErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/source/uploads/{operation_id}/files:batch",
     ...options,
     ...params,
     headers: {
