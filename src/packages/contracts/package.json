@@ -20,6 +20,11 @@
       "types": "./dist/database-migrations.d.ts",
       "import": "./dist/database-migrations.js"
     },
+    "./deployment-deletion": {
+      "source": "./src/deployment-deletion.ts",
+      "types": "./dist/deployment-deletion.d.ts",
+      "import": "./dist/deployment-deletion.js"
+    },
     "./database-sizes": {
       "source": "./src/database-sizes.ts",
       "types": "./dist/database-sizes.d.ts",

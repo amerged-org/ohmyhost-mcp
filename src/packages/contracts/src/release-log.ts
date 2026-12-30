@@ -24,6 +24,24 @@ export interface Release {
 export const RELEASE_LOG: readonly Release[] = [
   {
     date: "2026-12-30",
+    version: "0.1.127",
+    changes: [
+      {
+        title: "Delete old versions",
+        text: "Every version that goes live stays stored, so that you can roll back to it, and each one costs about 6.57 credits a month. You can now delete the ones you no longer need: name them, or keep only the newest of Dev or Prod. The version that is running always stays. Free and Paid. [Stored versions](/stored-versions).",
+      },
+      {
+        title: "Sharing the preview of Prod needs write access",
+        text: "Opening the live preview of Prod to others, its private link and its one-time tickets need a token with `projects:write`, like the live site. A token that may only open the Dev site still manages the preview of Dev. [Previews](/previews).",
+      },
+      {
+        title: "The answer of a query with a grant key is described correctly",
+        text: "The API reference and the SDK named fields that the answer does not have. They now show what you get: `statements` with columns and rows, the database role and the duration. The answer itself has not changed. [Scoped database grants](/database-grants).",
+      },
+    ],
+  },
+  {
+    date: "2026-12-30",
     version: "0.1.126",
     changes: [
       {

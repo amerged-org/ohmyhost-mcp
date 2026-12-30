@@ -2637,6 +2637,8 @@ export type ProblemDetails = {
     | "data_change_in_progress"
     | "data_change_not_applicable"
     | "rollback_target_data_changed"
+    | "deployment_is_live"
+    | "no_stored_versions"
     | "project_domain_delete_required"
     | "native_domain_sync_pending"
     | "native_auth_launch_unavailable"
@@ -2779,6 +2781,7 @@ export type OperationWork = {
     | "deployment"
     | "deployment_promotion"
     | "deployment_rollback"
+    | "deployment_delete"
     | "source_link"
     | "source_initialize"
     | "source_save"
@@ -3003,6 +3006,7 @@ export type OperationFailure = {
     | "recovery_checksum_mismatch"
     | "recovery_scope_unavailable"
     | "recovery_archive_too_large"
+    | "deployment_delete_failed"
     | "build_not_started"
     | "build_failed"
     | "database_write_rejected"
@@ -3886,20 +3890,40 @@ export type DatabaseDataGrantApiKeyListResponse = {
 
 export type DatabaseDataGrantQueryRequest = {
   sql: string;
+  /**
+   * Values for $1, $2 and so on. Needs exactly one statement in sql.
+   */
+  params?: Array<unknown>;
+  /**
+   * Maximum rows returned per statement.
+   */
+  max_rows?: number;
+  /**
+   * Scoped keys run query only; migrate is always refused.
+   */
   mode?: "query" | "migrate";
 };
 
 export type DatabaseDataGrantQueryResponse = {
-  ok: boolean;
-  rows?: Array<{
-    [key: string]: unknown;
-  }>;
-  row_count?: number;
-  fields?: Array<string>;
-  pg_role_name?: string;
-  owned_schema?: string | null;
-  code?: string;
-  detail?: string;
+  grant_id: Ulid;
+  /**
+   * The PostgreSQL role the statements ran as.
+   */
+  pg_role_name: string;
+  mode: "query" | "migrate";
+  statements: Array<ProjectDatabaseSqlStatementResult>;
+  duration_ms: number;
+};
+
+export type DatabaseDataGrantQueryRefusal = {
+  status: "rejected";
+  code: "sql_error";
+  /**
+   * PostgreSQL error code, for example 42501 for a table the grant does not open.
+   */
+  sqlstate?: string;
+  statementIndex?: number;
+  message?: string;
 };
 
 /**
@@ -13012,6 +13036,85 @@ export type CreateDeploymentResponses = {
 
 export type CreateDeploymentResponse = CreateDeploymentResponses[keyof CreateDeploymentResponses];
 
+export type DeleteDeploymentsData = {
+  body: unknown & {
+    /**
+     * Versions with the status rolled_back, without environment and keep_latest.
+     */
+    deployment_ids?: Array<Ulid>;
+    /**
+     * Together with keep_latest.
+     */
+    environment?: "dev" | "prod";
+    /**
+     * How many of the newest stored versions stay besides the running one. 0 leaves only the running version.
+     */
+    keep_latest?: number;
+    confirm: true;
+  };
+  headers: {
+    /**
+     * Optional caller-provided correlation identifier.
+     */
+    "X-Request-Id"?: string;
+    /**
+     * Identifies one mutation and its canonical request payload.
+     */
+    "Idempotency-Key": string;
+  };
+  path: {
+    /**
+     * Project identifier.
+     */
+    project_id: Ulid;
+  };
+  query?: never;
+  url: "/v1/projects/{project_id}/deployments:delete";
+};
+
+export type DeleteDeploymentsErrors = {
+  /**
+   * The request failed.
+   */
+  400: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  401: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  403: ProblemDetails;
+  /**
+   * The resource does not exist or is not visible to the authenticated principal.
+   */
+  404: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  409: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  429: ProblemDetails;
+  /**
+   * The request failed.
+   */
+  503: ProblemDetails;
+};
+
+export type DeleteDeploymentsError = DeleteDeploymentsErrors[keyof DeleteDeploymentsErrors];
+
+export type DeleteDeploymentsResponses = {
+  /**
+   * The mutation was accepted for asynchronous processing.
+   */
+  202: Operation;
+};
+
+export type DeleteDeploymentsResponse =
+  DeleteDeploymentsResponses[keyof DeleteDeploymentsResponses];
+
 export type GetDeploymentData = {
   body?: never;
   headers?: {
@@ -20840,9 +20943,9 @@ export type ExecuteDatabaseGrantQueryErrors = {
    */
   401: ProblemDetails;
   /**
-   * The request failed.
+   * PostgreSQL refused a statement. The whole request is rolled back.
    */
-  403: ProblemDetails;
+  403: DatabaseDataGrantQueryRefusal;
   /**
    * The request failed.
    */

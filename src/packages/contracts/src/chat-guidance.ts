@@ -515,6 +515,7 @@ const usualOperationSeconds = {
   deployment: 600,
   deployment_promotion: 180,
   deployment_rollback: 180,
+  deployment_delete: 300,
   source_link: 60,
   source_initialize: 60,
   source_save: 60,
@@ -700,6 +701,7 @@ export function withChatGuidance(
     case "database_write":
     case "delete_execute":
     case "deployment_create":
+    case "deployment_delete":
     case "deployment_promote":
     case "deployment_rollback":
     case "project_data_change":

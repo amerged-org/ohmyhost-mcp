@@ -643,6 +643,9 @@ const HELP_USAGE = Object.freeze({
   "deployment list":
     "ohmyhost deployment list --project ULID [--cursor CURSOR] [--limit 1-100] --json (newest first; a returned deployment ULID is a rollback target)",
   "deployment get": "ohmyhost deployment get --project ULID --deployment ULID --json",
+  "deployment delete":
+    "ohmyhost deployment delete --project ULID (--deployments ULID[,ULID] | --environment dev|prod --keep-latest 0..100) --idempotency-key KEY --yes --json\n" +
+    "  Permanently deletes stored versions that no site runs, up to 100 per call. --keep-latest keeps that many newest versions of the environment and deletes the others, oldest first. The running version always stays and does not count, so 1 leaves one to roll back to. A deleted version cannot be rolled back to. Follow the returned operation with 'ohmyhost operation get'.",
   "deployment logs":
     "ohmyhost deployment logs --project ULID --deployment ULID [--cursor CURSOR | --follow] --json (diagnostics newest first; --follow polls for new runtime diagnostics until interrupted)",
   "rollback plan": "ohmyhost rollback plan --project ULID --deployment DEPLOYMENT_ULID --json",
@@ -1529,6 +1532,11 @@ export class ProductCli {
           status: command.wait ? "completed" : "accepted",
           operation,
         });
+      }
+      if (command.kind === "deployment-delete") {
+        const api = await this.authenticatedApi(command.credentialStore, signal);
+        const operation = parseOperation(await api.deleteDeployments(command));
+        return success("deployment delete", { status: "accepted", operation });
       }
       if (command.kind === "database-compute-get") {
         const api = await this.authenticatedApi(command.credentialStore, signal),
@@ -5061,6 +5069,7 @@ const parsedCommandName = (command: ProductCliCommand): CommandLabel => {
   if (command.kind === "promotion-plan") return "deployment promote plan";
   if (command.kind === "deployment-logs") return "deployment logs";
   if (command.kind === "deployment-list") return "deployment list";
+  if (command.kind === "deployment-delete") return "deployment delete";
   if (command.kind === "deployment-get") return "deployment get";
   if (command.kind === "promote") return "deployment promote";
   if (command.kind === "delete-plan") return "delete plan";

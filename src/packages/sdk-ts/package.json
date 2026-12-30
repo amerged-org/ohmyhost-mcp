@@ -1,6 +1,6 @@
 {
   "name": "@ohmyhost/sdk-ts",
-  "version": "0.1.126",
+  "version": "0.1.127",
   "private": true,
   "type": "module",
   "exports": {

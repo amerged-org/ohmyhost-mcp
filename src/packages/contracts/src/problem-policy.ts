@@ -1249,7 +1249,27 @@ export const PROBLEM_POLICY = {
     retryable: true,
     title: "Project change is still running",
     action:
-      "Another change to this project, such as a database write, a compute change, a database migration or a data change, has not finished. Read the project with 'ohmyhost project status --project ULID --json', wait until it completes, then repeat the request with a new idempotency key. A deletion is also refused while a SQL export of the project is being captured, for up to about ten minutes ('ohmyhost export get').",
+      "Another change to this project, such as a deployment, a deletion of stored versions, a database write, a compute change, a database migration or a data change, has not finished. Read the project with 'ohmyhost project status --project ULID --json', wait until it completes, then repeat the request with a new idempotency key. A deletion is also refused while a SQL export of the project is being captured, for up to about ten minutes ('ohmyhost export get').",
+  },
+  deployment_is_live: {
+    side: "yours",
+    next_step:
+      "Leave the running version out, or put another version live first with deployment_create or deployment_rollback, then call deployment_delete with a new key.",
+    status: 409,
+    retryable: false,
+    title: "This version is running",
+    action:
+      "At least one of the chosen versions is the one a site of this project runs, so nothing was deleted. Read 'ohmyhost deployment list --project ULID --json': the status active marks a running version. Leave it out, or deploy or roll back to another version first, then repeat the request with a new idempotency key.",
+  },
+  no_stored_versions: {
+    side: "yours",
+    next_step:
+      "Read deployment_list. Only versions with the status rolled_back can still be deleted, except the entry of a rollback itself, which stores no version. There may be nothing left to do.",
+    status: 409,
+    retryable: false,
+    title: "No stored version to delete",
+    action:
+      "The selection holds no stored version: it is already deleted, it never went live, it is the entry of a rollback, which stores no version of its own, or only the running version and the ones you keep are left. Read 'ohmyhost deployment list --project ULID --json' and name other versions with the status rolled_back, or lower keep_latest.",
   },
   database_migrate_no_files: {
     side: "yours",

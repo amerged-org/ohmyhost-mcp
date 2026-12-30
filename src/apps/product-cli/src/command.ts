@@ -11,6 +11,10 @@ import {
   type CompanyAccessCliRequest,
   type CompanyAccessCommandLabel,
 } from "./company-access.js";
+import {
+  isDeploymentDeleteBody,
+  type DeploymentDeleteBody,
+} from "@ohmyhost/contracts/deployment-deletion";
 import { isUserSecretName } from "@ohmyhost/contracts/secret-names";
 import {
   parseMakeCredentialSelections,
@@ -970,6 +974,13 @@ export type ProductCliCommand =
       readonly credentialStore: "native";
     }
   | {
+      readonly kind: "deployment-delete";
+      readonly projectId: string;
+      readonly body: DeploymentDeleteBody;
+      readonly idempotencyKey: string;
+      readonly credentialStore: "native";
+    }
+  | {
       readonly kind: "rollback-plan";
       readonly projectId: string;
       readonly deploymentId: string;
@@ -1545,6 +1556,7 @@ export type RecognizedCommandLabel =
   | "deployment logs"
   | "deployment list"
   | "deployment get"
+  | "deployment delete"
   | "rollback plan"
   | "rollback"
   | "deployment promote plan"
@@ -1829,6 +1841,7 @@ export const recognizedCommandLabel = (argv: readonly string[]): RecognizedComma
     if (value === "deployment" && values[0] === "logs") return "deployment logs";
     if (value === "deployment" && values[0] === "list") return "deployment list";
     if (value === "deployment" && values[0] === "get") return "deployment get";
+    if (value === "deployment" && values[0] === "delete") return "deployment delete";
     if (value === "delete") return values[0] === "plan" ? "delete plan" : "delete";
     if (value === "secret") {
       if (values[0] === "list") return "secret list";
@@ -4440,6 +4453,43 @@ export const parseProductCliCommand = (argv: readonly string[]): ProductCliComma
       projectId,
       ...(cursor === undefined ? {} : { cursor }),
       ...(limit === undefined ? {} : { limit }),
+      credentialStore,
+    };
+  }
+  if (first === "deployment" && values[0] === "delete") {
+    values.shift();
+    if (!yes || wait || follow || stdin || revoke) throw new InvalidCommandError();
+    const options = parseOptionalOptions(values, [
+      "--project",
+      "--deployments",
+      "--environment",
+      "--keep-latest",
+      "--idempotency-key",
+    ]);
+    const projectId = options["--project"];
+    const keepLatest = options["--keep-latest"];
+    const body = {
+      ...(options["--deployments"] === undefined
+        ? {}
+        : { deployment_ids: options["--deployments"].split(",") }),
+      ...(options["--environment"] === undefined ? {} : { environment: options["--environment"] }),
+      ...(keepLatest === undefined
+        ? {}
+        : { keep_latest: /^\d{1,3}$/u.test(keepLatest) ? Number(keepLatest) : null }),
+      confirm: true,
+    };
+    if (
+      projectId === undefined ||
+      !ORGANIZATION_ULID.test(projectId) ||
+      !options["--idempotency-key"] ||
+      !isDeploymentDeleteBody(body)
+    )
+      throw new InvalidCommandError();
+    return {
+      kind: "deployment-delete",
+      projectId,
+      body,
+      idempotencyKey: options["--idempotency-key"],
       credentialStore,
     };
   }

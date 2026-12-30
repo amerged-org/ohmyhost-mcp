@@ -106,6 +106,7 @@ import {
   type DatabaseWebhookSubscriptionActivation,
 } from "@ohmyhost/contracts/database-events";
 import type { DatabaseComputeSelection } from "@ohmyhost/contracts/database-sizes";
+import type { DeploymentDeleteBody } from "@ohmyhost/contracts/deployment-deletion";
 import {
   assertProjectContext,
   assertProjectNotesReceipt,
@@ -132,6 +133,7 @@ import {
   setProjectNotes,
   getDatabaseCompute,
   changeDatabaseCompute,
+  deleteDeployments,
   migrateDatabase,
   createClient,
   createProjectExport,
@@ -464,6 +466,11 @@ export interface ProductApi {
     projectId: string;
     environment: "dev" | "prod";
     commitSha: string;
+    idempotencyKey: string;
+  }): Promise<import("@ohmyhost/sdk-ts").Operation>;
+  deleteDeployments(input: {
+    projectId: string;
+    body: DeploymentDeleteBody;
     idempotencyKey: string;
   }): Promise<import("@ohmyhost/sdk-ts").Operation>;
   getProjectContext(projectId: string): Promise<ProjectContext>;
@@ -1207,6 +1214,21 @@ export class GeneratedSdkProductApi implements ProductApi {
         environment: input.environment,
         commit_sha: input.commitSha,
         confirm: true,
+        "Idempotency-Key": input.idempotencyKey,
+      },
+      { client: this.#client },
+    );
+  }
+
+  public async deleteDeployments(input: {
+    projectId: string;
+    body: DeploymentDeleteBody;
+    idempotencyKey: string;
+  }) {
+    return deleteDeployments(
+      {
+        project_id: input.projectId,
+        body: input.body,
         "Idempotency-Key": input.idempotencyKey,
       },
       { client: this.#client },

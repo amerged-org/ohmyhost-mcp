@@ -17,6 +17,10 @@ import {
 import { isNativeAuthRedirectPath } from "@ohmyhost/contracts/native-auth";
 import type { DatabaseComputeSelection } from "@ohmyhost/contracts/database-sizes";
 import {
+  isDeploymentDeleteBody,
+  type DeploymentDeleteBody,
+} from "@ohmyhost/contracts/deployment-deletion";
+import {
   DATABASE_WEBHOOK_EVENT_TYPES,
   DATABASE_SCHEDULE_MAX_EVERY_SECONDS,
   DATABASE_SCHEDULE_MAX_STATEMENTS,
@@ -334,6 +338,11 @@ export interface LocalMcpProductClient {
     projectId: string;
     environment: "dev" | "prod";
     commitSha: string;
+    idempotencyKey: string;
+  }): Promise<import("@ohmyhost/sdk-ts").Operation>;
+  deleteDeployments(input: {
+    projectId: string;
+    body: DeploymentDeleteBody;
     idempotencyKey: string;
   }): Promise<import("@ohmyhost/sdk-ts").Operation>;
   getProjectContext(
@@ -3298,6 +3307,33 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
     z.object({ project_id: identifier, deployment_id: identifier }),
     (client, input) =>
       client.getDeployment({ projectId: input.project_id, deploymentId: input.deployment_id }),
+  );
+  registerProductTool(
+    server,
+    dependencies,
+    "deployment_delete",
+    "Permanently delete stored versions that no site of the project runs. Pass deployment_ids, or environment with keep_latest to delete all but the newest ones, oldest first, up to 100 per call. The running version always stays and does not count: keep_latest 1 leaves one to roll back to. No rollback to a deleted version; its saved source stays and can be deployed again. It stops costing credits on the day it is deleted. Show the user which versions go, get their yes, then pass confirm: true. Returns an operation that starts after about three minutes.",
+    z
+      .object({
+        project_id: identifier,
+        deployment_ids: z.array(identifier).min(1).max(100).optional(),
+        environment: z.enum(["dev", "prod"]).optional(),
+        keep_latest: z.number().int().min(0).max(100).optional(),
+        confirm: z.literal(true),
+        idempotency_key: idempotencyKey,
+      })
+      .refine(
+        (input) =>
+          input.deployment_ids === undefined
+            ? input.environment !== undefined && input.keep_latest !== undefined
+            : input.environment === undefined && input.keep_latest === undefined,
+        "Pass either deployment_ids or environment with keep_latest",
+      ),
+    (client, { project_id: projectId, idempotency_key: key, ...body }) => {
+      if (!isDeploymentDeleteBody(body)) throw new TypeError("Invalid deployment deletion request");
+      return client.deleteDeployments({ projectId, body, idempotencyKey: key });
+    },
+    destructiveAnnotations(),
   );
   registerProductTool(
     server,

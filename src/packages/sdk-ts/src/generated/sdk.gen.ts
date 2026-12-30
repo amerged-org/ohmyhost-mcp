@@ -154,6 +154,8 @@ import type {
   DeleteCompanyAccessGroupResponses,
   DeleteCompanyAccessMemberErrors,
   DeleteCompanyAccessMemberResponses,
+  DeleteDeploymentsErrors,
+  DeleteDeploymentsResponses,
   DeleteEnvironmentSecretErrors,
   DeleteEnvironmentSecretResponses,
   DeleteManagedMailDomainErrors,
@@ -7812,6 +7814,72 @@ export const createDeployment = <ThrowOnError extends boolean = true>(
       },
     ],
     url: "/v1/projects/{project_id}/deployments",
+    ...options,
+    ...params,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+      ...params.headers,
+    },
+  });
+};
+
+/**
+ * Permanently delete stored versions
+ *
+ * Requires permission to delete the project and explicit confirmation. Every published version stays stored for rollback and costs credits each day until it is deleted. Name up to 100 versions with deployment_ids, or name an environment and how many of its newest stored versions stay with keep_latest; the others are deleted, oldest first and at most 100 per request, so repeat the request for more. The version a site runs is never deleted, however old it is. It does not count for keep_latest, and naming it refuses the whole request. A project change that is still running, such as a deployment, refuses the request too. A deleted version stays in the list with the status deleted and cannot be rolled back to. The saved source, the database and uploaded files are not touched, so the same commit can be deployed again. The response is an operation that starts after about three minutes, when no visitor is sent to a version that was just replaced any more.
+ */
+export const deleteDeployments = <ThrowOnError extends boolean = true>(
+  parameters: {
+    "X-Request-Id"?: string;
+    "Idempotency-Key": string;
+    project_id: Ulid;
+    body: unknown & {
+      /**
+       * Versions with the status rolled_back, without environment and keep_latest.
+       */
+      deployment_ids?: Array<Ulid>;
+      /**
+       * Together with keep_latest.
+       */
+      environment?: "dev" | "prod";
+      /**
+       * How many of the newest stored versions stay besides the running one. 0 leaves only the running version.
+       */
+      keep_latest?: number;
+      confirm: true;
+    };
+  },
+  options?: Options<never, ThrowOnError>,
+): RequestResult<DeleteDeploymentsResponses, DeleteDeploymentsErrors, ThrowOnError, "data"> => {
+  const params = buildClientParams(
+    [parameters],
+    [
+      {
+        args: [
+          { in: "headers", key: "X-Request-Id" },
+          { in: "headers", key: "Idempotency-Key" },
+          { in: "path", key: "project_id" },
+          { key: "body", map: "body" },
+        ],
+      },
+    ],
+  );
+  return (options?.client ?? client).post<
+    DeleteDeploymentsResponses,
+    DeleteDeploymentsErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    security: [
+      {
+        key: "BearerAuth",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/projects/{project_id}/deployments:delete",
     ...options,
     ...params,
     headers: {

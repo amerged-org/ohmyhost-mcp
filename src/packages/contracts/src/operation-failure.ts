@@ -90,6 +90,10 @@ const failures = {
     "The operation failed.",
     "Read project status and, if this operation names a deployment_id, its diagnostics with 'ohmyhost deployment logs --project PROJECT_ULID --deployment DEPLOYMENT_ULID --json' (next page: --cursor <next_cursor>). Without one (a source link or project creation), check project status or project list, then repeat that command once with a new idempotency key. If it fails again, report the operation ID through feedback.",
   ],
+  deployment_delete_failed: [
+    "Not all chosen versions could be deleted. Versions that were deleted stay deleted; the others are stored as before, and your live site was not touched.",
+    "Read which versions are left with 'ohmyhost deployment list --project PROJECT_ULID --json' or MCP deployment_list, then delete those again with a new idempotency key; the old key only returns this failure. If it fails again, report this operation ID through feedback.",
+  ],
   build_not_started: [
     "The deployment ended without starting a build.",
     "Create a fresh deployment plan and submit it once with a new idempotency key. Replaying this terminal operation cannot start a build. Report the operation ID if this happens again.",
