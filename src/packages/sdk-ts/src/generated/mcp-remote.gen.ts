@@ -107,9 +107,9 @@ import {
   writeProjectDatabase,
 } from "./sdk.gen.js";
 export const remoteMcpContractSha256 =
-  "df8b29908da8ad14389595cbd43cf4696b3479937239ff9e2d02f2d128913770";
+  "aab72c87284290fb158360bda86081caeaa2b47975ae656e49379017723f9be9";
 export const remoteMcpContractVersion = "0.0.0";
-export const remoteMcpReleaseVersion = "0.1.131";
+export const remoteMcpReleaseVersion = "0.1.132";
 export interface RemoteMcpOperation {
   operationId: string;
   method: string;
@@ -17846,7 +17846,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
         custom_hostname_status: {
           type: ["string", "null"],
           description:
-            "Cloudflare's check of the hostname. moved means the domain no longer points to ohmyho.st; correct the DNS record, apply the same hostname again, then publish the _cf-custom-hostname value that status shows now, because the old one is no longer valid, and apply again.",
+            "Cloudflare's check of the hostname. moved means the domain no longer points to ohmyho.st; correct the DNS record, apply the same hostname again, then publish the _cf-custom-hostname value that status shows now, because the old one is no longer valid, and apply again. in_use_elsewhere means Cloudflare still serves the hostname for another website, usually at the previous host, Lovable for example. A CNAME to cname_target moves it here; if it is already in place, read the status again. With A records, ALIAS or ANAME in place, the customer removes the domain at that host, then apply again at once.",
         },
         ssl_status: { type: ["string", "null"] },
         validation_records: {
@@ -17959,7 +17959,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
         custom_hostname_status: {
           type: ["string", "null"],
           description:
-            "Cloudflare's check of the hostname. moved means the domain no longer points to ohmyho.st; correct the DNS record, apply the same hostname again, then publish the _cf-custom-hostname value that status shows now, because the old one is no longer valid, and apply again.",
+            "Cloudflare's check of the hostname. moved means the domain no longer points to ohmyho.st; correct the DNS record, apply the same hostname again, then publish the _cf-custom-hostname value that status shows now, because the old one is no longer valid, and apply again. in_use_elsewhere means Cloudflare still serves the hostname for another website, usually at the previous host, Lovable for example. A CNAME to cname_target moves it here; if it is already in place, read the status again. With A records, ALIAS or ANAME in place, the customer removes the domain at that host, then apply again at once.",
         },
         ssl_status: { type: ["string", "null"] },
         validation_records: {
@@ -18114,7 +18114,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
         custom_hostname_status: {
           type: ["string", "null"],
           description:
-            "Cloudflare's check of the hostname. moved means the domain no longer points to ohmyho.st; correct the DNS record, apply the same hostname again, then publish the _cf-custom-hostname value that status shows now, because the old one is no longer valid, and apply again.",
+            "Cloudflare's check of the hostname. moved means the domain no longer points to ohmyho.st; correct the DNS record, apply the same hostname again, then publish the _cf-custom-hostname value that status shows now, because the old one is no longer valid, and apply again. in_use_elsewhere means Cloudflare still serves the hostname for another website, usually at the previous host, Lovable for example. A CNAME to cname_target moves it here; if it is already in place, read the status again. With A records, ALIAS or ANAME in place, the customer removes the domain at that host, then apply again at once.",
         },
         ssl_status: { type: ["string", "null"] },
         validation_records: {
@@ -40175,7 +40175,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
         custom_hostname_status: {
           type: ["string", "null"],
           description:
-            "Cloudflare's check of the hostname. moved means the domain no longer points to ohmyho.st; correct the DNS record, apply the same hostname again, then publish the _cf-custom-hostname value that status shows now, because the old one is no longer valid, and apply again.",
+            "Cloudflare's check of the hostname. moved means the domain no longer points to ohmyho.st; correct the DNS record, apply the same hostname again, then publish the _cf-custom-hostname value that status shows now, because the old one is no longer valid, and apply again. in_use_elsewhere means Cloudflare still serves the hostname for another website, usually at the previous host, Lovable for example. A CNAME to cname_target moves it here; if it is already in place, read the status again. With A records, ALIAS or ANAME in place, the customer removes the domain at that host, then apply again at once.",
         },
         ssl_status: { type: ["string", "null"] },
         validation_records: {
@@ -40201,7 +40201,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
     name: "domain_paid_status",
     title: "Read the Paid customer-owned hostname",
     description:
-      "Read DNS, TLS and any suspension, even without Paid access. For manual DNS, present all validation_records and the hostname CNAME to cname_target together, once each, in the first reply. Include the _omh-project TXT even when awaiting_deployment. Explain relative hosts. At a main domain (@) use CNAME only for Cloudflare DNS, else ALIAS/ANAME, else A records from apex_addresses, never both. A and ALIAS/ANAME also need the _cf-custom-hostname TXT, shown once _omh-project is verified and a live Prod site is applied again; publish it with that record, then apply again. If custom_hostname_status is moved, correct the record, apply again and publish the new TXT. This read never verifies ownership. After TXT publication retry the original apply with the same hostname and key. Show new provider checks. Verify the site separately.",
+      "Read DNS, TLS and any suspension, also without Paid. For manual DNS, present all validation_records, also the _omh-project TXT of awaiting_deployment, and the hostname CNAME to cname_target once each in the first reply. Explain relative hosts. At a main domain (@) use CNAME only for Cloudflare DNS, else ALIAS/ANAME, else A records from apex_addresses, never both. A and ALIAS/ANAME also need the _cf-custom-hostname TXT, shown once _omh-project is verified and a live Prod site is applied again; publish it with that record, then apply again. Only with these records live and status in use elsewhere, have the previous host drop the domain and apply again. If moved, correct the record, apply again and publish the new TXT. This read verifies nothing; after TXT publication the original apply with the same key does. Verify the site separately.",
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,
@@ -40276,7 +40276,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
         custom_hostname_status: {
           type: ["string", "null"],
           description:
-            "Cloudflare's check of the hostname. moved means the domain no longer points to ohmyho.st; correct the DNS record, apply the same hostname again, then publish the _cf-custom-hostname value that status shows now, because the old one is no longer valid, and apply again.",
+            "Cloudflare's check of the hostname. moved means the domain no longer points to ohmyho.st; correct the DNS record, apply the same hostname again, then publish the _cf-custom-hostname value that status shows now, because the old one is no longer valid, and apply again. in_use_elsewhere means Cloudflare still serves the hostname for another website, usually at the previous host, Lovable for example. A CNAME to cname_target moves it here; if it is already in place, read the status again. With A records, ALIAS or ANAME in place, the customer removes the domain at that host, then apply again at once.",
         },
         ssl_status: { type: ["string", "null"] },
         validation_records: {
@@ -40391,7 +40391,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
         custom_hostname_status: {
           type: ["string", "null"],
           description:
-            "Cloudflare's check of the hostname. moved means the domain no longer points to ohmyho.st; correct the DNS record, apply the same hostname again, then publish the _cf-custom-hostname value that status shows now, because the old one is no longer valid, and apply again.",
+            "Cloudflare's check of the hostname. moved means the domain no longer points to ohmyho.st; correct the DNS record, apply the same hostname again, then publish the _cf-custom-hostname value that status shows now, because the old one is no longer valid, and apply again. in_use_elsewhere means Cloudflare still serves the hostname for another website, usually at the previous host, Lovable for example. A CNAME to cname_target moves it here; if it is already in place, read the status again. With A records, ALIAS or ANAME in place, the customer removes the domain at that host, then apply again at once.",
         },
         ssl_status: { type: ["string", "null"] },
         validation_records: {

@@ -1,6 +1,6 @@
 {
   "name": "@ohmyhost/mcp",
-  "version": "0.1.131",
+  "version": "0.1.132",
   "private": true,
   "ohmyhost": {
     "deployment": "production",

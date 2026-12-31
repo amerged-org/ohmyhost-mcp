@@ -973,7 +973,7 @@ export type PaidDomain = {
    */
   apex_addresses?: Array<string>;
   /**
-   * Cloudflare's check of the hostname. moved means the domain no longer points to ohmyho.st; correct the DNS record, apply the same hostname again, then publish the _cf-custom-hostname value that status shows now, because the old one is no longer valid, and apply again.
+   * Cloudflare's check of the hostname. moved means the domain no longer points to ohmyho.st; correct the DNS record, apply the same hostname again, then publish the _cf-custom-hostname value that status shows now, because the old one is no longer valid, and apply again. in_use_elsewhere means Cloudflare still serves the hostname for another website, usually at the previous host, Lovable for example. A CNAME to cname_target moves it here; if it is already in place, read the status again. With A records, ALIAS or ANAME in place, the customer removes the domain at that host, then apply again at once.
    */
   custom_hostname_status: string | null;
   ssl_status: string | null;

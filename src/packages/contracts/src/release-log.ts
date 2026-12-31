@@ -24,6 +24,16 @@ export interface Release {
 export const RELEASE_LOG: readonly Release[] = [
   {
     date: "2026-12-31",
+    version: "0.1.132",
+    changes: [
+      {
+        title: "When your previous host still holds your domain",
+        text: "Some hosts run on Cloudflare as we do, Lovable for example. They keep your domain until you remove it there. With A records, ALIAS or ANAME your domain then stayed `pending`, and nothing said why. The status now shows `in_use_elsewhere`, and the plan, the Skills and the guide say what to do: change your DNS records first, then remove the domain at your previous host and apply it again at once. [Domains](/domains#your-previous-host-still-holds-the-domain).",
+      },
+    ],
+  },
+  {
+    date: "2026-12-31",
     version: "0.1.131",
     changes: [
       {
