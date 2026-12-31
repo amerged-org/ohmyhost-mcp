@@ -109,7 +109,7 @@ import {
 export const remoteMcpContractSha256 =
   "aab72c87284290fb158360bda86081caeaa2b47975ae656e49379017723f9be9";
 export const remoteMcpContractVersion = "0.0.0";
-export const remoteMcpReleaseVersion = "0.1.132";
+export const remoteMcpReleaseVersion = "0.1.133";
 export interface RemoteMcpOperation {
   operationId: string;
   method: string;

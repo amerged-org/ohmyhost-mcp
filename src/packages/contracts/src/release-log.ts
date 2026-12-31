@@ -24,6 +24,16 @@ export interface Release {
 export const RELEASE_LOG: readonly Release[] = [
   {
     date: "2026-12-31",
+    version: "0.1.133",
+    changes: [
+      {
+        title: "Saving files on Windows",
+        text: "Some versions of Node.js on Windows can make unchanged files look like they changed during a save. The CLI and local MCP server now recognize this problem and explain how to fix it. [Check which Node.js version your agent uses](/cli#saving-files-on-windows), update it to a current LTS release and restart the agent before saving again.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-31",
     version: "0.1.132",
     changes: [
       {

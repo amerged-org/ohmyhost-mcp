@@ -60,6 +60,7 @@ type SourceWorkspaceErrorCode =
   | "source_snapshot_too_large"
   | "source_too_many_files"
   | "source_scan_limit"
+  | "source_windows_runtime_incompatible"
   | "source_snapshot_changed"
   | "source_read_failed";
 
@@ -73,6 +74,8 @@ const ERROR_MESSAGES: Record<SourceWorkspaceErrorCode, string> = {
   source_snapshot_too_large: "The source snapshot exceeds the 8 MiB limit.",
   source_too_many_files: "The source snapshot exceeds the 2000 file limit.",
   source_scan_limit: "The source directory exceeds the bounded scan limit.",
+  source_windows_runtime_incompatible:
+    "Windows reported inconsistent volume IDs. Update the Node.js runtime used by the CLI or local MCP to a current LTS with libuv 1.51 or newer, then restart your terminal or agent before saving again.",
   source_snapshot_changed:
     "Source files changed during capture. Capture a new snapshot before publishing.",
   source_read_failed: "The source workspace could not be read safely.",
@@ -174,9 +177,16 @@ export async function inspectSourceWorkspace(directory: string): Promise<SourceW
         pushRemote: pushRemote === null ? null : safeRemoteName(pushRemote),
       },
     };
-  } catch {
-    throw new SourceWorkspaceError("source_git_invalid");
+  } catch (error) {
+    throw gitMetadataError(error);
   }
+}
+
+function gitMetadataError(error: unknown): SourceWorkspaceError {
+  return error instanceof SourceWorkspaceError &&
+    error.code === "source_windows_runtime_incompatible"
+    ? error
+    : new SourceWorkspaceError("source_git_invalid");
 }
 
 function configFilesystem(gitdir: string, config: string) {
@@ -265,8 +275,8 @@ async function findGitLayout(directory: string): Promise<GitLayout | null> {
         const commonDir =
           common === null ? gitdir : await fs.realpath(resolve(gitdir, common.trim()));
         return { root, gitdir, commonDir };
-      } catch {
-        throw new SourceWorkspaceError("source_git_invalid");
+      } catch (error) {
+        throw gitMetadataError(error);
       }
     }
     const parent = dirname(root);
@@ -509,8 +519,24 @@ async function readStableFile(
   }
   const handle = await fs.open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
   try {
-    if (stamp(await handle.stat({ bigint: true })) !== stamp(expected))
+    const opened = await handle.stat({ bigint: true });
+    if (stamp(opened) !== stamp(expected)) {
+      // libuv/libuv@82cdfb7 fixed this Windows path/handle serial-width mismatch.
+      // Diagnose only after strict rejection. No mismatched file is ever read.
+      if (
+        process.platform === "win32" &&
+        /^1\.(?:49|50)\./u.test(process.versions.uv) &&
+        expected.dev !== opened.dev &&
+        BigInt.asUintN(32, expected.dev) === opened.dev &&
+        expected.ino === opened.ino &&
+        expected.mode === opened.mode &&
+        expected.size === opened.size &&
+        expected.mtimeNs === opened.mtimeNs &&
+        expected.ctimeNs === opened.ctimeNs
+      )
+        throw new SourceWorkspaceError("source_windows_runtime_incompatible");
       throw new SourceWorkspaceError("source_snapshot_changed");
+    }
     const buffer = Buffer.alloc(Number(expected.size) + 1);
     let length = 0;
     while (length < buffer.byteLength) {
