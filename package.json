@@ -1,6 +1,6 @@
 {
   "name": "@amerged/ohmyhost-mcp",
-  "version": "0.1.129",
+  "version": "0.1.130",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -30,7 +30,7 @@
   "mcpName": "io.github.amerged-org/ohmyhost-mcp",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/amerged-org/ohmyhost-mcp.git"
+    "url": "git+https://github.com/amerged-org/ohmyho.git"
   },
   "description": "ohmyho.st mcp client",
   "publishConfig": {

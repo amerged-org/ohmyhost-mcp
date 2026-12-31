@@ -23,6 +23,28 @@ export interface Release {
  */
 export const RELEASE_LOG: readonly Release[] = [
   {
+    date: "2026-12-31",
+    version: "0.1.130",
+    changes: [
+      {
+        title: "Clear steps for a main domain with A records",
+        text: "We connected a real main domain with A records and wrote the steps down as they work. You visit your DNS editor twice: first for the `_omh-project` TXT, then for the `_cf-custom-hostname` TXT and the A records together. Apply the domain after each visit; the second apply starts the check at once. The guide now also says what visitors see during the switch and what to check when a domain stays pending. The Skills, the MCP tools and the domain card explain the same steps. [Domains](/domains#connect-your-main-domain).",
+      },
+      {
+        title: "Your published TXT record is found at once",
+        text: "The first request for a domain no longer looks up a TXT record that cannot exist yet. Before, the DNS lookup could remember that it was missing, and the next requests refused your published record for some minutes. You do not need to do anything. [Domains](/domains).",
+      },
+      {
+        title: "`http://` leads to `https://`",
+        text: "Whoever opens an `http://` address of your app, on your own domain or on `check.omh.st`, is now sent to the same address with `https://`. Before, that address answered 404. You do not need to do anything. [Domains](/domains#check-readiness).",
+      },
+      {
+        title: "Corrected WebSocket library in the CLI",
+        text: "The CLI and the local MCP server now contain `ws` 8.23.4, which corrects two weaknesses that were published on 30 December. The library is used by `ohmyhost database psql`, which only connects to ohmyho.st. Update your CLI or local MCP server.",
+      },
+    ],
+  },
+  {
     date: "2026-12-30",
     version: "0.1.129",
     changes: [
@@ -46,7 +68,7 @@ export const RELEASE_LOG: readonly Release[] = [
     changes: [
       {
         title: "Connect a main domain with an A record",
-        text: "Some DNS providers refuse a CNAME at the main domain such as `example.com`. The domain plan and status now also return `apex_addresses`: create an A record at `@` for each address instead, plus the `_cf-custom-hostname` TXT that the status shows after the first apply. ALIAS and ANAME records need that TXT too, a plain CNAME does not. The CNAME (or ALIAS/ANAME) stays the first choice, and a subdomain such as `www` always uses it. Cloudflare can change these addresses; then you have to update an A record yourself. Update your CLI or local MCP server, older ones cannot read the answer for a main domain. [Domains](/domains).",
+        text: "Some DNS providers refuse a CNAME at the main domain such as `example.com`. The domain plan and status now also return `apex_addresses`: create an A record at `@` for each address instead, plus the `_cf-custom-hostname` TXT that the status shows once the `_omh-project` TXT is verified and the domain is applied again. ALIAS and ANAME records need that TXT too, a plain CNAME does not. The CNAME (or ALIAS/ANAME) stays the first choice, and a subdomain such as `www` always uses it. Cloudflare can change these addresses; then you have to update an A record yourself. Update your CLI or local MCP server, older ones cannot read the answer for a main domain. [Domains](/domains).",
       },
       {
         title: "Applying a domain again checks it again",

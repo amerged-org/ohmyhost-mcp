@@ -1285,7 +1285,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
     server,
     dependencies,
     "domain_paid_plan",
-    "Plan a customer hostname without changing DNS. Check eligibility (Paid or a Free project with the powered-by flag). Keep cname_target, and apex_addresses when returned, for the first manual DNS instructions. Planning does not issue the TXT.",
+    "Plan a customer hostname without changing DNS. Check eligibility (Paid or a Free project with the powered-by flag). Keep cname_target and any apex_addresses for the first manual DNS instructions. Use apex_addresses only if the DNS provider refuses CNAME, ALIAS and ANAME at @. Planning does not issue the TXT.",
     z.object({ project_id: identifier, hostname: domainName }),
     (client, input) =>
       client.planPaidDomain({ projectId: input.project_id, hostname: input.hostname }),
@@ -1313,7 +1313,7 @@ export function createLocalOhmyhostMcpServer(dependencies: LocalOhmyhostMcpDepen
     server,
     dependencies,
     "domain_paid_status",
-    "Read DNS, TLS and any suspension, even without Paid access. For manual DNS, present all validation_records and the hostname CNAME to cname_target together, once per record, in the first reply. Include the _omh-project TXT even when awaiting_deployment. Explain relative host labels. If the provider refuses CNAME and ALIAS/ANAME at a main domain (@), give A records from apex_addresses instead, never both and never for Cloudflare DNS. A and ALIAS/ANAME also need the _cf-custom-hostname TXT, a plain CNAME does not. If custom_hostname_status is moved, correct the record, apply again and publish the new TXT value. This read never verifies ownership. After TXT publication retry the original request to activate the domain with the same hostname and idempotency key. Show additional provider checks when issued. Verify the served site separately.",
+    "Read DNS, TLS and any suspension, even without Paid access. For manual DNS, present all validation_records and the hostname CNAME to cname_target together, once each, in the first reply. Include the _omh-project TXT even when awaiting_deployment. Explain relative hosts. If CNAME and ALIAS/ANAME are refused at a main domain (@), give apex_addresses A records instead, never both, never for Cloudflare DNS. A and ALIAS/ANAME also need the _cf-custom-hostname TXT, shown once _omh-project is verified and the domain is applied again with a live Prod site; publish it together with that record, then apply again. If custom_hostname_status is moved, correct the record, apply again and publish the new TXT. This read never verifies ownership. After TXT publication retry the original apply with the same hostname and key. Show new provider checks. Verify the site separately.",
     z.object({ project_id: identifier }),
     (client, input) => client.getPaidDomain(input.project_id),
   );
