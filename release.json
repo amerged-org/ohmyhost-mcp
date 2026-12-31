@@ -1,20 +1,20 @@
 {
-  "version": "0.1.130",
-  "sourceCommit": "6063db4efef89c9c81e532cffca552ef53d973dd",
+  "version": "0.1.131",
+  "sourceCommit": "c589980e10fb01df77f1c6d3fd0f36fb59421102",
   "npm": {
     "name": "@amerged/ohmyhost-mcp",
-    "version": "0.1.130",
-    "integrity": "sha512-KHwvVDEvrL3WnGDf0pRnQSa+s8zeNXdvLvVscGwo09qRZBdSGI65WAaMZU4pwUo70PxGQSkO2uTVtKg5MYYGrw==",
-    "sha256": "5d886bb22b4daa10fa38c1f21f725e2f7aa285d73f7e4ed18d5c75b028343714",
-    "tarball": "https://registry.npmjs.org/@amerged/ohmyhost-mcp/-/ohmyhost-mcp-0.1.130.tgz"
+    "version": "0.1.131",
+    "integrity": "sha512-7xJstvdIFRcP/TyQO0/HkbpcqKNipwfTpiKfbX5KUQ63xHHVtbyp16JN/sA+vG13WXi8rKn0KrkQS1eTElRPLA==",
+    "sha256": "3255bd1b1c8b624b6b2b4c14f8604c9185f76b1fafd1f68c190f9d7e62445117",
+    "tarball": "https://registry.npmjs.org/@amerged/ohmyhost-mcp/-/ohmyhost-mcp-0.1.131.tgz"
   },
   "omitted": {
-    "README.md": "4a6a726c8ba761f629e575cd704386a1c73c6480186baa049b0936dd01d2638d",
-    "dist/chunk-KQDQSBC3.js": "d142c38255368eabd93c3468c40c344cafc25141472e39011608d058d474f104",
-    "dist/index.js": "12544eece75e69f3f449ac18e198254e5d493351a6c0eeaad488e6cc8fa2b1fe",
+    "README.md": "3de1e97d0de7a2021bfa3495ac3840d74b5732ffcd1963e7273cf8dea11ce90d",
+    "dist/chunk-4Y6YAKDX.js": "4a6f13c4f387b2b4372f7df0dcc41d89d5618018625a5bb4f1222b7995436760",
+    "dist/index.js": "d6fbbe530c8aa1cb6a68cfcce9af450186fcfdb3355af28da575cd724642af6b",
     "dist/licenses/pgcf-bridge-LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
     "dist/licenses/pgcf-bridge-NOTICE": "f7427d4a6d88f62ef8743e1fc5a2400199346ff5cbb0c6b7c3adfa2187251960",
-    "dist/stdio-main.js": "86ac84307cce92e14b724a0c4fa8084d72aace3640d160349042fa5d2adef3dc"
+    "dist/stdio-main.js": "420a7219a9c3224692b0ea4bd493b0da3028a11968726ffc17d7ef6741feffa5"
   },
-  "generatedAt": "2026-12-31T02:08:00.570Z"
+  "generatedAt": "2026-12-31T07:38:48.582Z"
 }

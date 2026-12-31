@@ -938,7 +938,7 @@ export type PaidDomainPlan = {
   environment: "prod";
   cname_target: "customers.omh.st" | "customers.ohmyho.st";
   /**
-   * Only for a main domain such as example.com. When the DNS provider refuses a CNAME or ALIAS/ANAME at @, create an A record at @ for each address instead of the CNAME (one is enough where only one is allowed). Never use both kinds, and keep the CNAME for DNS hosted at Cloudflare. A records also need the _cf-custom-hostname TXT. Status shows it only after the _omh-project TXT is verified and the domain is applied again with a live Prod site. Publish it together with the A records, then apply again.
+   * Only for a main domain such as example.com. With DNS hosted at Cloudflare keep the CNAME. Elsewhere use ALIAS or ANAME, or, if the DNS provider offers neither, an A record at @ for each address (one is enough where only one is allowed). Never combine them with a CNAME. A records, ALIAS and ANAME also need the _cf-custom-hostname TXT. Status shows it only after the _omh-project TXT is verified and the domain is applied again with a live Prod site. Publish it together with the A records, then apply again.
    */
   apex_addresses?: Array<string>;
   effects: Array<string>;
@@ -969,7 +969,7 @@ export type PaidDomain = {
   environment: "prod";
   cname_target: "customers.omh.st" | "customers.ohmyho.st";
   /**
-   * Only for a main domain such as example.com. When the DNS provider refuses a CNAME or ALIAS/ANAME at @, create an A record at @ for each address instead of the CNAME (one is enough where only one is allowed). Never use both kinds, and keep the CNAME for DNS hosted at Cloudflare. A records also need the _cf-custom-hostname TXT. Status shows it only after the _omh-project TXT is verified and the domain is applied again with a live Prod site. Publish it together with the A records, then apply again.
+   * Only for a main domain such as example.com. With DNS hosted at Cloudflare keep the CNAME. Elsewhere use ALIAS or ANAME, or, if the DNS provider offers neither, an A record at @ for each address (one is enough where only one is allowed). Never combine them with a CNAME. A records, ALIAS and ANAME also need the _cf-custom-hostname TXT. Status shows it only after the _omh-project TXT is verified and the domain is applied again with a live Prod site. Publish it together with the A records, then apply again.
    */
   apex_addresses?: Array<string>;
   /**

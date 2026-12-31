@@ -24,6 +24,20 @@ export interface Release {
 export const RELEASE_LOG: readonly Release[] = [
   {
     date: "2026-12-31",
+    version: "0.1.131",
+    changes: [
+      {
+        title: "Before your main domain moves",
+        text: "The plan for a main domain, the Skills and the guide now name what else depends on the record at `@`: a CNAME such as `www` or `mail` that points to the main domain, mail records, SPF and CAA records. They also say how to go back to your previous host. The advice on the record itself is safer: use a CNAME at `@` only with DNS at Cloudflare, elsewhere ALIAS, ANAME or the A records, because a plain CNAME there can stop your mail. [Domains](/domains#before-you-change-the-record).",
+      },
+      {
+        title: "A deleted domain lists no DNS records",
+        text: "The answer to a domain deletion no longer repeats the DNS records of the removed connection. A new connection gets new values. [Domains](/domains).",
+      },
+    ],
+  },
+  {
+    date: "2026-12-31",
     version: "0.1.130",
     changes: [
       {

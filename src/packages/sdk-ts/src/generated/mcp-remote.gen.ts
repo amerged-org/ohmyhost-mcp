@@ -107,9 +107,9 @@ import {
   writeProjectDatabase,
 } from "./sdk.gen.js";
 export const remoteMcpContractSha256 =
-  "348c9459ad916fcd504b611f60787f807747ab3500fd4c91bc5acab3e8682fbe";
+  "df8b29908da8ad14389595cbd43cf4696b3479937239ff9e2d02f2d128913770";
 export const remoteMcpContractVersion = "0.0.0";
-export const remoteMcpReleaseVersion = "0.1.130";
+export const remoteMcpReleaseVersion = "0.1.131";
 export interface RemoteMcpOperation {
   operationId: string;
   method: string;
@@ -17696,7 +17696,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
           uniqueItems: true,
           items: { type: "string", format: "ipv4" },
           description:
-            "Only for a main domain such as example.com. When the DNS provider refuses a CNAME or ALIAS/ANAME at @, create an A record at @ for each address instead of the CNAME (one is enough where only one is allowed). Never use both kinds, and keep the CNAME for DNS hosted at Cloudflare. A records also need the _cf-custom-hostname TXT. Status shows it only after the _omh-project TXT is verified and the domain is applied again with a live Prod site. Publish it together with the A records, then apply again.",
+            "Only for a main domain such as example.com. With DNS hosted at Cloudflare keep the CNAME. Elsewhere use ALIAS or ANAME, or, if the DNS provider offers neither, an A record at @ for each address (one is enough where only one is allowed). Never combine them with a CNAME. A records, ALIAS and ANAME also need the _cf-custom-hostname TXT. Status shows it only after the _omh-project TXT is verified and the domain is applied again with a live Prod site. Publish it together with the A records, then apply again.",
         },
         effects: {
           type: "array",
@@ -17745,7 +17745,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
     path: "/v1/projects/{project_id}/paid-domain",
     summary: "Apply one Paid customer-owned hostname",
     description:
-      "Requires Paid access (a Stripe period or a grant) or, for a Free workspace, a project that currently shows the powered-by flag, and no expired credit-exhaustion grace. Returns paid_plan_required otherwise, or insufficient_organization_credits after seven days with no available credits, without provider mutation. Top-ups lift a credit-exhaustion block but never start or extend Paid access. If ownership is unproven, apply returns domain_ownership_required (409). Read the project's paid-domain status before asking for DNS changes. Present the ownership TXT and the website CNAME to cname_target together for manual setup. A main domain such as example.com uses CNAME or ALIAS/ANAME at @ if the provider accepts it, always with DNS hosted at Cloudflare. If the provider refuses it, the customer creates an A record at @ for each address in apex_addresses instead (one is enough where only one is allowed), never both kinds, after removing other A and AAAA records at @; MX and TXT records stay. A records and ALIAS/ANAME also need the _cf-custom-hostname TXT, a plain CNAME does not. Status shows it only after _omh-project is verified and a live Prod site is applied again. So edit DNS twice, first the _omh-project TXT, then in one go the new TXT and the traffic records, and apply again. Never publish the new TXT while the domain points elsewhere. Use only the returned addresses; never resolve the target. A subdomain such as www always uses the CNAME. Applying a connected hostname again restarts Cloudflare's check when it is not active, and creates the hostname again when Cloudflare has deleted it. Either can replace the _cf-custom-hostname value, so show the current one. Repeat the same apply after TXT publication to verify ownership. A status read never verifies DNS. Without an active Prod deployment, apply declares the hostname as awaiting_deployment, enabling Cloudflare consent without provider resources, DNS changes or domain charges. DNS authorization and publishing the live site are separate customer decisions. Ask before starting a Prod deployment. Once Prod is healthy, replay the same hostname and idempotency key to activate it. A key already used for this connection returns idempotency_key_reused (409) when its request changed or its connection has since ended. The same member's fresh key for this hostname's live connection is answered with that connection as it stands and provisions nothing; only the original key activates an awaiting_deployment connection. A fresh key for another hostname, or for a connection another member configured, answers domain_already_configured (409); the project's one connection must be deleted first to replace it. A connection still being deleted answers domain_deleting (409) until its deletion finishes.",
+      "Requires Paid access (a Stripe period or a grant) or, for a Free workspace, a project that currently shows the powered-by flag, and no expired credit-exhaustion grace. Returns paid_plan_required otherwise, or insufficient_organization_credits after seven days with no available credits, without provider mutation. Top-ups lift a credit-exhaustion block but never start or extend Paid access. If ownership is unproven, apply returns domain_ownership_required (409). Read the project's paid-domain status before asking for DNS changes. Present the ownership TXT and the website CNAME to cname_target together for manual setup. A main domain such as example.com uses the CNAME at @ only with DNS hosted at Cloudflare. Elsewhere a plain CNAME at @ hides the MX and TXT records of the domain, so the customer uses ALIAS or ANAME there, or, if the provider offers neither, an A record at @ for each address in apex_addresses (one is enough where only one is allowed), never both kinds, after removing other A and AAAA records at @; MX and TXT records stay. The risks of the plan name what else depends on the record at @. A records, ALIAS and ANAME also need the _cf-custom-hostname TXT. Status shows it only after _omh-project is verified and a live Prod site is applied again. So edit DNS twice, first the _omh-project TXT, then in one go the new TXT and the traffic records, and apply again. Never publish the new TXT while the domain points elsewhere. Use only the returned addresses; never resolve the target. A subdomain such as www always uses the CNAME. Applying a connected hostname again restarts Cloudflare's check when it is not active, and creates the hostname again when Cloudflare has deleted it. Either can replace the _cf-custom-hostname value, so show the current one. Repeat the same apply after TXT publication to verify ownership. A status read never verifies DNS. Without an active Prod deployment, apply declares the hostname as awaiting_deployment, enabling Cloudflare consent without provider resources, DNS changes or domain charges. DNS authorization and publishing the live site are separate customer decisions. Ask before starting a Prod deployment. Once Prod is healthy, replay the same hostname and idempotency key to activate it. A key already used for this connection returns idempotency_key_reused (409) when its request changed or its connection has since ended. The same member's fresh key for this hostname's live connection is answered with that connection as it stands and provisions nothing; only the original key activates an awaiting_deployment connection. A fresh key for another hostname, or for a connection another member configured, answers domain_already_configured (409); the project's one connection must be deleted first to replace it. A connection still being deleted answers domain_deleting (409) until its deletion finishes.",
     disposition: "named",
     toolNames: ["domain_paid_apply"],
     requestBody: {
@@ -17841,7 +17841,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
           uniqueItems: true,
           items: { type: "string", format: "ipv4" },
           description:
-            "Only for a main domain such as example.com. When the DNS provider refuses a CNAME or ALIAS/ANAME at @, create an A record at @ for each address instead of the CNAME (one is enough where only one is allowed). Never use both kinds, and keep the CNAME for DNS hosted at Cloudflare. A records also need the _cf-custom-hostname TXT. Status shows it only after the _omh-project TXT is verified and the domain is applied again with a live Prod site. Publish it together with the A records, then apply again.",
+            "Only for a main domain such as example.com. With DNS hosted at Cloudflare keep the CNAME. Elsewhere use ALIAS or ANAME, or, if the DNS provider offers neither, an A record at @ for each address (one is enough where only one is allowed). Never combine them with a CNAME. A records, ALIAS and ANAME also need the _cf-custom-hostname TXT. Status shows it only after the _omh-project TXT is verified and the domain is applied again with a live Prod site. Publish it together with the A records, then apply again.",
         },
         custom_hostname_status: {
           type: ["string", "null"],
@@ -17954,7 +17954,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
           uniqueItems: true,
           items: { type: "string", format: "ipv4" },
           description:
-            "Only for a main domain such as example.com. When the DNS provider refuses a CNAME or ALIAS/ANAME at @, create an A record at @ for each address instead of the CNAME (one is enough where only one is allowed). Never use both kinds, and keep the CNAME for DNS hosted at Cloudflare. A records also need the _cf-custom-hostname TXT. Status shows it only after the _omh-project TXT is verified and the domain is applied again with a live Prod site. Publish it together with the A records, then apply again.",
+            "Only for a main domain such as example.com. With DNS hosted at Cloudflare keep the CNAME. Elsewhere use ALIAS or ANAME, or, if the DNS provider offers neither, an A record at @ for each address (one is enough where only one is allowed). Never combine them with a CNAME. A records, ALIAS and ANAME also need the _cf-custom-hostname TXT. Status shows it only after the _omh-project TXT is verified and the domain is applied again with a live Prod site. Publish it together with the A records, then apply again.",
         },
         custom_hostname_status: {
           type: ["string", "null"],
@@ -18109,7 +18109,7 @@ export const remoteMcpOperations: readonly RemoteMcpOperation[] = [
           uniqueItems: true,
           items: { type: "string", format: "ipv4" },
           description:
-            "Only for a main domain such as example.com. When the DNS provider refuses a CNAME or ALIAS/ANAME at @, create an A record at @ for each address instead of the CNAME (one is enough where only one is allowed). Never use both kinds, and keep the CNAME for DNS hosted at Cloudflare. A records also need the _cf-custom-hostname TXT. Status shows it only after the _omh-project TXT is verified and the domain is applied again with a live Prod site. Publish it together with the A records, then apply again.",
+            "Only for a main domain such as example.com. With DNS hosted at Cloudflare keep the CNAME. Elsewhere use ALIAS or ANAME, or, if the DNS provider offers neither, an A record at @ for each address (one is enough where only one is allowed). Never combine them with a CNAME. A records, ALIAS and ANAME also need the _cf-custom-hostname TXT. Status shows it only after the _omh-project TXT is verified and the domain is applied again with a live Prod site. Publish it together with the A records, then apply again.",
         },
         custom_hostname_status: {
           type: ["string", "null"],
@@ -40023,7 +40023,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
     name: "domain_paid_plan",
     title: "Plan one Paid customer-owned hostname",
     description:
-      "Plan a customer hostname without changing DNS. Check eligibility (Paid or a Free project with the powered-by flag). Keep cname_target and any apex_addresses for the first manual DNS instructions. Use apex_addresses only if the DNS provider refuses CNAME, ALIAS and ANAME at @. Planning does not issue the TXT.",
+      "Plan a customer hostname without changing DNS. Check eligibility (Paid or a Free project with the powered-by flag). Keep cname_target and any apex_addresses for the first manual DNS instructions. At @ use CNAME only for Cloudflare DNS, else ALIAS/ANAME, else apex_addresses. Planning does not issue the TXT.",
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,
@@ -40065,7 +40065,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
           uniqueItems: true,
           items: { type: "string", format: "ipv4" },
           description:
-            "Only for a main domain such as example.com. When the DNS provider refuses a CNAME or ALIAS/ANAME at @, create an A record at @ for each address instead of the CNAME (one is enough where only one is allowed). Never use both kinds, and keep the CNAME for DNS hosted at Cloudflare. A records also need the _cf-custom-hostname TXT. Status shows it only after the _omh-project TXT is verified and the domain is applied again with a live Prod site. Publish it together with the A records, then apply again.",
+            "Only for a main domain such as example.com. With DNS hosted at Cloudflare keep the CNAME. Elsewhere use ALIAS or ANAME, or, if the DNS provider offers neither, an A record at @ for each address (one is enough where only one is allowed). Never combine them with a CNAME. A records, ALIAS and ANAME also need the _cf-custom-hostname TXT. Status shows it only after the _omh-project TXT is verified and the domain is applied again with a live Prod site. Publish it together with the A records, then apply again.",
         },
         effects: {
           type: "array",
@@ -40170,7 +40170,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
           uniqueItems: true,
           items: { type: "string", format: "ipv4" },
           description:
-            "Only for a main domain such as example.com. When the DNS provider refuses a CNAME or ALIAS/ANAME at @, create an A record at @ for each address instead of the CNAME (one is enough where only one is allowed). Never use both kinds, and keep the CNAME for DNS hosted at Cloudflare. A records also need the _cf-custom-hostname TXT. Status shows it only after the _omh-project TXT is verified and the domain is applied again with a live Prod site. Publish it together with the A records, then apply again.",
+            "Only for a main domain such as example.com. With DNS hosted at Cloudflare keep the CNAME. Elsewhere use ALIAS or ANAME, or, if the DNS provider offers neither, an A record at @ for each address (one is enough where only one is allowed). Never combine them with a CNAME. A records, ALIAS and ANAME also need the _cf-custom-hostname TXT. Status shows it only after the _omh-project TXT is verified and the domain is applied again with a live Prod site. Publish it together with the A records, then apply again.",
         },
         custom_hostname_status: {
           type: ["string", "null"],
@@ -40201,7 +40201,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
     name: "domain_paid_status",
     title: "Read the Paid customer-owned hostname",
     description:
-      "Read DNS, TLS and any suspension, even without Paid access. For manual DNS, present all validation_records and the hostname CNAME to cname_target together, once each, in the first reply. Include the _omh-project TXT even when awaiting_deployment. Explain relative hosts. If CNAME and ALIAS/ANAME are refused at a main domain (@), give apex_addresses A records instead, never both, never for Cloudflare DNS. A and ALIAS/ANAME also need the _cf-custom-hostname TXT, shown once _omh-project is verified and a live Prod site is applied again; publish it with that record, then apply again. If custom_hostname_status is moved, correct the record, apply again and publish the new TXT. This read never verifies ownership. After TXT publication retry the original apply with the same hostname and key. Show new provider checks. Verify the site separately.",
+      "Read DNS, TLS and any suspension, even without Paid access. For manual DNS, present all validation_records and the hostname CNAME to cname_target together, once each, in the first reply. Include the _omh-project TXT even when awaiting_deployment. Explain relative hosts. At a main domain (@) use CNAME only for Cloudflare DNS, else ALIAS/ANAME, else A records from apex_addresses, never both. A and ALIAS/ANAME also need the _cf-custom-hostname TXT, shown once _omh-project is verified and a live Prod site is applied again; publish it with that record, then apply again. If custom_hostname_status is moved, correct the record, apply again and publish the new TXT. This read never verifies ownership. After TXT publication retry the original apply with the same hostname and key. Show new provider checks. Verify the site separately.",
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,
@@ -40271,7 +40271,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
           uniqueItems: true,
           items: { type: "string", format: "ipv4" },
           description:
-            "Only for a main domain such as example.com. When the DNS provider refuses a CNAME or ALIAS/ANAME at @, create an A record at @ for each address instead of the CNAME (one is enough where only one is allowed). Never use both kinds, and keep the CNAME for DNS hosted at Cloudflare. A records also need the _cf-custom-hostname TXT. Status shows it only after the _omh-project TXT is verified and the domain is applied again with a live Prod site. Publish it together with the A records, then apply again.",
+            "Only for a main domain such as example.com. With DNS hosted at Cloudflare keep the CNAME. Elsewhere use ALIAS or ANAME, or, if the DNS provider offers neither, an A record at @ for each address (one is enough where only one is allowed). Never combine them with a CNAME. A records, ALIAS and ANAME also need the _cf-custom-hostname TXT. Status shows it only after the _omh-project TXT is verified and the domain is applied again with a live Prod site. Publish it together with the A records, then apply again.",
         },
         custom_hostname_status: {
           type: ["string", "null"],
@@ -40386,7 +40386,7 @@ export const remoteMcpToolDefinitions: readonly RemoteMcpToolDefinition[] = [
           uniqueItems: true,
           items: { type: "string", format: "ipv4" },
           description:
-            "Only for a main domain such as example.com. When the DNS provider refuses a CNAME or ALIAS/ANAME at @, create an A record at @ for each address instead of the CNAME (one is enough where only one is allowed). Never use both kinds, and keep the CNAME for DNS hosted at Cloudflare. A records also need the _cf-custom-hostname TXT. Status shows it only after the _omh-project TXT is verified and the domain is applied again with a live Prod site. Publish it together with the A records, then apply again.",
+            "Only for a main domain such as example.com. With DNS hosted at Cloudflare keep the CNAME. Elsewhere use ALIAS or ANAME, or, if the DNS provider offers neither, an A record at @ for each address (one is enough where only one is allowed). Never combine them with a CNAME. A records, ALIAS and ANAME also need the _cf-custom-hostname TXT. Status shows it only after the _omh-project TXT is verified and the domain is applied again with a live Prod site. Publish it together with the A records, then apply again.",
         },
         custom_hostname_status: {
           type: ["string", "null"],

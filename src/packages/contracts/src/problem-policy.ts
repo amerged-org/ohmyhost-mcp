@@ -7,7 +7,7 @@ export interface ProblemChatGuidance {
 }
 
 const manualDomainAction =
-  "Run ohmyhost domain paid status --project ULID --json. Show TXT _omh-project.HOST and CNAME HOST to cname_target, relative names if the editor adds the zone. After TXT publication apply: ohmyhost domain paid apply --project ULID --hostname HOST --idempotency-key KEY --yes --json (original key). If the provider refuses a CNAME at @ (Cloudflare accepts it): publish only that TXT, apply, then replace A/AAAA at @ with ALIAS/ANAME or apex_addresses plus the _cf-custom-hostname TXT, apply again.";
+  "Run ohmyhost domain paid status --project ULID --json. Show TXT _omh-project.HOST and CNAME HOST to cname_target, relative names if the editor adds the zone. After TXT publication apply: ohmyhost domain paid apply --project ULID --hostname HOST --idempotency-key KEY --yes --json (original key). At @ with DNS outside Cloudflare: publish only that TXT, apply, then replace A/AAAA at @ with ALIAS/ANAME or apex_addresses plus the _cf-custom-hostname TXT, apply again.";
 
 export const PROBLEM_POLICY = {
   job_request_conflict: {
@@ -1075,7 +1075,7 @@ export const PROBLEM_POLICY = {
   domain_ownership_required: {
     side: "not_set_up",
     next_step:
-      "Read domain_paid_status now. For manual DNS, show all validation_records and hostname CNAME to cname_target together, once per record. If the provider refuses a CNAME at the main domain (@), give A records from apex_addresses instead. A records and ALIAS also need the _cf-custom-hostname TXT, shown only after _omh-project is verified and the domain is applied again with a live Prod site. Publish it together with that record, never before it, then apply again. The _omh-project TXT proves ownership only. Explain relative names. Repeat domain_paid_apply with the original hostname and idempotency key after TXT publication.",
+      "Read domain_paid_status now. For manual DNS, show all validation_records and hostname CNAME to cname_target together, once per record. At the main domain (@) use the CNAME only with DNS hosted at Cloudflare, elsewhere ALIAS or ANAME, or A records from apex_addresses if the provider offers neither. A records, ALIAS and ANAME also need the _cf-custom-hostname TXT, shown only after _omh-project is verified and the domain is applied again with a live Prod site. Publish it together with that record, never before it, then apply again. The _omh-project TXT proves ownership only. Explain relative names. Repeat domain_paid_apply with the original hostname and idempotency key after TXT publication.",
     status: 409,
     retryable: false,
     action: manualDomainAction,
