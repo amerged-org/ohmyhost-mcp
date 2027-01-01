@@ -23,6 +23,16 @@ export interface Release {
  */
 export const RELEASE_LOG: readonly Release[] = [
   {
+    date: "2027-01-01",
+    version: "0.1.134",
+    changes: [
+      {
+        title: "Check a local app before its first deployment",
+        text: "Your local agent now checks Node.js, sign-in, the workspace and your app configuration before creating the project or uploading the first version. To [run the check yourself](/cli#check-a-first-deployment), use `ohmyhost doctor --first-deploy --json` in the repository. It tells you what to fix and leaves your files alone.",
+      },
+    ],
+  },
+  {
     date: "2026-12-31",
     version: "0.1.133",
     changes: [

@@ -1059,6 +1059,7 @@ const LOCAL_SERVER_INSTRUCTIONS =
   CHAT_MAIN_PATH_INSTRUCTIONS +
   "Operate the user's ohmyho.st hosting account: projects, managed or GitHub sources and deployments, databases, domains, mail, usage and budgets. " +
   "Use the existing project source binding first; an unbound local or cloud checkout is published as it is, with or without a GitHub remote, and GitHub is the later step for deployment on every push, so ask no routing question and do not require GitHub just because no connection exists. " +
+  "For a selected checkout with a shell, automatically run ohmyhost doctor --first-deploy --json at its root before project creation or the first local upload. Check the intended account and workspace. On failure follow next_action, then repeat. Proceed only on exit 0 with ok=true. " +
   "A local agent signs in with ohmyhost login --json (one link, one code, also in a container), a chat with the remote tools uses identity_get, and CI uses OHMYHOST_TOKEN; a private value never enters chat or tool arguments: a local agent whose customer has no terminal asks for the protected 24-hour form with secret_form_request and reads secret_form_status, and a customer at a terminal uses the CLI's standard input (secret_set_command). " +
   "If the user has no workspace, ohmyho.st creates My workspace right after their first verified sign-in. " +
   "Read the resource skill://ohmyhost/ohmyhost-get-started/SKILL.md and verify the chosen access with identity_get; read project_context_get before acting on a project. " +

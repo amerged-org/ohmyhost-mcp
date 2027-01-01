@@ -440,6 +440,8 @@ export type ProductCliCommand =
   | {
       readonly kind: "doctor";
       readonly credentialStore: "native";
+      readonly firstDeploy?: true;
+      readonly root?: string;
       readonly projectId?: string;
       readonly environment?: string;
     }
@@ -2295,7 +2297,10 @@ export const parseProductCliCommand = (argv: readonly string[]): ProductCliComma
   }
   if (first === "doctor") {
     if (dryRun || revoke || yes || wait || follow || stdin) throw new InvalidCommandError();
-    const options = parseOptionalOptions(values, ["--project", "--environment"]);
+    const firstDeploy = removeFlag(values, "--first-deploy");
+    const options = parseOptionalOptions(values, ["--project", "--environment", "--root"]);
+    const root = options["--root"];
+    if (root !== undefined && !firstDeploy) throw new InvalidCommandError();
     const projectId = options["--project"];
     const environment = options["--environment"];
     if (projectId !== undefined && !ORGANIZATION_ULID.test(projectId)) {
@@ -2312,6 +2317,7 @@ export const parseProductCliCommand = (argv: readonly string[]): ProductCliComma
     return {
       kind: "doctor",
       credentialStore,
+      ...(firstDeploy ? { firstDeploy, root } : {}),
       ...(projectId === undefined ? {} : { projectId }),
       ...(environment === undefined ? {} : { environment }),
     };

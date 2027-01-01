@@ -229,6 +229,8 @@ export interface RepositoryInitViteCompanion {
 export interface RepositoryInitResult {
   readonly status: "analyzed" | "initialized";
   readonly written: boolean;
+  /** Whether the analysis read an existing config rather than proposing a new one. */
+  readonly configurationPresent: boolean;
   readonly configurationPath: "ohmyhost.yaml";
   readonly configurationSha256: string;
   readonly configurationYaml: string;
@@ -490,6 +492,7 @@ export async function initializeRepository(
   return Object.freeze({
     status: input.dryRun ? "analyzed" : "initialized",
     written: !input.dryRun,
+    configurationPresent: existing !== null,
     configurationPath: "ohmyhost.yaml",
     configurationSha256,
     configurationYaml,

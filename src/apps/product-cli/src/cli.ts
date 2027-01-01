@@ -7,9 +7,11 @@ import {
 } from "@ohmyhost/contracts/managed-sources";
 import {
   createSourceSnapshot,
+  hasWindowsVolumeIdRisk,
   inspectSourceWorkspace,
   SourceWorkspaceError,
 } from "./source-workspace.js";
+import { initializeRepository, RepositoryInitError } from "./repository-init.js";
 import { publishSourceSnapshot } from "./source-publisher.js";
 import {
   prepareLocalSourcePublication,
@@ -415,7 +417,7 @@ const HELP_USAGE = Object.freeze({
   whoami:
     "ohmyhost whoami [--profile-name NAME] --json (the effective user, organization and saved login)",
   doctor:
-    "ohmyhost doctor [--project ULID] [--environment dev|prod|ULID] [--profile-name NAME] --json (read-only health check: CLI version vs live release, credentials, API connectivity, workspace, and local project link)",
+    "ohmyhost doctor [--first-deploy [--root PATH]] [--project ULID] [--environment dev|prod|ULID] [--profile-name NAME] --json (read-only CLI, login, workspace and project checks. --first-deploy also checks the Node.js runtime and local app in this checkout and exits 9 when blocked.)",
   "profile list":
     "ohmyhost profile list --json (saved logins on this computer: name, user and organization, never a token; pass --profile-name NAME or set OHMYHOST_PROFILE to choose one)",
   "connection begin":
@@ -1996,10 +1998,11 @@ export class ProductCli {
   private publishAction(organizationId: string, projectId: string | undefined): string {
     const prefix = this.dependencies.commandPrefix;
     const publish = `'${prefix} source publish --project ${projectId ?? "ULID"} --mode initialize --expected-source-generation 0 --message "Initial version" --idempotency-key KEY --wait --json'`;
+    const check = `After confirming the account, workspace and app, run '${prefix} doctor --first-deploy --json' from the repository root. If blocked, follow next_action, including init for a missing ohmyhost.yaml, then repeat the check. Continue only on exit 0 with ok=true and the customer's approval.`;
     const first =
       projectId === undefined
-        ? `This checkout has no saved project link here, which a new container never has even for an app that exists. First run '${prefix} project status --json' and '${prefix} project list --json' as the deploy Skill says, and create a project only if none of them is this app. Then publish this directory as it is, without GitHub: create the project with '${prefix} project create --organization ${organizationId} --name NAME --idempotency-key KEY --json' (region defaults to US; select EU only when the customer explicitly asks for EU), read its operation until it succeeds, then run ${publish}`
-        : `This checkout is linked to project ${projectId}, which has no source yet. Publish this directory as it is, without GitHub: run ${publish}`;
+        ? `This checkout has no saved project link here, which a new container never has even for an app that exists. First run '${prefix} project status --json' and '${prefix} project list --json' as the deploy Skill says, and create a project only if none of them is this app. ${check} Then publish this directory as it is, without GitHub: create the project with '${prefix} project create --organization ${organizationId} --name NAME --idempotency-key KEY --json' (region defaults to US; select EU only when the customer explicitly asks for EU), read its operation until it succeeds, then run ${publish}`
+        : `This checkout is linked to project ${projectId}, which has no source yet. ${check} Publish this directory as it is, without GitHub: run ${publish}`;
     return `${first} and deploy the commit it returns; the deploy Skill lists every step. Deployment on every push is the later step: ${this.githubConnectAction(organizationId)}`;
   }
 
@@ -2126,11 +2129,14 @@ export class ProductCli {
             };
 
     let hasCredential = this.dependencies.apiToken !== undefined;
+    let storeUnavailable = false;
     if (!hasCredential) {
       try {
         hasCredential = (await this.store(command.credentialStore).read()) !== undefined;
-      } catch {
-        hasCredential = false;
+      } catch (error) {
+        storeUnavailable = !(
+          error instanceof ProductCliFailure && error.code === "authentication_required"
+        );
       }
     }
     const credentialsCheck = hasCredential
@@ -2139,11 +2145,18 @@ export class ProductCli {
           source: this.dependencies.apiToken !== undefined ? "environment_token" : "profile",
           detail: "Credential present (value omitted)",
         }
-      : {
-          status: "fail" as const,
-          source: "none",
-          detail: "Not signed in and OHMYHOST_API_TOKEN is unset",
-        };
+      : storeUnavailable
+        ? {
+            status: "fail" as const,
+            source: "profile",
+            code: "credential_store_unavailable",
+            detail: "The saved login could not be read.",
+          }
+        : {
+            status: "fail" as const,
+            source: "none",
+            detail: "Not signed in and OHMYHOST_TOKEN is unset",
+          };
 
     const linkDirectory = join(
       this.dependencies.sourceDirectory ?? process.cwd(),
@@ -2238,26 +2251,35 @@ export class ProductCli {
       }
     }
 
-    const ok =
-      credentialsCheck.status === "ok" &&
-      apiIdentityCheck["status"] === "ok" &&
-      projectContextCheck["status"] !== "fail";
-
+    const prefix = this.dependencies.commandPrefix;
+    const local = command.firstDeploy
+      ? await firstDeploymentChecks(
+          this.dependencies.sourceDirectory ?? process.cwd(),
+          command.root,
+          prefix,
+        )
+      : undefined;
+    let blockedAction = local?.blockedAction;
+    if (storeUnavailable)
+      blockedAction = `Check '${prefix} whoami --json' in your authorized terminal and compare the agent session. Unlock the credential store if needed and retry from the terminal without changing sandbox permissions.`;
+    else if (!hasCredential) blockedAction = this.loginAction();
+    else if (apiIdentityCheck["status"] === "fail")
+      blockedAction = `Check API connectivity and the active OHMYHOST_TOKEN or saved login with '${prefix} whoami --json'.`;
+    else if (apiIdentityCheck["status"] === "warn")
+      blockedAction = `Run '${prefix} whoami --json' to bind or create a workspace.`;
+    else if (projectContextCheck["status"] === "fail")
+      blockedAction = `Verify --project ${String(targetProjectId)} exists in this workspace using '${prefix} project list --json'.`;
+    else if (local !== undefined && localProjectLinkCheck.status === "warn")
+      blockedAction = `Confirm the intended project and checkout, then rerun '${prefix} doctor --first-deploy --project ULID --json' with the matching link.`;
+    const ok = blockedAction === undefined;
     const nextAction =
-      credentialsCheck.status === "fail"
-        ? this.loginAction()
-        : apiIdentityCheck["status"] === "fail"
-          ? `Check OHMYHOST_API_TOKEN or re-authenticate via '${this.dependencies.commandPrefix} login --json'.`
-          : apiIdentityCheck["status"] === "warn"
-            ? `Run '${this.dependencies.commandPrefix} whoami --json' to bind or create a workspace.`
-            : projectContextCheck["status"] === "fail"
-              ? `Verify --project ${String(targetProjectId)} exists in this workspace using '${this.dependencies.commandPrefix} project list --json'.`
-              : cliVersionCheck.status === "warn" && latestClientVersion !== null
-                ? `Update CLI/MCP to ${latestClientVersion} from https://ohmyho.st/client-release.json.`
-                : "Environment looks healthy and ready.";
-
-    return success("doctor", {
-      status: "succeeded",
+      blockedAction ??
+      (cliVersionCheck.status === "warn" && latestClientVersion !== null
+        ? `Update CLI/MCP to ${latestClientVersion} from https://ohmyho.st/client-release.json.`
+        : "Environment looks healthy and ready.");
+    const blocked = command.firstDeploy && !ok;
+    const result = success("doctor", {
+      status: blocked ? "blocked" : "succeeded",
       ok,
       cli_version: CLI_VERSION,
       latest_client_version: latestClientVersion,
@@ -2270,9 +2292,11 @@ export class ProductCli {
         api_identity: apiIdentityCheck,
         local_project_link: localProjectLinkCheck,
         project_context: projectContextCheck,
+        ...local?.checks,
       },
       next_action: nextAction,
     });
+    return blocked ? { ...result, exitCode: 9 } : result;
   }
 
   /** Which account this run acts as, without any credential. */
@@ -5250,3 +5274,41 @@ const diagnosticDescriptor = (
   }
   return { category: "internal", subsystem: "runtime", errorKind: "unexpected" };
 };
+
+/** Inspect the selected checkout only on request. Project text, paths and YAML stay local. */
+async function firstDeploymentChecks(directory: string, root: string | undefined, prefix: string) {
+  const { node, uv: libuv } = process.versions;
+  const runtimeOk = Number(node.split(".")[0]) >= 22 && !hasWindowsVolumeIdRisk();
+  const runtime = { status: runtimeOk ? "ok" : "fail", node, libuv };
+  let configurationPresent: boolean | null = null;
+  let blockers: string[];
+  let pending: string[] = [];
+  try {
+    const analysis = await initializeRepository({ directory, root, dryRun: true });
+    configurationPresent = analysis.configurationPresent;
+    blockers = [...new Set(analysis.blockers.map(({ code }) => code))];
+    pending = analysis.pending.map(({ code }) => code);
+    if (!configurationPresent && blockers.length === 0)
+      blockers.push("repository_configuration_missing");
+  } catch (error) {
+    blockers = [error instanceof RepositoryInitError ? error.code : "repository_unreadable"];
+  }
+
+  const application = {
+    status: blockers.length === 0 ? "ok" : "fail",
+    configuration_present: configurationPresent,
+    blockers,
+    pending,
+  };
+  let blockedAction: string | undefined;
+  if (!runtimeOk)
+    blockedAction =
+      "Update the Node.js installation running this client to a current LTS (22 or later, libuv 1.51 or newer on Windows). Restart the terminal or agent and repeat the check.";
+  else if (blockers[0] === "repository_configuration_missing")
+    blockedAction = `If ohmyhost.yaml is absent, run '${prefix} init --json' with the selected application root and hosting region. If it exists, check ignore rules. Then repeat the check.`;
+  else if (blockers[0] === "application_root_ambiguous")
+    blockedAction = `Confirm which app to deploy, then run '${prefix} doctor --first-deploy --root PATH --json' from the repository root.`;
+  else if (blockers.length > 0)
+    blockedAction = `Run '${prefix} init --dry-run --json' from the repository root with the same application root. Resolve the blockers and repeat the check.`;
+  return { checks: { runtime, application }, blockedAction };
+}

@@ -524,8 +524,7 @@ async function readStableFile(
       // libuv/libuv@82cdfb7 fixed this Windows path/handle serial-width mismatch.
       // Diagnose only after strict rejection. No mismatched file is ever read.
       if (
-        process.platform === "win32" &&
-        /^1\.(?:49|50)\./u.test(process.versions.uv) &&
+        hasWindowsVolumeIdRisk() &&
         expected.dev !== opened.dev &&
         BigInt.asUintN(32, expected.dev) === opened.dev &&
         expected.ino === opened.ino &&
@@ -580,4 +579,9 @@ function hasControlCharacter(value: string): boolean {
   return [...value].some(
     (character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127,
   );
+}
+
+/** Affected runtimes can return different volume IDs for a path and its open file handle. */
+export function hasWindowsVolumeIdRisk(): boolean {
+  return process.platform === "win32" && /^1\.(?:49|50)\./u.test(process.versions.uv);
 }
